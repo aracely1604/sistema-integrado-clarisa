@@ -279,6 +279,13 @@ export default function DesktopLayout({ state, actions }) {
           <ModalRegistrarProductoGlobal
             visible={modalProductoGlobal}
             onClose={() => setModalProductoGlobal(false)}
+            onAbrirInventario={({ local, accion, codigo }) => setModalProductosGestion({
+              local,
+              autoAbrirRegistro: accion === 'registrar',
+              autoAbrirStock: accion === 'stock',
+              codigoInicial: codigo,
+              nonce: Date.now(),   // fuerza a remontar el modal si ya había uno abierto
+            })}
           />
           <ModalGestionProveedores
             visible={proveedoresGlobalVisible}
@@ -379,10 +386,13 @@ export default function DesktopLayout({ state, actions }) {
 
       {modalProductosGestion && (
         <GestionProductosModal
+          key={`${modalProductosGestion.local}-${modalProductosGestion.nonce ?? 0}`}
           onClose={() => setModalProductosGestion(null)}
           local={modalProductosGestion.local}
           localLabel={LOCAL_LABELS[modalProductosGestion.local]}
           autoAbrirRegistro={modalProductosGestion.autoAbrirRegistro}
+          autoAbrirStock={modalProductosGestion.autoAbrirStock}
+          codigoInicial={modalProductosGestion.codigoInicial}
         />
       )}
 

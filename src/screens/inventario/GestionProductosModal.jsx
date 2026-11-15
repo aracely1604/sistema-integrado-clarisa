@@ -19,7 +19,7 @@ import {
 } from '../../controllers/ProductoControl';
 import {
   crearProductoEnLocal, obtenerProductoLocal, suscribirProductosLocal,
-  actualizarProductoLocal, cambiarEstadoProductoLocal, cambiarOfertaActivaProductoLocal, cambiarUsoRecetaProductoLocal,
+  actualizarProductoLocal, cambiarEstadoProductoLocal, cambiarOfertaActivaProductoLocal, cambiarUsoRecetaProductoLocal, cambiarVentaProductoLocal,
   transferirProductoEntreLocales, registrarMovimientoStock, sincronizarProveedoresDeProducto,
 } from '../../controllers/LocalProductoControl';
 import { suscribirProveedoresPorLocal } from '../../controllers/ProveedorControl';
@@ -88,7 +88,11 @@ function TarjetaProductoGrid({ item, onClick, selected = false }) {
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 
-export default function GestionProductosModal({ onClose, local, localLabel, autoAbrirRegistro = false }) {
+// autoAbrirRegistro / autoAbrirStock: abren directo el formulario de registrar producto o de ingreso de stock.
+// codigoInicial: código de barras que se escribe (y busca) en ese formulario, para completar solo los demás datos.
+export default function GestionProductosModal({
+  onClose, local, localLabel, autoAbrirRegistro = false, autoAbrirStock = false, codigoInicial = '',
+}) {
   const { colors, isDark, toggle } = useTheme();
   const { usuario } = useAuth();
   const width = useWindowWidth();
@@ -152,6 +156,7 @@ export default function GestionProductosModal({ onClose, local, localLabel, auto
   const [regPrecioVenta, setRegPrecioVenta] = useState('');
   const [regPrecioOferta, setRegPrecioOferta] = useState('');
   const [regUsoReceta, setRegUsoReceta] = useState(false);
+  const [regVenta, setRegVenta] = useState(false);   // solo aplica si regUsoReceta: ¿activarlo también para la venta?
   const [regGuardando, setRegGuardando] = useState(false);
   const [regErrors, setRegErrors] = useState({});
 
@@ -200,6 +205,7 @@ export default function GestionProductosModal({ onClose, local, localLabel, auto
       oferta: lp.oferta,
       ofertaActiva: lp.ofertaActiva,
       usoReceta: lp.usoReceta,
+      venta: lp.venta,
       idsProveedores: lp.idsProveedores, // proveedores que ya repusieron este producto (null = sin reconstruir)
       ultima: lp.actualizadoEn ? new Date(lp.actualizadoEn).toLocaleDateString('es-CL') : '—',
       imagen: null,
@@ -224,11 +230,20 @@ export default function GestionProductosModal({ onClose, local, localLabel, auto
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose, aviso]);
 
-  // Si se solicitó desde afuera, abrir directo el formulario de registrar producto
+  // Si se solicitó desde afuera, abrir directo el formulario de registrar producto o el de ingreso de stock,
+  // con el código de barras ya escrito.
   useEffect(() => {
-    if (autoAbrirRegistro) setModalRegistrar(true);
+    const codigo = normalizarCodigo(codigoInicial ?? '');
+    if (autoAbrirRegistro) {
+      setModalRegistrar(true);
+      if (codigo) { setRegCodigo(codigo); buscarProductoGlobalPorCodigo(codigo); }
+    } else if (autoAbrirStock) {
+      setModalActualizar(true);
+      setUpdTipoMovimiento('reposicion');
+      if (codigo) setUpdCodigo(codigo);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoAbrirRegistro]);
+  }, [autoAbrirRegistro, autoAbrirStock, codigoInicial]);
 
   // ── Filtrado ────────────────────────────────────────────────────────────────
   const proveedores = [...new Set(productos.map((p) => p.proveedor))];
@@ -357,6 +372,7 @@ export default function GestionProductosModal({ onClose, local, localLabel, auto
     setRegPrecioVenta('');
     setRegPrecioOferta('');
     setRegUsoReceta(false);
+    setRegVenta(false);
     setRegErrors({});
   }
 
@@ -443,6 +459,7 @@ export default function GestionProductosModal({ onClose, local, localLabel, auto
         precioVenta: regPrecioVenta,
         oferta: regPrecioOferta,
         usoReceta: regUsoReceta,
+        venta: regVenta,
       });
       const nombreCreado = regProductoGlobal.nombre;
       resetRegistrar();
@@ -516,9 +533,21 @@ export default function GestionProductosModal({ onClose, local, localLabel, auto
     const nuevoUso = !productoActual.usoReceta;
     try {
       await cambiarUsoRecetaProductoLocal(local, productoActual.id, nuevoUso);
-      setProductoActual((prev) => (prev ? { ...prev, usoReceta: nuevoUso } : prev));
+      // Al marcarlo como ingrediente sale de la venta (venta = false); al desmarcarlo vuelve a la venta.
+      setProductoActual((prev) => (prev ? { ...prev, usoReceta: nuevoUso, venta: !nuevoUso } : prev));
     } catch (err) {
       mostrarAviso('No se pudo actualizar el uso para receta. Intenta nuevamente.', 'error', 'No se pudo actualizar');
+    }
+  }
+
+  async function toggleVenta() {
+    if (!productoActual || !productoActual.usoReceta) return;
+    const nuevaVenta = !productoActual.venta;
+    try {
+      await cambiarVentaProductoLocal(local, productoActual.id, nuevaVenta);
+      setProductoActual((prev) => (prev ? { ...prev, venta: nuevaVenta } : prev));
+    } catch (err) {
+      mostrarAviso('No se pudo actualizar la disponibilidad para la venta. Intenta nuevamente.', 'error', 'No se pudo actualizar');
     }
   }
 
@@ -731,6 +760,7 @@ export default function GestionProductosModal({ onClose, local, localLabel, auto
                   onToggleActivo={toggleActivo}
                   onToggleOferta={toggleOferta}
                   onToggleUsoReceta={toggleUsoReceta}
+                  onToggleVenta={toggleVenta}
                   local={local}
                 />
               </>
@@ -776,6 +806,7 @@ export default function GestionProductosModal({ onClose, local, localLabel, auto
         onToggleActivo={toggleActivo}
         onToggleOferta={toggleOferta}
         onToggleUsoReceta={toggleUsoReceta}
+        onToggleVenta={toggleVenta}
         local={local}
       />
 
@@ -818,6 +849,7 @@ export default function GestionProductosModal({ onClose, local, localLabel, auto
         precioVenta={regPrecioVenta} setPrecioVenta={setRegPrecioVenta}
         precioOferta={regPrecioOferta} setPrecioOferta={setRegPrecioOferta}
         usoReceta={regUsoReceta} setUsoReceta={setRegUsoReceta}
+        venta={regVenta} setVenta={setRegVenta}
         guardando={regGuardando}
         errors={regErrors}
       />

@@ -117,6 +117,9 @@ export async function crearProductoEnLocal(local, idProducto, form) {
     oferta: precioOferta,
     ofertaActiva: false,
     usoReceta: Boolean(form.usoReceta),
+    // Todo producto nace a la venta. Los de uso para receta (ingredientes) nacen sin venta, salvo que
+    // al registrarlos se haya pedido expresamente activarlos para la venta (form.venta).
+    venta: form.usoReceta ? Boolean(form.venta) : true,
   });
 
   const ref = doc(productosColRef(local), idProducto);
@@ -240,11 +243,23 @@ export async function cambiarEstadoProductoLocal(local, idProducto, activo) {
 }
 
 // ─── Marcar / desmarcar "uso para receta" de un producto en este local ──────
-// true  = es ingrediente de recetas (no se muestra en caja).
-// false = no es ingrediente (queda disponible para la venta).
+// true  = es ingrediente de recetas → pasa a venta = false (fuera de caja; se puede reactivar a mano).
+// false = no es ingrediente → vuelve a venta = true (el interruptor de venta solo existe para ingredientes).
 export async function cambiarUsoRecetaProductoLocal(local, idProducto, usoReceta) {
   const ref = doc(productosColRef(local), idProducto);
-  await updateDoc(ref, { usoReceta: Boolean(usoReceta), actualizadoEn: new Date().toISOString() });
+  await updateDoc(ref, {
+    usoReceta: Boolean(usoReceta),
+    venta: !usoReceta,
+    actualizadoEn: new Date().toISOString(),
+  });
+}
+
+// ─── Activar / desactivar la venta en caja de un producto en este local ─────
+// true  = aparece en PuntoVenta. false = no aparece (sigue sirviendo como ingrediente de recetas).
+// En la interfaz solo se ofrece para productos con usoReceta = true.
+export async function cambiarVentaProductoLocal(local, idProducto, venta) {
+  const ref = doc(productosColRef(local), idProducto);
+  await updateDoc(ref, { venta: Boolean(venta), actualizadoEn: new Date().toISOString() });
 }
 
 // ─── Activar / desactivar la oferta de un producto en este local ────────────

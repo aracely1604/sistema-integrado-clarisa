@@ -50,8 +50,18 @@ const CSS = `
 .rel-input:disabled { opacity: .6; cursor: not-allowed; }
 .rel-input-error { border-color: #E24B4A; }
 .rel-error { margin: 6px 0 0; font-size: 12px; color: #E24B4A; }
-.rel-check { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; }
-.rel-check input { width: 18px; height: 18px; flex-shrink: 0; cursor: pointer; }
+.rel-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 6px 0; }
+.rel-switch-text { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; }
+.rel-switch-sub { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--c-textSecondary, #7F8C8D); }
+.rel-switch { position: relative; flex-shrink: 0; width: 44px; height: 24px; padding: 0; border: none; border-radius: 999px;
+  cursor: pointer; background: var(--c-border, #C9C6BF); transition: background .15s; }
+.rel-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform .15s; }
+.rel-switch-on { background: #639922; }
+.rel-switch-on::after { transform: translateX(20px); }
+.rel-switch:disabled { opacity: .6; cursor: not-allowed; }
+.rel-alert { margin-top: 6px; padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.5;
+  border: 1px solid #F2C94C; background: rgba(242, 201, 76, 0.12); }
 .rel-actions { display: flex; gap: 10px; margin-top: 18px; }
 .rel-btn { flex: 1; padding: 13px 16px; font-size: 14px; font-weight: 600; border-radius: 12px; cursor: pointer;
   border: 1.5px solid var(--c-border, #D5D2CB); background: var(--c-surface, #fff); color: var(--c-textPrimary, #1B1B1B); }
@@ -63,7 +73,7 @@ const CSS = `
 `;
 
 const ESTADO_INICIAL = {
-  stockMinimo: '', precioVenta: '', precioOferta: '', usoReceta: false, errors: {}, estado: 'pendiente',
+  stockMinimo: '', precioVenta: '', precioOferta: '', usoReceta: false, venta: false, errors: {}, estado: 'pendiente',
   // Reposición (paso posterior al registro)
   reposProveedor: '', reposCantidad: '', reposVence: '', reposCosto: '', reposErrors: {}, reposEstado: 'pendiente',
 };
@@ -147,6 +157,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
           precioVenta: d.precioVenta,
           oferta: d.precioOferta,     // opcional; la oferta nace desactivada
           usoReceta: d.usoReceta,
+          venta: d.venta,             // solo cuenta si es de uso para receta
         });
         actualizarLocal(local, { estado: 'ok' });
       } catch (err) {
@@ -558,15 +569,46 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
                     </p>}
               </div>
 
-              <label className="rel-check">
-                <input
-                  type="checkbox"
+              <div className="rel-switch-row">
+                <span className="rel-switch-text">Se usa para receta (ingrediente)</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={d.usoReceta}
+                  aria-label="Se usa para receta"
+                  className={`rel-switch ${d.usoReceta ? 'rel-switch-on' : ''}`}
                   disabled={bloqueado}
-                  checked={d.usoReceta}
-                  onChange={(e) => actualizarLocal(local, { usoReceta: e.target.checked })}
+                  onClick={() => actualizarLocal(local, { usoReceta: !d.usoReceta, venta: false })}
                 />
-                <span>Se usa para receta (ingrediente)</span>
-              </label>
+              </div>
+
+              {d.usoReceta && (
+                <>
+                  <div className="rel-switch-row">
+                    <span className="rel-switch-text">
+                      Disponible para la venta
+                      <span className="rel-switch-sub">Opcional: mostrarlo también en caja</span>
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={d.venta}
+                      aria-label="Disponible para la venta"
+                      className={`rel-switch ${d.venta ? 'rel-switch-on' : ''}`}
+                      disabled={bloqueado}
+                      onClick={() => actualizarLocal(local, { venta: !d.venta })}
+                    />
+                  </div>
+                  <div className="rel-alert" role="note">
+                    <div><strong>Uso para receta activado:</strong> podrás asignarlo como ingrediente en las recetas y su stock se descontará al vender esas recetas.</div>
+                    <div style={{ marginTop: 4 }}>
+                      {d.venta
+                        ? <><strong>Venta activada:</strong> además se mostrará en la caja para venderlo directamente.</>
+                        : <><strong>Venta desactivada:</strong> no aparecerá en la caja. Podrás activarla después desde el detalle del producto.</>}
+                    </div>
+                  </div>
+                </>
+              )}
 
               {d.errors.general && <p className="rel-error">{d.errors.general}</p>}
             </div>

@@ -8,7 +8,7 @@ import {
   FiChevronRight, FiUsers, FiUserPlus, FiPlusCircle, FiImage,
 } from 'react-icons/fi';
 import { Badge, LocalChip, ToggleSwitch } from './InventarioShared';
-import { LOCAL_LABELS, LOCAL_COLORS, DIAS, DIAS_SEMANA, HOY_IDX } from './inventarioData';
+import { LOCAL_LABELS, LOCAL_COLORS, LOCALES_LIST, DIAS, DIAS_SEMANA, HOY_IDX } from './inventarioData';
 import { getLevel, getPct, getVencLevel, formatearPrecio } from './inventarioHelpers';
 import {
   crearProveedorGlobal, actualizarProveedorGlobal,
@@ -38,7 +38,8 @@ import {
   normalizarCodigo, validarCodigoBarra, esCodigoGranel,
 } from './codigoBarraUtils';
 import RegistroEnLocalesFlujo from './RegistroEnLocalesFlujo';
-import { cambiarOfertaActivaProductoLocal, registrarMermaPorVencimiento } from '../../controllers/LocalProductoControl';
+import { cambiarOfertaActivaProductoLocal, registrarMermaPorVencimiento, obtenerProductoLocal } from '../../controllers/LocalProductoControl';
+import { useAuth, localesAsignados } from '../../controllers/AuthContext';
 import '../../css/DetalleModals.css';
 import '../../css/GestionProductos.css'; // marco de pantalla completa (gp-overlay, gp-topbar...)
 
@@ -1613,7 +1614,9 @@ function NuevaCategoria({ onCreada, disabled = false, sugerencia = null }) {
   );
 }
 
-export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado }) {
+// onAbrirInventario({ local, accion: 'registrar', codigo }): lo usa el aviso de "código ya registrado"
+// para llevar al inventario del local con el formulario de asignar producto abierto y el código escrito.
+export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onAbrirInventario }) {
   const FORM_INIT = { nombre: '', categoria: '', codigoBarra: '', unidadMedida: '' };
   const categorias = useCategorias(CATEGORIAS);
 
@@ -1630,12 +1633,23 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado }) {
   const consultaRef = useRef(0);                                         // descarta imágenes de consultas viejas
   const [errorCodigo, setErrorCodigo]         = useState('');
   const [productoExistente, setProductoExistente] = useState(null);
+  // Estado del producto existente en cada local del usuario: { [local]: true (asignado) | false (sin asignar) }.
+  // null = todavía cargando; {} = no se pudo consultar (se muestra solo el aviso, sin acciones).
+  const [estadosLocales, setEstadosLocales] = useState(null);
+  const estadosReqRef = useRef(0);
   // Resultado de la búsqueda externa: { tipo: 'encontrado'|'noEncontrado'|'error', fuente, faltantes: [...] }
   const [avisoBusqueda, setAvisoBusqueda] = useState(null);
 
   const [form, setForm]           = useState(FORM_INIT);
   const [errors, setErrors]       = useState({});
   const [guardando, setGuardando] = useState(false);
+
+  // Locales sobre los que este usuario puede actuar: el administrador tiene los 3; el resto, los asignados
+  // (cajero: uno; supervisor: uno o más).
+  const { usuario } = useAuth();
+  const localesUsuario = usuario?.rol === 'admi'
+    ? LOCALES_LIST
+    : LOCALES_LIST.filter((l) => localesAsignados(usuario?.localAsignado || usuario?.local).includes(l));
 
   // ── Pestaña "Editar" ──
   const [listaGlobal, setListaGlobal]         = useState([]);
@@ -1741,10 +1755,32 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado }) {
 
   // Misma lógica que antes del botón "Verificar código", pero recibe el código
   // explícito (el estado aún no se actualizó cuando llega un escaneo).
+  // ¿En cuáles de los locales del usuario ya está asignado este producto global?
+  async function cargarEstadosLocales(existente) {
+    const reqId = ++estadosReqRef.current;
+    try {
+      const pares = await Promise.all(
+        localesUsuario.map(async (l) => [l, Boolean(await obtenerProductoLocal(l, existente.id))])
+      );
+      if (reqId === estadosReqRef.current) setEstadosLocales(Object.fromEntries(pares));
+    } catch {
+      if (reqId === estadosReqRef.current) setEstadosLocales({});
+    }
+  }
+
+  // Cierra este modal y abre el inventario del local con el formulario pedido y el código ya escrito.
+  function irAlInventario(local, accion) {
+    const codigo = productoExistente?.codigoBarra ?? codigoInput;
+    handleClose();
+    onAbrirInventario?.({ local, accion, codigo });
+  }
+
   async function verificarCodigo(valor) {
     const codigo = normalizarCodigo(valor);
     setErrorCodigo('');
     setProductoExistente(null);
+    estadosReqRef.current += 1;
+    setEstadosLocales(null);
     // 1) ¿Es un código válido? (formato y dígito verificador)
     const validacion = validarCodigoBarra(codigo);
     if (!validacion.valido) {
@@ -1757,6 +1793,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado }) {
       const existente = await obtenerProductoPorCodigoBarra(codigo);
       if (existente) {
         setProductoExistente(existente);
+        await cargarEstadosLocales(existente);   // resumen por local (asignado / sin asignar)
         return;
       }
       // Los códigos GR-#### los asigna el sistema al registrar un producto a granel.
@@ -2014,24 +2051,90 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado }) {
 
             {productoExistente && (
               <div
-                className="inv-modal-row"
                 style={{
-                  gap: 10, padding: '10px 12px', border: '1px solid #F2C94C',
-                  background: 'rgba(242, 201, 76, 0.12)', borderRadius: 10, marginBottom: 12,
+                  display: 'flex', flexDirection: 'column', gap: 10, padding: '10px 12px',
+                  border: '1px solid #F2C94C', background: 'rgba(242, 201, 76, 0.12)',
+                  borderRadius: 10, marginBottom: 12,
                 }}
               >
-                <FiAlertTriangle size={16} color="#8A6D1D" />
-                <div>
-                  <p style={{ margin: 0, fontWeight: 600, fontSize: 13 }}>Este código ya está registrado</p>
-                  <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)' }}>
-                    {productoExistente.nombre} · {productoExistente.categoria}
-                  </p>
-                  {productoExistente.codigoBarra !== codigoInput && (
+                <div className="inv-modal-row" style={{ gap: 10 }}>
+                  <FiAlertTriangle size={16} color="#8A6D1D" />
+                  <div>
+                    <p style={{ margin: 0, fontWeight: 600, fontSize: 13 }}>Este código ya está registrado</p>
                     <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)' }}>
-                      Guardado con el código {productoExistente.codigoBarra}
+                      {productoExistente.nombre} · {productoExistente.categoria}
                     </p>
-                  )}
+                    {productoExistente.codigoBarra !== codigoInput && (
+                      <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+                        Guardado con el código {productoExistente.codigoBarra}
+                      </p>
+                    )}
+                  </div>
                 </div>
+
+                {onAbrirInventario && localesUsuario.length > 0 && estadosLocales === null && (
+                  <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+                    Revisando el estado en tus locales...
+                  </p>
+                )}
+
+                {/* Un solo local (cajero, o supervisor con uno): estado en su local y, si falta, botón para asignarlo */}
+                {onAbrirInventario && localesUsuario.length === 1 && estadosLocales
+                  && localesUsuario[0] in estadosLocales && (() => {
+                  const local = localesUsuario[0];
+                  const asignado = estadosLocales[local];
+                  return (
+                    <>
+                      <p style={{ margin: 0, fontSize: 12 }}>
+                        {asignado
+                          ? `Ya está registrado en ${LOCAL_LABELS[local] ?? local}.`
+                          : `Ya existe en el catálogo, pero aún no está asignado a ${LOCAL_LABELS[local] ?? local}.`}
+                      </p>
+                      {!asignado && (
+                        <button
+                          type="button"
+                          className="inv-modal-btn inv-modal-btn-primary"
+                          onClick={() => irAlInventario(local, 'registrar')}
+                        >
+                          Asignar a mi local
+                        </button>
+                      )}
+                    </>
+                  );
+                })()}
+
+                {/* Varios locales (supervisor con más de uno, o administrador): estado por local y "Asignar" donde falte */}
+                {onAbrirInventario && localesUsuario.length > 1 && estadosLocales
+                  && Object.keys(estadosLocales).length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {localesUsuario.map((local) => {
+                      const asignado = estadosLocales[local];
+                      return (
+                        <div
+                          key={local}
+                          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}
+                        >
+                          <div>
+                            <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>{LOCAL_LABELS[local] ?? local}</p>
+                            <p style={{ margin: 0, fontSize: 12, color: asignado ? '#3B6D11' : 'var(--c-textSecondary, #7F8C8D)' }}>
+                              {asignado ? 'Asignado' : 'No asignado'}
+                            </p>
+                          </div>
+                          {!asignado && (
+                            <button
+                              type="button"
+                              className="inv-modal-btn inv-modal-btn-primary"
+                              style={{ flex: '0 0 auto', padding: '0 14px' }}
+                              onClick={() => irAlInventario(local, 'registrar')}
+                            >
+                              Asignar
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 

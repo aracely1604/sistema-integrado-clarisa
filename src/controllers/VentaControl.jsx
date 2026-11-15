@@ -61,6 +61,7 @@ export function suscribirProductosVenta(localId, callback) {
           stockActual:  lp.stockActual,
           stockMinimo:  lp.stockMinimo,
           usoReceta:    lp.usoReceta,
+          venta:        lp.venta,   // false = no se muestra en caja (PuntoVenta lo filtra), pero sigue contando como stock
         };
       })
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));

@@ -177,7 +177,7 @@ function StatEditable({ label, value, editando, cambiado, draft, setDraft, onTog
 
 // ─── Contenido de detalle (compartido entre panel desktop y modal móvil) ────
 
-export function DetalleContenido({ producto, onActualizar, onTransferir, onToggleActivo, onToggleOferta, onToggleUsoReceta, local }) {
+export function DetalleContenido({ producto, onActualizar, onTransferir, onToggleActivo, onToggleOferta, onToggleUsoReceta, onToggleVenta, local }) {
   // Estado de edición rápida (stock mínimo y precio). Los hooks van antes de
   // cualquier return para respetar las reglas de React.
   const [editMinimo, setEditMinimo] = useState(false);
@@ -416,7 +416,7 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
             <div className="gp-info-key">Uso para receta</div>
             <div className="gp-stat-sub" style={{ marginTop: 2 }}>
               {producto.usoReceta
-                ? 'Ingrediente de recetas: no se muestra en caja'
+                ? 'Ingrediente de recetas: por defecto no se muestra en caja'
                 : 'No es ingrediente: disponible para la venta en caja'}
             </div>
           </div>
@@ -430,6 +430,30 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
           </button>
         </div>
       </div>
+
+      {/* Switch de venta: solo para ingredientes; permite volver a mostrarlos en caja */}
+      {producto.usoReceta && (
+        <div className="gp-info-block">
+          <div className="gp-info-row">
+            <div style={{ flex: 1 }}>
+              <div className="gp-info-key">Disponible para la venta</div>
+              <div className="gp-stat-sub" style={{ marginTop: 2 }}>
+                {producto.venta
+                  ? 'Se muestra en caja junto con los demás productos'
+                  : 'No se muestra en caja: solo se usa como ingrediente'}
+              </div>
+            </div>
+            <button
+              className={`gp-switch-track ${producto.venta ? 'gp-switch-on' : 'gp-switch-off'}`}
+              onClick={onToggleVenta}
+              disabled={!onToggleVenta}
+              aria-label="Alternar disponible para la venta"
+            >
+              <span className="gp-switch-thumb" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Historial — datos reales de historialStock, filtrados a este producto en este local */}
       <HistorialProducto key={producto.id} local={local} producto={producto} />
@@ -774,7 +798,7 @@ function DetalleRow({ k, v }) {
 
 // ─── Modal: Detalle (solo se usa en layout móvil, en desktop va en el panel) ─
 
-export function DetalleModal({ isDesktop, visible, producto, onClose, onActualizar, onTransferir, onToggleActivo, onToggleOferta, onToggleUsoReceta, local }) {
+export function DetalleModal({ isDesktop, visible, producto, onClose, onActualizar, onTransferir, onToggleActivo, onToggleOferta, onToggleUsoReceta, onToggleVenta, local }) {
   if (isDesktop || !visible) return null;
   return (
     <ModalShell isDesktop={false} onClose={onClose} title={producto?.nombre || ''}>
@@ -785,6 +809,7 @@ export function DetalleModal({ isDesktop, visible, producto, onClose, onActualiz
         onToggleActivo={onToggleActivo}
         onToggleOferta={onToggleOferta}
         onToggleUsoReceta={onToggleUsoReceta}
+        onToggleVenta={onToggleVenta}
         local={local}
       />
     </ModalShell>
@@ -1095,6 +1120,33 @@ export function ActualizarStockModal({
 // ese producto global y se completa la info que es propia de ESTE local:
 // stock mínimo y precio de venta. El stock actual siempre parte en 0.
 
+// Fila "título + descripción a la izquierda, interruptor on/off a la derecha", centrada en vertical.
+function FilaSwitch({ titulo, descripcion, checked, onChange, disabled = false }) {
+  return (
+    <div
+      className="gp-form-group"
+      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}
+    >
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="gp-form-label" style={{ margin: 0 }}>{titulo}</div>
+        {descripcion && <div className="gp-scan-sub" style={{ marginTop: 2 }}>{descripcion}</div>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={titulo}
+        className={`gp-switch-track ${checked ? 'gp-switch-on' : 'gp-switch-off'}`}
+        style={{ flexShrink: 0 }}
+        onClick={() => onChange?.(!checked)}
+        disabled={disabled}
+      >
+        <span className="gp-switch-thumb" />
+      </button>
+    </div>
+  );
+}
+
 export function RegistrarModal({
   isDesktop, visible, onClose, onGuardar, onEscanear,
   codigo, setCodigo, onBuscarCodigo, buscando, errorBusqueda,
@@ -1102,6 +1154,7 @@ export function RegistrarModal({
   stockMinimo, setStockMinimo, precioVenta, setPrecioVenta,
   precioOferta = '', setPrecioOferta,
   usoReceta = false, setUsoReceta,
+  venta = false, setVenta,
   guardando, errors = {},
 }) {
   if (!visible) return null;
@@ -1217,20 +1270,36 @@ export function RegistrarModal({
               </p>
             )}
 
-            <label
-              className="gp-form-group"
-              style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
-            >
-              <input
-                type="checkbox"
-                checked={usoReceta}
-                onChange={(e) => setUsoReceta?.(e.target.checked)}
-                style={{ width: 18, height: 18, flexShrink: 0 }}
-              />
-              <span className="gp-form-label" style={{ margin: 0 }}>
-                Se usa para receta (ingrediente)
-              </span>
-            </label>
+            <FilaSwitch
+              titulo="Se usa para receta (ingrediente)"
+              checked={usoReceta}
+              onChange={(v) => { setUsoReceta?.(v); setVenta?.(false); }}
+            />
+
+            {usoReceta && (
+              <>
+                <FilaSwitch
+                  titulo="Disponible para la venta"
+                  descripcion="Opcional: mostrarlo también en caja"
+                  checked={venta}
+                  onChange={(v) => setVenta?.(v)}
+                />
+                <div
+                  role="note"
+                  style={{
+                    margin: '0 0 12px', padding: '10px 12px', borderRadius: 10, fontSize: 12, lineHeight: 1.5,
+                    border: '1px solid #F2C94C', background: 'rgba(242, 201, 76, 0.12)',
+                  }}
+                >
+                  <div><strong>Uso para receta activado:</strong> podrás asignarlo como ingrediente en las recetas y su stock se descontará al vender esas recetas.</div>
+                  <div style={{ marginTop: 4 }}>
+                    {venta
+                      ? <><strong>Venta activada:</strong> además se mostrará en la caja para venderlo directamente.</>
+                      : <><strong>Venta desactivada:</strong> no aparecerá en la caja. Podrás activarla después desde el detalle del producto.</>}
+                  </div>
+                </div>
+              </>
+            )}
 
             <p className="gp-scan-sub" style={{ marginTop: -6, marginBottom: 10 }}>
               El stock actual de este producto en el local parte en 0.

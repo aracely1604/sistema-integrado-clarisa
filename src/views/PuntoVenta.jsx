@@ -61,9 +61,10 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
   const [catalogoLocal, setProductos] = useState([]);
   const [recetasVenta, setRecetasVenta] = useState([]); // recetas activas de este local (en vivo)
   // Todo lo que se muestra y se vende en caja (unitarios, granel y recetas) pasa primero por
-  // este filtro: solo aparecen los productos con usoReceta en false. `catalogoLocal` conserva
-  // la lista completa solo para que el escáner distinga "no existe" de "no está a la venta".
-  const productos = catalogoLocal.filter((p) => !p.usoReceta);
+  // este filtro: solo aparecen los productos con venta en true. `catalogoLocal` conserva
+  // la lista completa para el escáner ("no existe" vs "no está a la venta") y para el stock y las
+  // recetas, cuyos ingredientes pueden tener venta en false.
+  const productos = catalogoLocal.filter((p) => p.venta);
   const [guardandoVenta, setGuardandoVenta] = useState(false);
   const [carrito, setCarrito] = useState([]);
   const [cajaAbierta, setCajaAbierta] = useState(false);
@@ -622,8 +623,8 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
       return;
     }
 
-    if (producto.usoReceta) {
-      notify(`${producto.nombre} es de uso para receta: no está disponible para la venta.`, 'error');
+    if (!producto.venta) {
+      notify(`${producto.nombre} no está disponible para la venta.`, 'error');
       return;
     }
 
