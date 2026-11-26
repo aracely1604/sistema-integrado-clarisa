@@ -3,7 +3,7 @@ import {
   FiSearch, FiX, FiSun, FiMoon, FiCircle, FiLock, FiCalendar,
   FiCheckCircle, FiAlertTriangle, FiClipboard, FiUser, FiList, FiGrid, FiPackage,
 } from 'react-icons/fi';
-import { FaCrown, FaReceipt, FaMotorcycle, FaHamburger, FaCoffee, FaUsers } from 'react-icons/fa';
+import { FaCrown, FaReceipt, FaMotorcycle, FaHamburger, FaCoffee, FaUsers, FaUserShield } from 'react-icons/fa';
 import { useTheme } from '../context/ThemeContext';
 import {
   suscribirPersonal,
@@ -15,6 +15,10 @@ import {
 } from '../controllers/EmpleadoControl';
 import { obtenerHorarioLocal } from '../controllers/LocalControl'; // TODO: ajustar la ruta según donde guardes LocalControl.jsx
 import { useAuth, estaRealmenteEnLinea  } from '../controllers/AuthContext';
+import {
+  ROLES, TURNOS, LOCALES_LIST, LOCAL_LABELS, LOCAL_COLORS,
+  localesAsignados, construirLocalAsignado, rolUsaUnSoloLocal, rolTieneTurno,
+} from '../models/authModel';
 import AyudaTooltip from '../components/AyudaTooltip';
 import TourGuiado from '../components/TourGuiado';
 import '../css/PersonalScreen.css';
@@ -23,57 +27,11 @@ import '../css/PersonalScreen.css';
 const DESKTOP_BREAKPOINT = 768;
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
-const LOCAL_LABELS = { comidaRapida: 'ComidaRápida', almacen: 'Almacén', cafeteria: 'Cafetería' };
 const LOCAL_EMOJI  = { comidaRapida: '🍔', almacen: '📦', cafeteria: '☕' }; // kept for legacy data refs
-const LOCAL_COLORS = {
-  comidaRapida: { bg: '#E6F1FB', text: '#0C447C' },
-  almacen:      { bg: '#EAF3DE', text: '#27500A' },
-  cafeteria:    { bg: '#FAEEDA', text: '#633806' },
-};
-const LOCALES_LIST = ['comidaRapida', 'almacen', 'cafeteria'];
-
-const ROLES = {
-  administrador: { label: 'Administrador', icon: 'crown',   bg: '#EAF3DE', text: '#27500A' },
-  cajero:        { label: 'Cajero',         icon: 'receipt', bg: '#E6F1FB', text: '#0C447C' },
-
-  cocinero:      { label: 'Cocinero',       icon: 'hamburger', bg: '#FCE8E6', text: '#9C2C20' },
-
-  delivery:    { label: 'Delivery',     icon: 'moped',   bg: '#FAEEDA', text: '#633806' },
-};
 
 // Las horas de cada turno ya NO se hardcodean acá: se leen en vivo desde
 // LocalControl (turnoDia / turnoNoche de cada local). Esto solo guarda la
 // etiqueta e ícono genéricos de cada tipo de turno.
-const TURNOS = {
-  dia:   { label: 'Diurno',   icon: 'sun' },
-  noche: { label: 'Nocturno', icon: 'moon' },
-};
-
-/**
- * Convierte el objeto `localAsignado` ({ cafeteria: true, almacen: false, ... })
- * en la lista de nombres de locales que están en `true`.
- * @param {object} localAsignado
- * @returns {string[]}
- */
-function localesAsignados(localAsignado) {
-  if (!localAsignado || typeof localAsignado !== 'object') return [];
-  return Object.entries(localAsignado)
-    .filter(([, asignado]) => asignado === true)
-    .map(([nombre]) => nombre);
-}
-
-/**
- * Construye un objeto `localAsignado` completo (con las 3 keys de
- * LOCALES_LIST) a partir de la lista de locales que deben quedar en `true`.
- * @param {string[]} localesSeleccionados
- * @returns {object}
- */
-function construirLocalAsignado(localesSeleccionados) {
-  const obj = {};
-  LOCALES_LIST.forEach(loc => { obj[loc] = localesSeleccionados.includes(loc); });
-  return obj;
-}
-
 /**
  * Devuelve los locales de un empleado ya en formato array, con fallback al
  * viejo campo singular `local` para datos legados que no tengan `localAsignado`.
@@ -178,8 +136,9 @@ function validarEmail(email) {
 }
 
 // ─── Icon helpers (react-icons en vez de @expo/vector-icons) ─────────────────
-function RolIcon({ rol, size = 12, color }) {
-  if (rol === 'administrador') return <FaCrown size={size} color={color ?? '#27500A'} />;
+export function RolIcon({ rol, size = 12, color }) {
+  if (rol === 'admin')       return <FaCrown size={size} color={color ?? '#3C3489'} />;
+  if (rol === 'supervisor')  return <FaUserShield size={size} color={color ?? '#27500A'} />;
   if (rol === 'delivery')    return <FaMotorcycle size={size} color={color ?? '#633806'} />;
 
   if (rol === 'cocinero')    return <FaHamburger size={size} color={color ?? '#9C2C20'} />;
@@ -188,13 +147,13 @@ function RolIcon({ rol, size = 12, color }) {
   return <FaReceipt size={size} color={color ?? '#0C447C'} />;
 }
 
-function TurnoIcon({ turno, size = 12, color = '#7F8C8D' }) {
+export function TurnoIcon({ turno, size = 12, color = '#7F8C8D' }) {
   if (!turno) return null; // administrador no tiene turno asignado
   if (turno === 'noche') return <FiMoon size={size} color={color} />;
   return <FiSun size={size} color={color} />;
 }
 
-function LocalIcon({ loc, size = 12, color }) {
+export function LocalIcon({ loc, size = 12, color }) {
   if (loc === 'comidaRapida') return <FaHamburger size={size} color={color ?? '#0C447C'} />;
   if (loc === 'almacen')   return <FiPackage size={size} color={color ?? '#27500A'} />;
   if (loc === 'cafeteria') return <FaCoffee size={size} color={color ?? '#633806'} />;
@@ -351,11 +310,11 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
 
   function set(key, val) { setForm(p => ({ ...p, [key]: val })); }
 
-  // El administrador no tiene turno (login sin restricción horaria por turno):
-  // si cambia a "administrador" se limpia el turno a null, y si cambia de
-  // administrador a cajero/delivery y no tiene turno, se le asigna uno por defecto.
+  // Administrador y supervisor no tienen turno (login sin restricción horaria por turno):
+  // si cambia a uno de esos roles se limpia el turno a null, y si pasa a un rol con
+  // turno (cajero/cocinero/delivery) y no tiene turno, se le asigna uno por defecto.
   useEffect(() => {
-    if (form.rol === 'administrador') {
+    if (!rolTieneTurno(form.rol)) {
       if (form.turno !== null) set('turno', null);
     } else if (!form.turno) {
       set('turno', 'dia');
@@ -563,10 +522,10 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   <div className="ps-form-group">
                     <label className="ps-form-label" style={{ color: colors.textPrimary }}>
                       Rol <span style={{ color: '#E24B4A' }}>*</span>
-                      <AyudaTooltip texto="El rol define qué ve después: Cajero y Delivery eligen un solo local; Administrador puede elegir varios." />
+                      <AyudaTooltip texto="El rol define qué ve después: Cajero, Cocinero y Delivery eligen un solo local; Administrador y Supervisor pueden elegir varios." />
                     </label>
                     <div className="ps-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                      {Object.entries(ROLES).map(([key, r]) => (
+                      {Object.entries(ROLES).filter(([key]) => key !== 'admin' || esAdmin).map(([key, r]) => (
                         <button key={key} type="button" onClick={() => set('rol', key)}
                           className="ps-toggle-btn"
                           style={form.rol === key
@@ -584,10 +543,10 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
 
                   {/* Locales */}
 
-                  {(form.rol === 'cajero' || form.rol === 'delivery' || form.rol === 'cocinero' || form.rol === 'administrador') && (
+                  {ROLES[form.rol] && (
                     <div className="ps-form-group">
                       <label className="ps-form-label" style={{ color: colors.textPrimary }}>
-                        {(form.rol === 'cajero' || form.rol === 'delivery' || form.rol === 'cocinero') ? 'Local asignado' : 'Locales asignados'}{' '}
+                        {rolUsaUnSoloLocal(form.rol) ? 'Local asignado' : 'Locales asignados'}{' '}
                         <span style={{ color: '#E24B4A' }}>*</span>
                       </label>
                       <div className="ps-row" style={{ gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
@@ -597,7 +556,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                           return (
                             <button key={loc} type="button"
                               onClick={() => {
-                                if (form.rol === 'cajero' || form.rol === 'delivery' || form.rol === 'cocinero') {
+                                if (rolUsaUnSoloLocal(form.rol)) {
                                   set('localAsignado', construirLocalAsignado([loc]));
                                 } else {
                                   const actuales = localesAsignados(form.localAsignado);
@@ -620,9 +579,9 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                     </div>
                   )}
 
-                  {/* Turno — solo aplica a cajero/delivery; administrador queda sin turno (null) */}
+                  {/* Turno — solo aplica a cajero/cocinero/delivery; administrador y supervisor quedan sin turno (null) */}
 
-                  {(form.rol === 'cajero' || form.rol === 'delivery' || form.rol === 'cocinero') && (
+                  {rolTieneTurno(form.rol) && (
                     <div className="ps-form-group">
                       <label className="ps-form-label" style={{ color: colors.textPrimary }}>Turno</label>
                       <div className="ps-row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -681,7 +640,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                       { key: 'Teléfono',       val: empleado?.telefono },
                       { key: 'Fecha ingreso',  val: formatFecha(empleado?.fechaIngreso) },
                       // El administrador no tiene turno asignado (queda null)
-                      ...(empleado?.rol !== 'administrador'
+                      ...(rolTieneTurno(empleado?.rol)
                         ? [{ key: 'Turno', val: TURNOS[empleado?.turno]?.label ?? empleado?.turno }]
                         : []),
                     ].map((r, i, arr) => (
@@ -772,14 +731,14 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                 <div style={{ flex: 1 }}>
                   <p className="ps-switch-label" style={{ color: colors.textPrimary, margin: 0 }}>Restringir acceso por horario</p>
                   <p className="ps-switch-sub" style={{ color: colors.textSecondary, margin: 0 }}>
-                    Solo permite login durante el turno ({rangoTurnoActual ? `${rangoTurnoActual.hora_inicio}–${rangoTurnoActual.hora_fin}` : (form.rol === 'administrador' ? 'sin turno asignado' : 'sin local asignado')})
+                    Solo permite login durante el turno ({rangoTurnoActual ? `${rangoTurnoActual.hora_inicio}–${rangoTurnoActual.hora_fin}` : (!rolTieneTurno(form.rol) ? 'sin turno asignado' : 'sin local asignado')})
                   </p>
                 </div>
                 <ToggleSwitch value={form.restriccionHorario} onChange={v => set('restriccionHorario', v)} activeColor="#378ADD" />
               </div>
 
               {/* ── Turno — solo aplica a cajero/delivery; administrador no tiene turno ── */}
-              {(form.rol === 'cajero' || form.rol === 'delivery') ? (
+              {rolTieneTurno(form.rol) ? (
                 <div className="ps-switch-row ps-col" style={{ borderColor: colors.border, alignItems: 'flex-start', gap: 10 }}>
                   <p className="ps-switch-label" style={{ color: colors.textPrimary, margin: 0 }}>Turno</p>
                   <div className="ps-row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -806,7 +765,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   <div style={{ flex: 1 }}>
                     <p className="ps-switch-label" style={{ color: colors.textPrimary, margin: 0 }}>Turno</p>
                     <p className="ps-switch-sub" style={{ color: colors.textSecondary, margin: 0 }}>
-                      Los administradores no tienen turno asignado
+                      Administradores y supervisores no tienen turno asignado
                     </p>
                   </div>
                 </div>
@@ -817,9 +776,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                 <div>
                   <p className="ps-switch-label" style={{ color: colors.textPrimary, margin: 0 }}>Locales asignados</p>
                   <p className="ps-switch-sub" style={{ color: colors.textSecondary, margin: 0 }}>
-                    {form.rol === 'cajero' ? 'El cajero gestiona un local'
-                      : form.rol === 'delivery' ? 'El delivery gestiona un local'
-                      : 'El administrador puede gestionar varios'}
+                    {rolUsaUnSoloLocal(form.rol) ? 'Este rol gestiona un solo local' : 'Este rol puede gestionar varios locales'}
                   </p>
                 </div>
                 <div className="ps-row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -827,7 +784,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                     const col = LOCAL_COLORS[loc];
                     const sel = !!form.localAsignado?.[loc];
                     function toggleLocal() {
-                      if (form.rol === 'cajero' || form.rol === 'delivery') {
+                      if (rolUsaUnSoloLocal(form.rol)) {
                         set('localAsignado', construirLocalAsignado([loc]));
                       } else {
                         const actuales = localesAsignados(form.localAsignado);
@@ -1132,7 +1089,7 @@ function MetricasPersonal({ usuarios, colors }) {
   const enLinea    = usuariosActivos.filter(e => estaEnLinea(e.ultimaConexion)).length;
   const cajeros    = usuariosActivos.filter(e => e.rol === 'cajero').length;
   const repartidores = usuariosActivos.filter(e => e.rol === 'delivery').length;
-  const admins     = usuariosActivos.filter(e => e.rol === 'administrador').length;
+  const supervisores = usuariosActivos.filter(e => e.rol === 'supervisor').length;
 
   const metricas = [
     { label: 'Total',        value: total,   color: colors.textPrimary },
@@ -1140,7 +1097,7 @@ function MetricasPersonal({ usuarios, colors }) {
     { label: 'En línea',     value: enLinea, color: enLinea > 0 ? '#378ADD' : colors.textPrimary },
     { label: 'Cajeros',      value: cajeros, color: colors.textPrimary },
     { label: 'Repartidores', value: repartidores, color: colors.textPrimary },
-    { label: 'Admins',       value: admins,  color: '#BA7517' },
+    { label: 'Supervisores', value: supervisores, color: '#BA7517' },
   ];
 
   return (
@@ -1158,9 +1115,9 @@ function MetricasPersonal({ usuarios, colors }) {
 // Tour de la ventana "Usuarios activos" (HU-50). Los pasos cuyo elemento no exista en la
 // versión de escritorio o móvil activa se omiten automáticamente.
 const PASOS_TOUR_USUARIOS = [
-  { target: '[data-tour="usr-kpis"]', content: 'Resumen de tu equipo: total de usuarios, activos, en línea ahora, cajeros, repartidores y administradores.' },
+  { target: '[data-tour="usr-kpis"]', content: 'Resumen de tu equipo: total de usuarios, activos, en línea ahora, cajeros, repartidores y supervisores.' },
   { target: '[data-tour="usr-vista"]', content: 'Cambia entre la vista de tabla y la vista de tarjetas.' },
-  { target: '[data-tour="usr-filtros"]', content: 'Busca a una persona por nombre o RUT y filtra la lista por rol (Cajero, Delivery, Admin) y por local.' },
+  { target: '[data-tour="usr-filtros"]', content: 'Busca a una persona por nombre o RUT y filtra la lista por rol (Cajero, Cocinero, Delivery, Supervisor) y por local.' },
   { target: '[data-tour="usr-lista"]', content: 'Lista de tu equipo con el rol y el turno de cada persona. Presiona a un empleado para abrir su ficha: datos, locales asignados, actividad y cambios rápidos.' },
 ];
 
@@ -1183,7 +1140,7 @@ function FiltroBar({ filtros, setFiltros, colors }) {
 
       {/* Rol */}
 
-      {[{ id: null, label: 'Todos' }, { id: 'cajero', label: 'Cajero' }, { id: 'cocinero', label: 'Cocinero' }, { id: 'delivery', label: 'Delivery' }, { id: 'administrador', label: 'Admin' }].map(r => (
+      {[{ id: null, label: 'Todos' }, { id: 'cajero', label: 'Cajero' }, { id: 'cocinero', label: 'Cocinero' }, { id: 'delivery', label: 'Delivery' }, { id: 'supervisor', label: 'Supervisor' }].map(r => (
         <button key={String(r.id)} type="button" onClick={() => setFiltros(p => ({ ...p, rol: r.id }))}
           className="ps-filter-chip"
           style={{
@@ -1225,9 +1182,9 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
   const empFiltrados = useMemo(() => usuarios.filter(e => {
     // Nadie ve empleados con rol "admin" en esta lista, ni siquiera otro "admin".
     if (e.rol === 'admin') return false;
-    // Solo el super-admin (usuario.rol === 'admin') puede ver empleados con rol "administrador".
-    // Un "administrador" que mira la lista no ve a otros administradores.
-    if (!esAdmin && e.rol === 'administrador') return false;
+    // Solo el super-admin (usuario.rol === 'admin') puede ver empleados con rol "supervisor".
+    // Un "supervisor" que mira la lista no ve a otros supervisores.
+    if (!esAdmin && e.rol === 'supervisor') return false;
     if (!usuarioActivo(e)) return false;
     if (filtros.rol   && e.rol   !== filtros.rol)   return false;
     if (filtros.local && !localesAsignados(e.localAsignado).includes(filtros.local)) return false;
@@ -1355,9 +1312,9 @@ function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ver
   const empFiltrados = useMemo(() => usuarios.filter(e => {
     // Nadie ve empleados con rol "admin" en esta lista, ni siquiera otro "admin".
     if (e.rol === 'admin') return false;
-    // Solo el super-admin (usuario.rol === 'admin') puede ver empleados con rol "administrador".
-    // Un "administrador" que mira la lista no ve a otros administradores.
-    if (!esAdmin && e.rol === 'administrador') return false;
+    // Solo el super-admin (usuario.rol === 'admin') puede ver empleados con rol "supervisor".
+    // Un "supervisor" que mira la lista no ve a otros supervisores.
+    if (!esAdmin && e.rol === 'supervisor') return false;
     if (!usuarioActivo(e)) return false;
     if (filtros.rol   && e.rol   !== filtros.rol)   return false;
     if (filtros.local && !localesAsignados(e.localAsignado).includes(filtros.local)) return false;

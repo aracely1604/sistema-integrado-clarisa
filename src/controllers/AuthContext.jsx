@@ -35,9 +35,9 @@ function estaDentroDelTurno(turno, horarioLocal) {
   return minutosActuales >= inicio && minutosActuales < fin;
 }
 
-/** Un admin/administrador nunca queda sujeto a la restricción de turno. */
+/** Un admin/supervisor (o el antiguo 'administrador') nunca queda sujeto a la restricción de turno. */
 function esAdministrador(datos) {
-  return datos?.rol === 'admin' || datos?.rol === 'administrador';
+  return ['admin', 'supervisor', 'administrador'].includes(datos?.rol);
 }
 
 
@@ -180,7 +180,7 @@ export function AuthProvider({ children }) {
           const nombreLocal = localesAsignados(datos.localAsignado || datos.local)[0] ?? LOCAL_POR_DEFECTO;
           const horario = await obtenerHorarioLocal(nombreLocal);
           if (!estaDentroDelTurno(datos.turno, horario)) {
-            await logoutEmpleado();
+            await logoutEmpleado(usuarioRef.id);
             return;
           }
         }
@@ -260,7 +260,7 @@ export function AuthProvider({ children }) {
 
     const minsRestantes = minutosHastaFinTurno(usuario.turno, usuario.horarioLocal);
     if (!minsRestantes) {
-      logoutEmpleado().catch(() => {});
+      logoutEmpleado(usuario.perfilId).catch(() => {});
       return;
     }
 
@@ -274,7 +274,7 @@ export function AuthProvider({ children }) {
 
     // Programar cierre automático
     cierreAutoRef.current = setTimeout(async () => {
-      await logoutEmpleado().catch(() => {});
+      await logoutEmpleado(usuario.perfilId).catch(() => {});
     }, msRestantes);
 
     return () => limpiarTimers();

@@ -1,3 +1,5 @@
+import { normalizarRol } from './authModel';
+
 export class EmpleadoModel {
   constructor({
     id                 = null,
@@ -104,7 +106,7 @@ export class EmpleadoModel {
       nombre:            data.nombre             ?? '',
       apellido:          data.apellido           ?? '',
       rut:               data.rut                ?? '',
-      rol:               data.rol                ?? 'cajero',
+      rol:               normalizarRol(data.rol ?? 'cajero'),
       localAsignado:     data.localAsignado       ?? {},
       turno:             data.turno               ?? 'dia',
       telefono:          data.telefono            ?? '',

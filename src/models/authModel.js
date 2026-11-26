@@ -1,8 +1,83 @@
-
 import { signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 
 
+
+// ─── Locales ──────────────────────────────────────────────────────────────────
+export const LOCALES_LIST = ['comidaRapida', 'almacen', 'cafeteria'];
+
+export const LOCAL_LABELS = { comidaRapida: 'ComidaRápida', almacen: 'Almacén', cafeteria: 'Cafetería' };
+
+export const LOCAL_COLORS = {
+  comidaRapida: { bg: '#E6F1FB', text: '#0C447C' },
+  almacen:      { bg: '#EAF3DE', text: '#27500A' },
+  cafeteria:    { bg: '#FAEEDA', text: '#633806' },
+};
+
+// ─── Roles ────────────────────────────────────────────────────────────────────
+// unSoloLocal: true  → se elige exactamente un local
+//              false → puede tener varios (o ninguno)
+// tieneTurno:  false → turno = null (login sin restricción de turno)
+export const ROLES = {
+  admin:      { label: 'Administrador', bg: '#EEEDFE', text: '#3C3489', unSoloLocal: false, tieneTurno: false },
+  supervisor: { label: 'Supervisor',    bg: '#EAF3DE', text: '#27500A', unSoloLocal: false, tieneTurno: false },
+  cajero:     { label: 'Cajero',        bg: '#E6F1FB', text: '#0C447C', unSoloLocal: true,  tieneTurno: true  },
+  cocinero:   { label: 'Cocinero',      bg: '#FCE8E6', text: '#9C2C20', unSoloLocal: true,  tieneTurno: true  },
+  delivery:   { label: 'Delivery',      bg: '#FAEEDA', text: '#633806', unSoloLocal: true,  tieneTurno: true  },
+};
+
+/** Datos antiguos: el rol 'administrador' ahora se llama 'supervisor'. */
+export function normalizarRol(rol) {
+  const clave = String(rol ?? '').trim().toLowerCase();
+  return clave === 'administrador' ? 'supervisor' : clave;
+}
+
+export function rolUsaUnSoloLocal(rol) {
+  return ROLES[normalizarRol(rol)]?.unSoloLocal ?? true;
+}
+
+export function rolTieneTurno(rol) {
+  return ROLES[normalizarRol(rol)]?.tieneTurno ?? true;
+}
+
+// ─── Turnos ───────────────────────────────────────────────────────────────────
+export const TURNOS = {
+  dia:   { label: 'Diurno' },
+  noche: { label: 'Nocturno' },
+};
+
+// ─── Helpers de localAsignado ─────────────────────────────────────────────────
+/** { cafeteria: true, almacen: false } → ['cafeteria'] */
+export function localesAsignados(localAsignado) {
+  if (!localAsignado || typeof localAsignado !== 'object') return [];
+  return Object.entries(localAsignado)
+    .filter(([, asignado]) => asignado === true)
+    .map(([nombre]) => nombre);
+}
+
+/** ['cafeteria'] → { comidaRapida: false, almacen: false, cafeteria: true } */
+export function construirLocalAsignado(localesSeleccionados) {
+  const obj = {};
+  LOCALES_LIST.forEach((loc) => { obj[loc] = localesSeleccionados.includes(loc); });
+  return obj;
+}
+
+/** Convierte valores antiguos ('comida_rapida', 'Almacén', ...) al nombre canónico. */
+export function normalizarLocal(valor) {
+  const clave = String(valor || '').trim().toLowerCase().replaceAll(' ', '_');
+  if (['comidarapida', 'comida_rapida', 'comida'].includes(clave)) return 'comidaRapida';
+  if (['cafeteria', 'cafetería'].includes(clave)) return 'cafeteria';
+  if (['almacen', 'almacén'].includes(clave)) return 'almacen';
+  return null;
+}
+
+/** Locales de un usuario, con respaldo al campo antiguo `local` (texto). */
+export function localesDeUsuario(usuario) {
+  const asignados = localesAsignados(usuario?.localAsignado);
+  if (asignados.length > 0) return asignados;
+  const legado = normalizarLocal(usuario?.local);
+  return legado ? [legado] : [];
+}
 
 export const rutasPorLocal = {
   almacen: 'almacen',
@@ -20,21 +95,24 @@ export const opcionesRol = [
   { value: 'cajero_comida_rapida', label: 'cajero(comida rápida)', rol: 'cajero', local: 'comidaRapida' },
   { value: 'cajero_cafeteria', label: 'cajero(cafetería)', rol: 'cajero', local: 'cafeteria' },
   { value: 'delivery', label: 'delivery', rol: 'delivery', local: 'delivery' },
+  { value: 'supervisor', label: 'supervisor', rol: 'supervisor', local: null },
 ];
 
 export const obtenerOpcionRol = (value) => {
-  return opcionesRol.find((opcion) => opcion.value === value) || opcionesRol[2];
+  return opcionesRol.find((opcion) => opcion.value === value) || opcionesRol.find((opcion) => opcion.value === 'cajero_almacen');
 };
 
 export const obtenerValorRol = (usuario) => {
   if (!usuario) return 'cajero_almacen';
-  if (usuario.rol === 'admin') return 'admin';
-  if (usuario.rol === 'delivery') return 'delivery';
+  const rol = normalizarRol(usuario.rol);
+  if (rol === 'admin') return 'admin';
+  if (rol === 'supervisor') return 'supervisor';
+  if (rol === 'delivery') return 'delivery';
 
-  if (usuario.rol === 'cocinero') return 'cocinero';
+  if (rol === 'cocinero') return 'cocinero';
 
-
-  return opcionesRol.find((opcion) => opcion.rol === usuario.rol && opcion.local === usuario.local)?.value || 'cajero_almacen';
+  const local = localesDeUsuario(usuario)[0];
+  return opcionesRol.find((opcion) => opcion.rol === rol && opcion.local === local)?.value || 'cajero_almacen';
 };
 
 export const obtenerNombreRol = (usuario) => {
@@ -43,16 +121,19 @@ export const obtenerNombreRol = (usuario) => {
 
 export const obtenerVistaInicial = (usuario) => {
   if (!usuario) return 'login';
-  if (usuario.estado === 'pendiente') return 'login';
-  if (usuario.rol === 'admin') return 'portal';
-  if (usuario.rol === 'delivery') return 'delivery';
+  if (usuario.estado === 'pendiente') return 'login'; // solicitudes/cuentas antiguas
+  if (usuario.activo === false) return 'login';
+  const rol = normalizarRol(usuario.rol);
+  if (rol === 'admin' || rol === 'supervisor') return 'portal';
+  if (rol === 'delivery') return 'delivery';
 
-  if (usuario.rol === 'cocinero') return 'cocinero';
+  if (rol === 'cocinero') return 'cocinero';
 
-  if (usuario.rol === 'cajero') return 'portal';
+  if (rol === 'cajero') return 'portal';
 
 
-  return rutasPorLocal[usuario.local] || 'almacen';
+  // otros roles: primer local asignado
+  return rutasPorLocal[localesDeUsuario(usuario)[0]] || 'almacen';
 };
 
 export const rutConFormatoValido = (rut) => {

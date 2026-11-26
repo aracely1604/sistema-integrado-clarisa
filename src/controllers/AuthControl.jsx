@@ -53,9 +53,9 @@ function estaDentroDelTurno(turno, horarioLocal) {
   return minutosActuales >= inicio && minutosActuales < fin;
 }
 
-/** Un admin/administrador nunca queda sujeto a la restricción de turno. */
+/** Un admin/supervisor (o el antiguo 'administrador') nunca queda sujeto a la restricción de turno. */
 function esAdministrador(datos) {
-  return datos?.rol === 'admin' || datos?.rol === 'administrador';
+  return ['admin', 'supervisor', 'administrador'].includes(datos?.rol);
 }
 
 /**
@@ -129,8 +129,11 @@ export async function loginEmpleado(email, password) {
   return { uid, ...datos };
 }
 
-export async function logoutEmpleado() {
-  const uid = auth.currentUser?.uid;
+/**
+ * @param {string} [perfilId] - id del documento en /usuarios (cuentas antiguas pueden no coincidir con el uid de Auth)
+ */
+export async function logoutEmpleado(perfilId) {
+  const uid = perfilId || auth.currentUser?.uid;
 
   if (uid) {
     // Registrar salida en historial (colección externa, filtrada por empleadoId)

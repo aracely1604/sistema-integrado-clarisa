@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FiAlertCircle, FiClock } from 'react-icons/fi';
 import { useAuth, minutosHastaFinTurno } from './AuthContext';
-import { cerrarSesion } from './loginControl';
+import { logoutEmpleado } from './AuthControl';
+import { cerrarSesion } from '../models/authModel';
 
 import '../css/SessionWarningBanner.css';
 
@@ -9,23 +11,24 @@ const UMBRAL = 15; // minutos antes del fin de turno en que aparece el banner
 
 export default function SessionWarningBanner() {
   const { usuario } = useAuth();
+  const navigate = useNavigate();
   const [mins, setMins] = useState(null);
 
   // Calcular minutos restantes cada 30 segundos
   useEffect(() => {
-    if (!usuario?.restriccionHorario || !usuario?.turno) {
+    if (!usuario?.restriccionHorario || !usuario?.turno || usuario?.esAdmin) {
       setMins(null);
       return;
     }
 
     function actualizar() {
-      setMins(minutosHastaFinTurno(usuario.turno, usuario.horarioLocal)); // ← agregar horarioLocal
+      setMins(minutosHastaFinTurno(usuario.turno, usuario.horarioLocal));
     }
 
     actualizar();
     const intervalo = setInterval(actualizar, 30 * 1000);
     return () => clearInterval(intervalo);
-  }, [usuario?.uid, usuario?.restriccionHorario, usuario?.turno, usuario?.horarioLocal]); // ← agregar acá también
+  }, [usuario?.uid, usuario?.restriccionHorario, usuario?.turno, usuario?.esAdmin, usuario?.horarioLocal]);
 
   const visible = mins !== null && mins <= UMBRAL && mins > 0;
 
@@ -51,7 +54,9 @@ export default function SessionWarningBanner() {
       <button
         type="button"
         className="swb-btn"
-        onClick={() => cerrarSesion().catch(() => {})}
+        // logoutEmpleado registra la salida en historialPersonal y marca sesionActiva: false;
+        // luego cerrarSesion limpia la sesión local y vuelve al login.
+        onClick={() => logoutEmpleado(usuario?.perfilId).catch(() => {}).finally(() => cerrarSesion(navigate))}
       >
         Cerrar sesión
       </button>

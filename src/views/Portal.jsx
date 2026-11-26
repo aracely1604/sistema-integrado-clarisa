@@ -1,31 +1,42 @@
 import React, { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
-import { signOut } from 'firebase/auth';
-import { auth, db } from '../firebase';
+import { db } from '../firebase';
+import { logoutEmpleado } from '../controllers/AuthControl';
 import { useAuth } from '../controllers/AuthContext';
-import { cerrarSesion, obtenerOpcionRol, obtenerVistaInicial, opcionesRol } from '../models/authModel';
-import PersonalModal from '../screens/PersonalScreen';
+import {
+  cerrarSesion, obtenerVistaInicial, normalizarRol,
+  ROLES, TURNOS, LOCALES_LIST, LOCAL_LABELS, LOCAL_COLORS,
+  localesAsignados, localesDeUsuario, construirLocalAsignado, rolUsaUnSoloLocal, rolTieneTurno,
+} from '../models/authModel';
+import PersonalModal, { RolIcon, LocalIcon, TurnoIcon } from '../screens/PersonalScreen';
 import LocalesModal from '../screens/LocalesScreen';
 import '../styles/views/portal.css';
 import { Joyride, EVENTS, STATUS } from 'react-joyride';
 import TourGuiado from '../components/TourGuiado';
+import SessionWarningBanner from '../controllers/SessionWarningBanner';
 
 // Tour de la ventana "Aprobar solicitudes" (HU-50). Los pasos cuyo elemento no exista se omiten
 // (por ejemplo, si no hay solicitudes pendientes solo se explican la lista y los botones).
 const PASOS_TOUR_SOLICITUDES = [
   { target: '[data-tour="sol-lista"]', content: 'Aquí aparecen las cuentas nuevas que esperan aprobación. Si no hay ninguna, verás el aviso "No hay solicitudes pendientes".' },
   { target: '[data-tour="sol-datos"]', content: 'Revisa los datos de quien se registró: nombre, RUT, correo y teléfono.' },
-  { target: '[data-tour="sol-rol"]', content: 'Elige el rol que tendrá esta persona (por ejemplo, cajero de un local o delivery). El rol define a qué podrá acceder.' },
+  { target: '[data-tour="sol-rol"]', content: 'Elige el rol, el local asignado y el turno que tendrá esta persona. Cajero, Cocinero y Delivery tienen un solo local y turno; Administrador y Supervisor pueden tener varios locales y no tienen turno.' },
   { target: '[data-tour="sol-acciones"]', content: '"Aceptar" activa la cuenta con el rol elegido y "No aceptar" rechaza la solicitud.' },
   { target: '[data-tour="sol-botones"]', content: 'Las solicitudes se actualizan solas en tiempo real. "Cerrar" te devuelve al panel principal.' },
 ];
+// Asignación por defecto que se muestra en cada solicitud pendiente (igual que al crear un empleado en Personal).
+const ASIGNACION_INICIAL = {
+  rol: 'cajero',
+  localAsignado: construirLocalAsignado(['comidaRapida']),
+  turno: 'dia',
+};
 
 function Portal({ navigate, notify }) {
   const [mostrarSolicitudes, setMostrarSolicitudes] = useState(false);
   const [mostrarUsuarios, setMostrarUsuarios] = useState(false);
   const [mostrarTurnos, setMostrarTurnos] = useState(false);
   const [solicitudes, setSolicitudes] = useState([]);
-  const [rolesSeleccionados, setRolesSeleccionados] = useState({});
+  const [asignaciones, setAsignaciones] = useState({});
   const { usuario } = useAuth();
   const [sesionGuardada] = useState(() => JSON.parse(localStorage.getItem('sesion') || 'null'));
   // Tutorial guiado (HU-49): se abre solo la primera vez y se puede reactivar con el botón "Ver tutorial".
@@ -35,6 +46,11 @@ function Portal({ navigate, notify }) {
   // Firebase es la fuente principal; localStorage permite completar la
   // transición inmediatamente después de iniciar sesión.
   const sesion = usuario || sesionGuardada;
+
+  // Admin y supervisor entran al Portal con las mismas opciones; el supervisor no ve "Horarios de locales".
+  const rolSesion = normalizarRol(sesion?.rol);
+  const esAdminPortal = rolSesion === 'admin';
+  const gestionaCuentas = rolSesion === 'admin' || rolSesion === 'supervisor';
 
   // Activación automática: se abre solo si ya cargó el usuario real de Firestore y aún no tiene
   // registrado el tutorial como visto. "Ver tutorial" lo abre de forma manual en cualquier momento.
@@ -70,11 +86,11 @@ function Portal({ navigate, notify }) {
       return;
     }
 
-    if (sesion.rol !== 'admin' && sesion.rol !== 'cajero') navigate(obtenerVistaInicial(sesion));
-  }, [sesion, navigate]);
+    if (!['admin', 'supervisor', 'cajero'].includes(rolSesion)) navigate(obtenerVistaInicial(sesion));
+  }, [sesion, rolSesion, navigate]);
 
   useEffect(() => {
-    if (!sesion || sesion.rol !== 'admin') return undefined;
+    if (!sesion || !gestionaCuentas) return undefined;
 
     const consulta = query(collection(db, 'solicitudesUsuarios'), where('estado', '==', 'pendiente'));
     const cancelarEscucha = onSnapshot(
@@ -82,13 +98,6 @@ function Portal({ navigate, notify }) {
       (resultado) => {
         const pendientes = resultado.docs.map((documento) => ({ id: documento.id, ...documento.data() }));
         setSolicitudes(pendientes);
-        setRolesSeleccionados((actuales) => {
-          const siguientes = { ...actuales };
-          pendientes.forEach((solicitud) => {
-            if (!siguientes[solicitud.id]) siguientes[solicitud.id] = 'cajero_almacen';
-          });
-          return siguientes;
-        });
       },
       (error) => {
         console.error('No se pudieron escuchar solicitudes:', error);
@@ -97,7 +106,7 @@ function Portal({ navigate, notify }) {
     );
 
     return () => cancelarEscucha();
-  }, [sesion, notify]);
+  }, [sesion, gestionaCuentas, notify]);
 
   const marcarNotificacionLeida = async (uid) => {
     try {
@@ -107,8 +116,54 @@ function Portal({ navigate, notify }) {
     }
   };
 
+  // ── Asignación de rol / local / turno por solicitud ────────────────────────
+  const asignacionDe = (id) => asignaciones[id] ?? ASIGNACION_INICIAL;
+
+  const actualizarAsignacion = (id, cambios) => {
+    setAsignaciones((actuales) => ({ ...actuales, [id]: { ...(actuales[id] ?? ASIGNACION_INICIAL), ...cambios } }));
+  };
+
+  const cambiarRol = (id, rol) => {
+    const actual = asignacionDe(id);
+    let locales = localesAsignados(actual.localAsignado);
+    // Los roles de un solo local conservan como máximo uno.
+    if (rolUsaUnSoloLocal(rol) && locales.length > 1) locales = locales.slice(0, 1);
+    actualizarAsignacion(id, {
+      rol,
+      localAsignado: construirLocalAsignado(locales),
+      turno: rolTieneTurno(rol) ? (actual.turno ?? 'dia') : null,
+    });
+  };
+
+  const alternarLocal = (id, local) => {
+    const actual = asignacionDe(id);
+    const locales = localesAsignados(actual.localAsignado);
+    const nuevos = rolUsaUnSoloLocal(actual.rol)
+      ? [local]
+      : (locales.includes(local) ? locales.filter((l) => l !== local) : [...locales, local]);
+    actualizarAsignacion(id, { localAsignado: construirLocalAsignado(nuevos) });
+  };
+
   const aceptarSolicitud = async (solicitud) => {
-    const opcionRol = obtenerOpcionRol(rolesSeleccionados[solicitud.id]);
+    const asignacion = asignacionDe(solicitud.id);
+    const infoRol = ROLES[asignacion.rol];
+    const locales = localesAsignados(asignacion.localAsignado);
+
+    if (!infoRol) {
+      notify('Selecciona un rol para esta cuenta.', 'error');
+      return;
+    }
+    if (asignacion.rol === 'admin' && !esAdminPortal) {
+      notify('Solo un administrador puede crear otro administrador.', 'error');
+      return;
+    }
+    if (rolUsaUnSoloLocal(asignacion.rol) && locales.length === 0) {
+      notify(`Selecciona el local asignado para el rol ${infoRol.label}.`, 'error');
+      return;
+    }
+
+    const localAsignado = construirLocalAsignado(locales);
+    const turno = rolTieneTurno(asignacion.rol) ? (asignacion.turno ?? 'dia') : null;
     const aprobadoEn = new Date().toISOString();
     const usuarioAprobado = {
       uid: solicitud.uid,
@@ -118,9 +173,10 @@ function Portal({ navigate, notify }) {
       apellido: solicitud.apellido,
       rut: solicitud.rut,
       telefono: solicitud.telefono || '',
-      rol: opcionRol.rol,
-      local: opcionRol.local,
-      estado: 'activo',
+      rol: asignacion.rol,
+      localAsignado,
+      turno,
+      activo: true,
       creadoEn: solicitud.creadaEn || aprobadoEn,
       aprobadoEn,
       aprobadoPor: sesion.user || sesion.email || 'administrador',
@@ -128,10 +184,13 @@ function Portal({ navigate, notify }) {
 
     try {
       await setDoc(doc(db, 'usuarios', solicitud.uid), usuarioAprobado);
+      // `estado` de la solicitud (pendiente | aceptada | rechazada) es el flujo de la solicitud, no de la cuenta.
       await updateDoc(doc(db, 'solicitudesUsuarios', solicitud.id), {
         estado: 'aceptada',
-        rolAsignado: opcionRol.label,
-        rolAsignadoValue: rolesSeleccionados[solicitud.id] || opcionRol.value,
+        rolAsignado: infoRol.label,
+        rolAsignadoValue: asignacion.rol,
+        localAsignado,
+        turno,
         aprobadaEn: aprobadoEn,
         aprobadaPor: sesion.user || sesion.email || 'administrador',
       });
@@ -163,12 +222,15 @@ function Portal({ navigate, notify }) {
     }
   };
 
-  if (!sesion || !['admin', 'cajero'].includes(sesion.rol)) return null;
-  const esCajero = sesion.rol === 'cajero';
-  const rutaCaja = ({ almacen: 'almacen', cafeteria: 'cafeteria', comida_rapida: 'comidaRapida' })[sesion.local] || 'almacen';
+  if (!sesion || !['admin', 'supervisor', 'cajero'].includes(rolSesion)) return null;
+  const esCajero = rolSesion === 'cajero';
+  const localSesion = localesDeUsuario(sesion)[0] || 'almacen';
+  const rutaCaja = localSesion; // las rutas de caja usan los mismos nombres: almacen | cafeteria | comidaRapida
+  const etiquetaLocal = LOCAL_LABELS[localSesion] || 'Almacén';
 
   return (
     <main className="portal-page">
+      <SessionWarningBanner />
       <Joyride
         key={tutorialClave}
         run={tutorialActivo}
@@ -204,10 +266,10 @@ function Portal({ navigate, notify }) {
             target: '[data-tour="usuarios"]',
             content: 'Consulta, edita y administra los usuarios registrados en el sistema.',
           },
-          {
+          ...(esAdminPortal ? [{
             target: '[data-tour="horarios"]',
             content: 'Configura los turnos de cafetería, almacén, comida rápida y delivery.',
-          },
+          }] : []),
         ]}
       />
       <section className="portal-shell">
@@ -216,14 +278,20 @@ function Portal({ navigate, notify }) {
             <p className="eyebrow">Panel principal</p>
             <h1>Sistema Integrado</h1>
             <p className="muted">
-              Bienvenido/a, <b>{sesion.nombre || sesion.user || sesion.email}</b> ({esCajero ? `cajero · ${sesion.local || 'almacén'}` : 'administrador'})
+              Bienvenido/a, <b>{sesion.nombre || sesion.user || sesion.email}</b> ({esCajero ? `cajero · ${etiquetaLocal}` : (ROLES[rolSesion]?.label || 'administrador').toLowerCase()})
             </p>
           </div>
           <button
             className="btn btn-danger"
             onClick={async () => {
-              await signOut(auth);
-              cerrarSesion(navigate);
+              // Registra la salida en historialPersonal y marca sesionActiva: false.
+              // Si falla, igual se cierra la sesión.
+              try {
+                await logoutEmpleado(usuario?.perfilId);
+              } catch (error) {
+                console.error('No se pudo registrar la salida:', error);
+              }
+              await cerrarSesion(navigate); // signOut + limpia la sesión local + vuelve al login
             }}
           >
             Salir
@@ -232,7 +300,7 @@ function Portal({ navigate, notify }) {
 
         <div className="action-grid">
           {esCajero ? <>
-            <button onClick={() => navigate(rutaCaja)} className="module-card module-green"><span className="module-icon">Caja</span><strong>Mi caja</strong><small>Ingresar a la caja de {sesion.local || 'almacén'} asignada a tu cuenta.</small></button>
+            <button onClick={() => navigate(rutaCaja)} className="module-card module-green"><span className="module-icon">Caja</span><strong>Mi caja</strong><small>Ingresar a la caja de {etiquetaLocal} asignada a tu cuenta.</small></button>
             <button data-tour="inventario" onClick={() => navigate('alertas')} className="module-card module-blue"><span className="module-icon">Stock</span><strong>Inventario</strong><small>Consultar el inventario.</small></button>
             <button onClick={() => navigate('perfil')} className="module-card module-users"><span className="module-icon">Perfil</span><strong>Mi perfil</strong><small>Ver tus datos e historial y editar tu teléfono.</small></button>
           </> : <>
@@ -260,11 +328,13 @@ function Portal({ navigate, notify }) {
             <small>Consulta, edita y administra los usuarios registrados.</small>
           </button>
 
-          <button data-tour="horarios" onClick={() => setMostrarTurnos(true)} className="module-card module-green">
-            <span className="module-icon">Turno</span>
-            <strong>Horarios de locales</strong>
-            <small>Configura los turnos de cafetería, almacén, comida rápida y delivery.</small>
-          </button>
+          {esAdminPortal && (
+            <button data-tour="horarios" onClick={() => setMostrarTurnos(true)} className="module-card module-green">
+              <span className="module-icon">Turno</span>
+              <strong>Horarios de locales</strong>
+              <small>Configura los turnos de cafetería, almacén, comida rápida y delivery.</small>
+            </button>
+          )}
           <button onClick={() => navigate('perfil')} className="module-card module-users">
             <span className="module-icon">Perfil</span>
             <strong>Mi perfil</strong>
@@ -303,7 +373,9 @@ function Portal({ navigate, notify }) {
               {solicitudes.length === 0 ? (
                 <p className="muted request-empty">No hay solicitudes pendientes.</p>
               ) : (
-                solicitudes.map((solicitud) => (
+                solicitudes.map((solicitud) => {
+                  const asig = asignacionDe(solicitud.id);
+                  return (
                   <article className="request-row" key={solicitud.id}>
                     <div data-tour="sol-datos" className="request-top">
                       <span className="request-avatar">
@@ -317,18 +389,64 @@ function Portal({ navigate, notify }) {
                       </div>
                     </div>
 
-                    <label data-tour="sol-rol" className="request-role">
-                      Rol
-                      <select
-                        className="field"
-                        value={rolesSeleccionados[solicitud.id] || 'cajero_almacen'}
-                        onChange={(e) => setRolesSeleccionados({ ...rolesSeleccionados, [solicitud.id]: e.target.value })}
-                      >
-                        {opcionesRol.map((opcion) => (
-                          <option value={opcion.value} key={opcion.value}>{opcion.label}</option>
-                        ))}
-                      </select>
-                    </label>
+                    <div data-tour="sol-rol" style={{ display: 'flex', flexDirection: 'column', gap: 14, width: '100%' }}>
+                      {/* Rol */}
+                      <div>
+                        <strong style={{ fontSize: 13 }}>Rol</strong>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+                          {Object.entries(ROLES).filter(([key]) => key !== 'admin' || esAdminPortal).map(([key, r]) => {
+                            const sel = asig.rol === key;
+                            return (
+                              <button key={key} type="button" onClick={() => cambiarRol(solicitud.id, key)}
+                                className="ps-toggle-btn"
+                                style={sel ? { backgroundColor: r.bg, borderColor: r.text } : { borderColor: '#E2E6EA', backgroundColor: '#FAFBFC' }}>
+                                <RolIcon rol={key} size={14} color={sel ? r.text : '#7F8C8D'} />
+                                <span className="ps-toggle-btn-text" style={{ color: sel ? r.text : '#7F8C8D', fontWeight: sel ? 600 : 400 }}>{r.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Local(es) asignado(s) */}
+                      <div>
+                        <strong style={{ fontSize: 13 }}>{rolUsaUnSoloLocal(asig.rol) ? 'Local asignado' : 'Locales asignados'}</strong>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+                          {LOCALES_LIST.map((loc) => {
+                            const col = LOCAL_COLORS[loc];
+                            const sel = !!asig.localAsignado?.[loc];
+                            return (
+                              <button key={loc} type="button" onClick={() => alternarLocal(solicitud.id, loc)}
+                                className="ps-toggle-btn"
+                                style={sel ? { backgroundColor: col.bg, borderColor: col.text } : { borderColor: '#E2E6EA', backgroundColor: '#FAFBFC' }}>
+                                <LocalIcon loc={loc} size={13} color={sel ? col.text : '#7F8C8D'} />
+                                <span className="ps-toggle-btn-text" style={{ color: sel ? col.text : '#7F8C8D', fontWeight: sel ? 600 : 400 }}>{LOCAL_LABELS[loc]}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Turno (administrador y supervisor no tienen) */}
+                      {rolTieneTurno(asig.rol) && (
+                        <div>
+                          <strong style={{ fontSize: 13 }}>Turno</strong>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+                            {Object.entries(TURNOS).map(([key, tn]) => {
+                              const sel = asig.turno === key;
+                              return (
+                                <button key={key} type="button" onClick={() => actualizarAsignacion(solicitud.id, { turno: key })}
+                                  className="ps-toggle-btn"
+                                  style={sel ? { backgroundColor: '#2C3E50', borderColor: '#2C3E50' } : { borderColor: '#E2E6EA', backgroundColor: '#FAFBFC' }}>
+                                  <TurnoIcon turno={key} size={13} color={sel ? '#FFFFFF' : '#7F8C8D'} />
+                                  <span className="ps-toggle-btn-text" style={{ color: sel ? '#FFFFFF' : '#7F8C8D', fontWeight: sel ? 600 : 400 }}>{tn.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
                     <div data-tour="sol-acciones" className="request-actions">
                       <button className="btn btn-danger" onClick={() => denegarSolicitud(solicitud)}>
@@ -339,7 +457,8 @@ function Portal({ navigate, notify }) {
                       </button>
                     </div>
                   </article>
-                ))
+                  );
+                })
               )}
             </div>
 

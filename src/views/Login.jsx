@@ -1,11 +1,21 @@
-import React, { useEffect, useState } from 'react';
-import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
+import React, { useEffect, useRef, useState } from 'react';
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, setDoc, where } from 'firebase/firestore';
-import { contrasenaSegura, mensajeContrasenaSegura, obtenerOpcionRol, obtenerVistaInicial, opcionesRol, rutConFormatoValido, rutValido } from '../models/authModel';
+import {
+  construirLocalAsignado, contrasenaSegura, mensajeContrasenaSegura, normalizarLocal, normalizarRol,
+  obtenerOpcionRol, obtenerVistaInicial, opcionesRol, rolTieneTurno, rutConFormatoValido, rutValido,
+} from '../models/authModel';
 import { auth, db } from '../firebase';
+import { iniciarRegistroSesion } from '../controllers/EmpleadoControl';
 import '../styles/views/login.css';
 
 function Login({ navigate, notify }) {
+  const montadoRef = useRef(true);
+  useEffect(() => {
+    montadoRef.current = true;
+    return () => { montadoRef.current = false; };
+  }, []);
+
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
   const [modoRegistro, setModoRegistro] = useState(false);
@@ -48,13 +58,39 @@ function Login({ navigate, notify }) {
     return () => cancelarEscucha();
   }, [solicitudPendienteUid, notify]);
 
-  const iniciarSesion = (usuario) => {
+  // Registra la entrada en historialPersonal, cierra el registro pendiente de una sesión anterior
+  // (usando su última presencia) y marca sesionActiva. Si falla, no bloquea el inicio de sesión.
+  const registrarInicioSesion = async (usuario) => {
+    const clave = usuario.perfilId || usuario.uid;
+    if (!clave) return;
+    try {
+      await iniciarRegistroSesion(clave, usuario.turno ?? 'dia', usuario.ultimaConexion ?? null);
+    } catch (error) {
+      console.error('No se pudo registrar el inicio de sesión:', error);
+    }
+  };
+
+  const iniciarSesion = async (usuario) => {
     if (usuario.estado === 'pendiente') {
       notify('Tu cuenta está pendiente de aprobación por el administrador.', 'info');
       return;
     }
 
+    // `activo` es booleano. Solo se bloquea si es false explícito (cuentas antiguas sin el campo siguen entrando).
+    if (usuario.activo === false) {
+      notify('Tu cuenta se encuentra deshabilitada.', 'error');
+      signOut(auth).catch(() => {});
+      return;
+    }
+
     localStorage.setItem('sesion', JSON.stringify(usuario));
+
+    // El registro de historial corre en segundo plano (ya captura sus propios errores).
+    // Esperarlo retrasaba el navigate y te devolvía al Portal segundos después.
+    registrarInicioSesion(usuario);
+
+    // Si el router ya sacó al usuario de /login, no navegues ni notifiques
+    if (!montadoRef.current) return;
 
     notify('Bienvenido/a ' + (usuario.nombre || usuario.user || usuario.email), 'success');
     navigate(`/${obtenerVistaInicial(usuario)}`, { replace: true });
@@ -86,8 +122,23 @@ function Login({ navigate, notify }) {
     if (!solicitudAceptada) return null;
 
     const solicitud = solicitudAceptada.data();
-    const valorAsignado = solicitud.rolAsignadoValue || opcionesRol.find((opcion) => opcion.label.toLowerCase() === String(solicitud.rolAsignado || '').toLowerCase())?.value;
-    const opcion = obtenerOpcionRol(valorAsignado || 'cajero_almacen');
+    // Formato nuevo: la solicitud guarda rol, localAsignado y turno tal cual se eligieron.
+    // Formato antiguo: se reconstruye desde la opción de rol (authModel).
+    let rol;
+    let localAsignado;
+    let turno;
+    if (solicitud.localAsignado && typeof solicitud.localAsignado === 'object') {
+      rol = normalizarRol(solicitud.rolAsignadoValue);
+      localAsignado = solicitud.localAsignado;
+      turno = solicitud.turno ?? null;
+    } else {
+      const valorAsignado = solicitud.rolAsignadoValue || opcionesRol.find((opcion) => opcion.label.toLowerCase() === String(solicitud.rolAsignado || '').toLowerCase())?.value;
+      const opcion = obtenerOpcionRol(valorAsignado || 'cajero_almacen');
+      const localLegado = normalizarLocal(opcion.local);
+      rol = normalizarRol(opcion.rol);
+      localAsignado = construirLocalAsignado(localLegado ? [localLegado] : []);
+      turno = rolTieneTurno(rol) ? 'dia' : null;
+    }
     const usuarioAceptado = {
       uid,
       user: [solicitud.nombre, solicitud.apellido].filter(Boolean).join(' ') || solicitud.user || email,
@@ -96,9 +147,10 @@ function Login({ navigate, notify }) {
       apellido: solicitud.apellido || '',
       rut: solicitud.rut || '',
       telefono: solicitud.telefono || '',
-      rol: opcion.rol,
-      local: opcion.local,
-      estado: 'activo',
+      rol,
+      localAsignado,
+      turno,
+      activo: true,
       aprobadoEn: solicitud.aprobadaEn || new Date().toISOString(),
     };
     await setDoc(doc(db, 'usuarios', uid), usuarioAceptado, { merge: true });
@@ -129,11 +181,11 @@ function Login({ navigate, notify }) {
         if (perfil.estado === 'pendiente' || !perfil.rol) {
           const perfilAceptado = await recuperarUsuarioAceptado(email, uid);
           if (perfilAceptado) {
-            iniciarSesion(perfilAceptado);
+            await iniciarSesion(perfilAceptado);
             return;
           }
         }
-        iniciarSesion(perfil);
+        await iniciarSesion(perfil);
         return;
       }
 
@@ -144,17 +196,17 @@ function Login({ navigate, notify }) {
         if (usuarioPorCorreo.estado === 'pendiente' || !usuarioPorCorreo.rol) {
           const perfilAceptado = await recuperarUsuarioAceptado(email, uid);
           if (perfilAceptado) {
-            iniciarSesion(perfilAceptado);
+            await iniciarSesion(perfilAceptado);
             return;
           }
         }
-        iniciarSesion(usuarioPorCorreo);
+        await iniciarSesion(usuarioPorCorreo);
         return;
       }
 
       const usuarioAceptado = await recuperarUsuarioAceptado(email, uid);
       if (usuarioAceptado) {
-        iniciarSesion(usuarioAceptado);
+        await iniciarSesion(usuarioAceptado);
         return;
       }
 
@@ -224,8 +276,7 @@ function Login({ navigate, notify }) {
         rut,
         telefono,
         rol: 'pendiente',
-        local: 'pendiente',
-        estado: 'pendiente',
+        estado: 'pendiente', // estado de la SOLICITUD (pendiente | aceptada | rechazada), no de la cuenta
         creadaEn: new Date().toISOString(),
       };
 

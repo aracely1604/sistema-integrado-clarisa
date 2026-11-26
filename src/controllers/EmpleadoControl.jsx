@@ -13,8 +13,7 @@ const NODO = 'usuarios';
 const NODO_HISTORIAL = 'historialPersonal';
 const ZONA_HORARIA = 'America/Santiago';
 
-function obtenerFechaHoraCL() {
-  const ahora = new Date();
+function obtenerFechaHoraCL(ahora = new Date()) {
   const fecha = ahora.toLocaleDateString('en-CA', { timeZone: ZONA_HORARIA });
   const hora = ahora.toLocaleTimeString('es-CL', {
     hour: '2-digit',
@@ -216,6 +215,7 @@ export async function registrarEntrada(firebaseKey, turno) {
   });
 
   await updateDoc(empleadoDocRef(firebaseKey), {
+    sesionActiva:   true,
     ultimaConexion: new Date().toISOString(),
   });
 }
@@ -239,6 +239,39 @@ export async function registrarSalida(firebaseKey) {
   await updateDoc(doc(db, NODO_HISTORIAL, keyPendiente), {
     salida: obtenerFechaHoraCL(),
   });
+}
+
+/**
+ * Cierra los registros que quedaron sin salida (cierre del navegador, caída de red, crash...).
+ * La salida se estima con la última presencia conocida (`ultimaConexion`). Si no existe o es
+ * anterior a la entrada, se usa la hora de entrada. Quedan marcados con `cierreAutomatico: true`.
+ * @param {string} firebaseKey
+ * @param {string|null} ultimaConexion - ISO de la última presencia del empleado
+ */
+export async function cerrarRegistrosPendientes(firebaseKey, ultimaConexion = null) {
+  const snap = await getDocs(query(historialColRef(), where('empleadoId', '==', firebaseKey)));
+  const fecha = ultimaConexion ? new Date(ultimaConexion) : null;
+  const ultimaPresencia = fecha && !Number.isNaN(fecha.getTime()) ? obtenerFechaHoraCL(fecha) : null;
+
+  const pendientes = snap.docs.filter((docSnap) => !docSnap.data().salida);
+  await Promise.all(pendientes.map((docSnap) => {
+    const entrada = docSnap.data().entrada ?? '';
+    const salida = ultimaPresencia && ultimaPresencia >= entrada
+      ? ultimaPresencia
+      : (entrada || obtenerFechaHoraCL());
+    return updateDoc(docSnap.ref, { salida, cierreAutomatico: true });
+  }));
+}
+
+/**
+ * Inicio de sesión: cierra lo que quedó pendiente de sesiones anteriores y registra la nueva entrada.
+ * @param {string} firebaseKey - id del documento en /usuarios
+ * @param {string} turno - 'dia' | 'noche'
+ * @param {string|null} ultimaConexion - presencia previa al login (para cerrar el registro pendiente)
+ */
+export async function iniciarRegistroSesion(firebaseKey, turno, ultimaConexion = null) {
+  await cerrarRegistrosPendientes(firebaseKey, ultimaConexion);
+  await registrarEntrada(firebaseKey, turno);
 }
 
 /**

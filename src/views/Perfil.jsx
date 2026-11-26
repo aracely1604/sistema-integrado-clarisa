@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
-import { actualizarMiPerfil } from '../controllers/EmpleadoControl';
+import { actualizarMiPerfil, suscribirHistorialEmpleado } from '../controllers/EmpleadoControl';
 import { useAuth } from '../controllers/AuthContext';
+import { ROLES, TURNOS, LOCAL_LABELS, localesDeUsuario, normalizarRol } from '../models/authModel';
 import { db } from '../firebase';
 import '../styles/views/profile.css';
 
@@ -17,6 +18,13 @@ function Perfil({ notify, compact = false }) {
   const movimientosPorPagina = 3;
   const paginasHistorial = Math.max(1, Math.ceil(historial.length / movimientosPorPagina));
   const historialVisible = historial.slice(paginaHistorial * movimientosPorPagina, (paginaHistorial + 1) * movimientosPorPagina);
+
+  // Historial de sesión: solo las entradas/salidas del usuario actual (historialPersonal filtrado por su uid).
+  const [sesiones, setSesiones] = useState([]);
+  const [paginaSesiones, setPaginaSesiones] = useState(0);
+  const paginasSesiones = Math.max(1, Math.ceil(sesiones.length / movimientosPorPagina));
+  const paginaSesionActual = Math.min(paginaSesiones, paginasSesiones - 1);
+  const sesionesVisibles = sesiones.slice(paginaSesionActual * movimientosPorPagina, (paginaSesionActual + 1) * movimientosPorPagina);
 
   useEffect(() => {
     if (!sesion) return;
@@ -33,6 +41,15 @@ function Perfil({ notify, compact = false }) {
       .catch((error) => console.error('No se pudo cargar el historial del perfil:', error));
     return () => { vigente = false; };
   }, [sesion?.uid, sesion?.rut]);
+
+  useEffect(() => {
+    const claveHistorial = sesion?.perfilId || sesion?.uid;
+    if (!claveHistorial) return undefined;
+    const cancelar = suscribirHistorialEmpleado(claveHistorial, (items) => {
+      setSesiones([...items].sort((a, b) => (b.entrada ?? '').localeCompare(a.entrada ?? '')));
+    });
+    return () => cancelar();
+  }, [sesion?.perfilId, sesion?.uid]);
 
   if (!sesion) return null;
   const nombre = [sesion.nombre || sesion.user, sesion.apellido].filter(Boolean).join(' ');
@@ -62,8 +79,9 @@ function Perfil({ notify, compact = false }) {
       <div className="profile-details">
         <h2>Perfil</h2>
         <p><strong>RUT:</strong> {sesion.rut || '—'}</p><p><strong>Teléfono:</strong> {sesion.telefono || 'Sin registrar'}</p>
-        <p><strong>Rol:</strong> {sesion.rol || '—'}{sesion.local ? ` · ${sesion.local}` : ''}</p>
-        <details className="profile-history-details">
+        <p><strong>Rol:</strong> {ROLES[normalizarRol(sesion.rol)]?.label || sesion.rol || '—'}{localesDeUsuario(sesion).length ? ` · ${localesDeUsuario(sesion).map((local) => LOCAL_LABELS[local] || local).join(', ')}` : ''}</p>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <details className="profile-history-details" style={{ flex: '1 1 280px' }}>
           <summary>Mostrar historial ({historial.length})</summary>
           {historial.length ? <>
             {historialVisible.map((registro) => <article className="profile-history-row" key={registro.id}><strong>{registro.tipo === 'autoconsumo' || registro.trabajadorId ? 'Autoconsumo' : 'Venta'} · ${Number(registro.total || 0).toLocaleString('es-CL')}</strong><small>{registro.localNombre || registro.local || 'Local'} · {new Date(registro.fecha || 0).toLocaleString('es-CL')}</small><span>{(registro.productos || []).map((producto) => `${producto.cantidad || 1}× ${producto.nombre}`).join(', ')}</span></article>)}
@@ -74,6 +92,18 @@ function Perfil({ notify, compact = false }) {
             </nav>}
           </> : <p className="muted">Aún no hay movimientos asociados a tu cuenta.</p>}
         </details>
+        <details className="profile-history-details" style={{ flex: '1 1 280px' }}>
+          <summary>Historial de sesión ({sesiones.length})</summary>
+          {sesiones.length ? <>
+            {sesionesVisibles.map((registro) => <article className="profile-history-row" key={registro.id}><strong>Entrada · {registro.entrada}</strong><small>Salida · {registro.salida ?? 'En turno'}</small><span>Turno: {TURNOS[registro.turno]?.label ?? registro.turno ?? '—'}</span></article>)}
+            {sesiones.length > movimientosPorPagina && <nav className="profile-history-pagination" aria-label="Páginas del historial de sesión">
+              <button type="button" onClick={() => setPaginaSesiones(Math.max(0, paginaSesionActual - 1))} disabled={paginaSesionActual === 0} aria-label="Página anterior">←</button>
+              <span>{paginaSesionActual + 1} de {paginasSesiones}</span>
+              <button type="button" onClick={() => setPaginaSesiones(Math.min(paginasSesiones - 1, paginaSesionActual + 1))} disabled={paginaSesionActual >= paginasSesiones - 1} aria-label="Página siguiente">→</button>
+            </nav>}
+          </> : <p className="muted">Aún no hay sesiones registradas en tu cuenta.</p>}
+        </details>
+        </div>
       </div>
       {abierto && <div className="profile-modal-backdrop"><form className="profile-modal" onSubmit={guardarTelefono} role="dialog" aria-modal="true"><div className="modal-head"><h2>Editar perfil</h2><button className="icon-btn" type="button" onClick={() => setAbierto(false)}>×</button></div><label>Teléfono<input className="field" type="tel" value={telefono} onChange={(event) => setTelefono(event.target.value)} /></label><div className="modal-actions"><button className="btn btn-secondary" type="button" onClick={() => setAbierto(false)}>Cancelar</button><button className="btn btn-primary" type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button></div></form></div>}
     </section>
