@@ -190,6 +190,14 @@
   margin-top: 0;
 }
 
+.chart-date-filter label {
+  display: grid;
+  gap: 6px;
+  color: #475569;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
 .report-selected-period {
   margin: 10px 0 0;
   color: #334155;

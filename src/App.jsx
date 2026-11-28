@@ -21,19 +21,24 @@ import Perfil from './views/Perfil'
 import AlertasScreen from './screens/AlertasScreen'
 
 import { AuthProvider, useAuth } from './controllers/AuthContext';
+import SessionWarningBanner from './controllers/SessionWarningBanner';
 import { asegurarAdminInicial, crearToast } from './controllers/appController';
+import { localesDeUsuario, normalizarRol } from './models/authModel';
 
 import './styles/App.css';
 
 function AppRoutes({ notify }) {
   const { usuario, cargando } = useAuth();
   const navigate = useNavigate();
+  const rol = normalizarRol(usuario?.rol);
+  const locales = localesDeUsuario(usuario);
+  const puedeAbrirLocal = (local) => rol === 'admin'
+    || (['supervisor', 'cajero'].includes(rol) && locales.includes(local));
   // Firebase puede reconocer la contraseña antes de que el administrador
   // apruebe la cuenta. Solo habilitamos rutas privadas con un rol válido.
   const usuarioAutorizado = Boolean(
     usuario
     && usuario.rol
-    && usuario.estado !== 'pendiente'
     && usuario.activo !== false,
   );
 
@@ -62,13 +67,13 @@ function AppRoutes({ notify }) {
           <Route path="/alertas" element={<AlertasScreen notify={notify} />} />
 
           <Route path="/portal" element={<Portal navigate={navegarVista} notify={notify} />} />
-          <Route path="/admin" element={usuario.rol === 'admin' ? <Admin notify={notify} /> : <Navigate to="/portal" replace />} />
-          <Route path="/almacen" element={usuario.rol === 'cajero' && usuario.local !== 'almacen' ? <Navigate to="/portal" replace /> : <Almacen notify={notify} />} />
-          <Route path="/delivery" element={<Delivery notify={notify} />} />
-          <Route path="/cocinero" element={<Cocinero notify={notify} />} />
-          <Route path="/cafeteria" element={usuario.rol === 'cajero' && usuario.local !== 'cafeteria' ? <Navigate to="/portal" replace /> : <Cafeteria notify={notify} />} />
-          <Route path="/comidaRapida" element={usuario.rol === 'cajero' && !['comida_rapida', 'comidaRapida'].includes(usuario.local) ? <Navigate to="/portal" replace /> : <ComidaRapida notify={notify} />} />
-          <Route path="/comida_rapida" element={usuario.rol === 'cajero' && !['comida_rapida', 'comidaRapida'].includes(usuario.local) ? <Navigate to="/portal" replace /> : <ComidaRapida notify={notify} />} />
+          <Route path="/admin" element={['admin', 'supervisor'].includes(rol) ? <Admin notify={notify} /> : <Navigate to="/portal" replace />} />
+          <Route path="/almacen" element={puedeAbrirLocal('almacen') ? <Almacen notify={notify} /> : <Navigate to="/portal" replace />} />
+          <Route path="/delivery" element={['admin', 'supervisor', 'delivery'].includes(rol) ? <Delivery notify={notify} /> : <Navigate to="/portal" replace />} />
+          <Route path="/cocinero" element={['admin', 'supervisor', 'cocinero'].includes(rol) ? <Cocinero notify={notify} /> : <Navigate to="/portal" replace />} />
+          <Route path="/cafeteria" element={puedeAbrirLocal('cafeteria') ? <Cafeteria notify={notify} /> : <Navigate to="/portal" replace />} />
+          <Route path="/comidaRapida" element={puedeAbrirLocal('comidaRapida') ? <ComidaRapida notify={notify} /> : <Navigate to="/portal" replace />} />
+          <Route path="/comida_rapida" element={puedeAbrirLocal('comidaRapida') ? <ComidaRapida notify={notify} /> : <Navigate to="/portal" replace />} />
           <Route path="/perfil" element={<Perfil notify={notify} />} />
           <Route path="*" element={<Navigate to="/portal" replace />} />
         </>
@@ -96,6 +101,7 @@ function App() {
         <BrowserRouter>
           <div className="app-container">
             <AppRoutes notify={notify} />
+            <SessionWarningBanner />
             {toast && (
               <div className={`toast toast-${toast.type}`} role="status">
                 <span className="toast-icon">

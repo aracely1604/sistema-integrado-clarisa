@@ -6,6 +6,7 @@ import { collection, doc, getDoc, onSnapshot, query, where, limit, getDocs, upda
 import { auth, db } from '../firebase';
 import { logoutEmpleado, actualizarPresencia } from './AuthControl';
 import { obtenerHorarioLocal, LOCAL_POR_DEFECTO } from '../controllers/LocalControl'; // TODO: ajustar la ruta según donde guardes LocalControl.jsx
+import { normalizarRol, localesDeUsuario, rolTieneTurno } from '../models/authModel';
 
 const AuthContext = createContext(null);
 const NODO = 'usuarios';
@@ -25,7 +26,8 @@ function estaDentroDelTurno(turno, horarioLocal) {
   if (!turnoModel) return true;
 
   const ahora = new Date();
-  const minutosActuales = ahora.getHours() * 60 + ahora.getMinutes();
+  const partes = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ahora);
+  const minutosActuales = Number(partes.find((parte) => parte.type === 'hour')?.value || 0) * 60 + Number(partes.find((parte) => parte.type === 'minute')?.value || 0);
   const inicio = turnoModel.inicioEnMinutos();
   const fin = turnoModel.finEnMinutos();
 
@@ -37,12 +39,7 @@ function estaDentroDelTurno(turno, horarioLocal) {
 
 /** Un admin/supervisor (o el antiguo 'administrador') nunca queda sujeto a la restricción de turno. */
 function esAdministrador(datos) {
-  return ['admin', 'supervisor', 'administrador'].includes(datos?.rol);
-}
-
-
-function esRepartidor(datos) {
-  return String(datos?.rol || '').trim().toLowerCase() === 'delivery';
+  return ['admin', 'supervisor'].includes(normalizarRol(datos?.rol));
 }
 
 
@@ -84,7 +81,8 @@ export function minutosHastaFinTurno(turno, horarioLocal) {
   const inicio    = turnoModel.inicioEnMinutos();
   const fin       = turnoModel.finEnMinutos();
   const ahora     = new Date();
-  const minActual = ahora.getHours() * 60 + ahora.getMinutes();
+  const partes = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ahora);
+  const minActual = Number(partes.find((parte) => parte.type === 'hour')?.value || 0) * 60 + Number(partes.find((parte) => parte.type === 'minute')?.value || 0);
 
   if (turnoModel.cruzaMedianoche()) {
     if (minActual >= inicio) {
@@ -116,6 +114,7 @@ export function AuthProvider({ children }) {
 
   const cierreAutoRef  = useRef(null);
   const advertenciaRef = useRef(null);
+  const cierreDeshabilitadoRef = useRef(false);
 
   function limpiarTimers() {
     if (cierreAutoRef.current)  clearTimeout(cierreAutoRef.current);
@@ -134,6 +133,7 @@ export function AuthProvider({ children }) {
       limpiarTimers();
 
       if (!firebaseUser) {
+        cierreDeshabilitadoRef.current = false;
         setUsuario(null);
         setCargando(false);
         return;
@@ -174,12 +174,18 @@ export function AuthProvider({ children }) {
             console.warn('No se pudo normalizar el perfil de usuario en Firebase:', error);
           }
         }
-        // El horario del local asignado no debe bloquear la consola de reparto:
-        // perfiles Delivery suelen tener una asignación de caja heredada.
-        if (datos.restriccionHorario && !esAdministrador(datos) && !esRepartidor(datos)) {
-          const nombreLocal = localesAsignados(datos.localAsignado || datos.local)[0] ?? LOCAL_POR_DEFECTO;
+        if (datos.activo === false) {
+          cierreDeshabilitadoRef.current = true;
+          await logoutEmpleado(usuarioRef.id);
+          return;
+        }
+
+        const restriccionHorario = datos.restriccionHorario ?? rolTieneTurno(datos.rol);
+        const turno = datos.turno || (restriccionHorario ? 'dia' : null);
+        if (restriccionHorario && !esAdministrador(datos)) {
+          const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
           const horario = await obtenerHorarioLocal(nombreLocal);
-          if (!estaDentroDelTurno(datos.turno, horario)) {
+          if (!estaDentroDelTurno(turno, horario)) {
             await logoutEmpleado(usuarioRef.id);
             return;
           }
@@ -190,13 +196,24 @@ export function AuthProvider({ children }) {
         unsubDB = onSnapshot(usuarioRef, async (snapRT) => {
           if (snapRT.exists()) {
             const datos = snapRT.data();
+            if (datos.activo === false && !cierreDeshabilitadoRef.current) {
+              cierreDeshabilitadoRef.current = true;
+              await logoutEmpleado(usuarioRef.id);
+              return;
+            }
             const esAdmin = esAdministrador(datos);
+            const restriccionHorario = datos.restriccionHorario ?? rolTieneTurno(datos.rol);
+            const turno = datos.turno || (restriccionHorario ? 'dia' : null);
 
             let horarioLocal = null;
 
-            if (datos.restriccionHorario && !esAdmin && !esRepartidor(datos)) {
-              const nombreLocal = localesAsignados(datos.localAsignado || datos.local)[0] ?? LOCAL_POR_DEFECTO;
+            if (restriccionHorario && !esAdmin) {
+              const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
               horarioLocal = await obtenerHorarioLocal(nombreLocal);
+              if (!estaDentroDelTurno(turno, horarioLocal)) {
+                await logoutEmpleado(usuarioRef.id);
+                return;
+              }
             }
 
             const nuevoUsuario = {
@@ -205,14 +222,16 @@ export function AuthProvider({ children }) {
               perfilId: usuarioRef.id,
               email: firebaseUser.email || datos.email,
               user: [datos.nombre, datos.apellido].filter(Boolean).join(' ').trim() || datos.user || firebaseUser.email,
-              rol: String(datos.rol || '').trim().toLowerCase(),
+              rol: normalizarRol(datos.rol),
               esAdmin,
               horarioLocal,
+              turno,
+              restriccionHorario,
             };
             setUsuario(nuevoUsuario);
             // Inicializar localActivo con el primer local asignado al usuario
             setLocalActivo(prev => {
-              const locales = localesAsignados(datos.localAsignado || datos.local);
+              const locales = localesDeUsuario(datos);
               // Solo actualizar si el local actual no pertenece al usuario
               if (locales.length > 0 && !locales.includes(prev)) {
                 return locales[0];
@@ -255,7 +274,7 @@ export function AuthProvider({ children }) {
     limpiarTimers();
 
 
-    if (!usuario || usuario.esAdmin || esRepartidor(usuario) || !usuario.restriccionHorario || !usuario.turno) return;
+    if (!usuario || usuario.esAdmin || !usuario.restriccionHorario || !usuario.turno) return;
 
 
     const minsRestantes = minutosHastaFinTurno(usuario.turno, usuario.horarioLocal);
@@ -264,7 +283,7 @@ export function AuthProvider({ children }) {
       return;
     }
 
-    const msRestantes    = minsRestantes * 60 * 1000;
+    const msRestantes    = Math.max(0, minsRestantes * 60 * 1000 - new Date().getSeconds() * 1000 - new Date().getMilliseconds());
     const MS_ADVERTENCIA = 15 * 60 * 1000;
 
     // Programar aviso visual (lo maneja SessionWarningBanner por su cuenta)

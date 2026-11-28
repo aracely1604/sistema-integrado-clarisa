@@ -96,7 +96,7 @@ function estaEnLinea(ultimaConexion) {
 }
 
 function usuarioActivo(usuario) {
-  return usuario?.activo !== false && usuario?.estado !== 'inactivo' && usuario?.estado !== 'rechazado';
+  return usuario?.activo !== false;
 }
 
 function validarNombre(nombre) {

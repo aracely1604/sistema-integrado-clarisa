@@ -71,11 +71,6 @@ function Login({ navigate, notify }) {
   };
 
   const iniciarSesion = async (usuario) => {
-    if (usuario.estado === 'pendiente') {
-      notify('Tu cuenta está pendiente de aprobación por el administrador.', 'info');
-      return;
-    }
-
     // `activo` es booleano. Solo se bloquea si es false explícito (cuentas antiguas sin el campo siguen entrando).
     if (usuario.activo === false) {
       notify('Tu cuenta se encuentra deshabilitada.', 'error');
@@ -150,6 +145,7 @@ function Login({ navigate, notify }) {
       rol,
       localAsignado,
       turno,
+      restriccionHorario: rolTieneTurno(rol),
       activo: true,
       aprobadoEn: solicitud.aprobadaEn || new Date().toISOString(),
     };
@@ -178,7 +174,7 @@ function Login({ navigate, notify }) {
 
       if (docSnap.exists()) {
         const perfil = { uid, ...docSnap.data() };
-        if (perfil.estado === 'pendiente' || !perfil.rol) {
+        if (!perfil.rol) {
           const perfilAceptado = await recuperarUsuarioAceptado(email, uid);
           if (perfilAceptado) {
             await iniciarSesion(perfilAceptado);
@@ -193,7 +189,7 @@ function Login({ navigate, notify }) {
       const usuarioPorCorreo = await buscarUsuarioFirestore(email, uid);
 
       if (usuarioPorCorreo) {
-        if (usuarioPorCorreo.estado === 'pendiente' || !usuarioPorCorreo.rol) {
+        if (!usuarioPorCorreo.rol) {
           const perfilAceptado = await recuperarUsuarioAceptado(email, uid);
           if (perfilAceptado) {
             await iniciarSesion(perfilAceptado);

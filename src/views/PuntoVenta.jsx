@@ -90,6 +90,7 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
   const [seccionProductoActiva, setSeccionProductoActiva] = useState(SECCION_UNITARIOS);
   const [paginaProductos, setPaginaProductos] = useState(0);
   const [categoriaProductoActiva, setCategoriaProductoActiva] = useState('Todas');
+  const [busquedaProducto, setBusquedaProducto] = useState('');
   const [aceptaFirma, setAceptaFirma] = useState(false);
   const [firmaDibujada, setFirmaDibujada] = useState(false);
   const firmaCanvasRef = useRef(null);
@@ -1088,17 +1089,29 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
             {(() => {
               const productosSeccion = seccionesProductos.find((seccion) => seccion.titulo === seccionProductoActiva)?.items || [];
               const categoriasDisponibles = [...new Set(productosSeccion.map((producto) => producto.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
-              const productosFiltrados = categoriaProductoActiva === 'Todas' ? productosSeccion : productosSeccion.filter((producto) => producto.categoria === categoriaProductoActiva);
-              const paginas = Math.max(1, Math.ceil(productosFiltrados.length / 3));
+              const productosPorPagina = 4;
+              const consultaProducto = busquedaProducto.trim().toLocaleLowerCase('es');
+              const productosFiltrados = productosSeccion.filter((producto) => {
+                const coincideCategoria = categoriaProductoActiva === 'Todas' || producto.categoria === categoriaProductoActiva;
+                const coincideNombre = !consultaProducto || String(producto.nombre || '').toLocaleLowerCase('es').includes(consultaProducto);
+                return coincideCategoria && coincideNombre;
+              });
+              const paginas = Math.max(1, Math.ceil(productosFiltrados.length / productosPorPagina));
+              const paginaActual = Math.min(paginaProductos, paginas - 1);
               return <>
-            {categoriasDisponibles.length > 0 && <label className="pos-category-filter">Categoría
-              <select className="field" value={categoriaProductoActiva} onChange={(event) => { setCategoriaProductoActiva(event.target.value); setPaginaProductos(0); }}>
-                <option value="Todas">Todas las categorías</option>
-                {categoriasDisponibles.map((categoria) => <option key={categoria} value={categoria}>{categoria}</option>)}
-              </select>
-            </label>}
+            <div className="pos-product-filters">
+              {categoriasDisponibles.length > 0 && <label className="pos-category-filter">Categoría
+                <select className="field" value={categoriaProductoActiva} onChange={(event) => { setCategoriaProductoActiva(event.target.value); setPaginaProductos(0); }}>
+                  <option value="Todas">Todas las categorías</option>
+                  {categoriasDisponibles.map((categoria) => <option key={categoria} value={categoria}>{categoria}</option>)}
+                </select>
+              </label>}
+              <label className="pos-name-filter">Buscar producto
+                <input className="field" type="search" value={busquedaProducto} onChange={(event) => { setBusquedaProducto(event.target.value); setPaginaProductos(0); }} placeholder="Nombre del producto" />
+              </label>
+            </div>
             <div className="product-grid">
-            {productosFiltrados.slice(paginaProductos * 3, paginaProductos * 3 + 3).map((producto) => {
+            {productosFiltrados.slice(paginaActual * productosPorPagina, paginaActual * productosPorPagina + productosPorPagina).map((producto) => {
               if (seccionProductoActiva === SECCION_RECETAS) {
                 const receta = producto;
                 const estado = estadoReceta(receta, catalogoLocal);
@@ -1155,9 +1168,9 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
               );
             })}
             </div>
-            {productosFiltrados.length > 3 && <nav className="pos-product-pagination" aria-label="Páginas de productos">
+            {productosFiltrados.length > productosPorPagina && <nav className="pos-product-pagination" aria-label="Páginas de productos">
               <button type="button" onClick={() => setPaginaProductos((pagina) => Math.max(0, pagina - 1))} disabled={paginaProductos === 0} aria-label="Página anterior">←</button>
-              <span>{paginaProductos + 1} de {paginas}</span>
+              <span>{paginaActual + 1} de {paginas}</span>
               <button type="button" onClick={() => setPaginaProductos((pagina) => Math.min(paginas - 1, pagina + 1))} disabled={paginaProductos >= paginas - 1} aria-label="Página siguiente">→</button>
             </nav>}
             </>;

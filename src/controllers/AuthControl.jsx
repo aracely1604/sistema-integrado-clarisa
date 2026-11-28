@@ -2,6 +2,7 @@ import { signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'fir
 import { doc, getDoc, updateDoc, addDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { obtenerHorarioLocal, LOCAL_POR_DEFECTO } from './LocalControl';
+import { normalizarRol, localesDeUsuario, rolTieneTurno } from '../models/authModel';
 
 const NODO = 'usuarios';
 const NODO_HISTORIAL = 'historialPersonal';
@@ -43,7 +44,8 @@ function estaDentroDelTurno(turno, horarioLocal) {
   if (!turnoModel) return true;
 
   const ahora = new Date();
-  const minutosActuales = ahora.getHours() * 60 + ahora.getMinutes();
+  const partes = new Intl.DateTimeFormat('en-GB', { timeZone: ZONA_HORARIA, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ahora);
+  const minutosActuales = Number(partes.find((parte) => parte.type === 'hour')?.value || 0) * 60 + Number(partes.find((parte) => parte.type === 'minute')?.value || 0);
   const inicio = turnoModel.inicioEnMinutos();
   const fin = turnoModel.finEnMinutos();
 
@@ -55,7 +57,7 @@ function estaDentroDelTurno(turno, horarioLocal) {
 
 /** Un admin/supervisor (o el antiguo 'administrador') nunca queda sujeto a la restricción de turno. */
 function esAdministrador(datos) {
-  return ['admin', 'supervisor', 'administrador'].includes(datos?.rol);
+  return ['admin', 'supervisor'].includes(normalizarRol(datos?.rol));
 }
 
 /**
@@ -63,13 +65,6 @@ function esAdministrador(datos) {
  * @param {object} localAsignado
  * @returns {string[]}
  */
-function localesAsignados(localAsignado) {
-  if (!localAsignado || typeof localAsignado !== 'object') return [];
-  return Object.entries(localAsignado)
-    .filter(([, asignado]) => asignado === true)
-    .map(([nombre]) => nombre);
-}
-
 export async function loginEmpleado(email, password) {
   const credencial = await signInWithEmailAndPassword(auth, email, password);
   const uid = credencial.user.uid;
@@ -84,7 +79,7 @@ export async function loginEmpleado(email, password) {
   }
   const datos = snap.data();
 
-  if (!datos.activo) {
+  if (datos.activo === false) {
     _ignorarCambioAuth = true;
     await signOut(auth);
     _ignorarCambioAuth = false;
@@ -99,12 +94,14 @@ export async function loginEmpleado(email, password) {
     throw new Error('EMAIL_NO_VERIFICADO');
   }
 
-  if (datos.restriccionHorario && !esAdministrador(datos)) {
-    const nombreLocal = localesAsignados(datos.localAsignado)[0] ?? LOCAL_POR_DEFECTO;
+  const restriccionHorario = datos.restriccionHorario ?? rolTieneTurno(datos.rol);
+  const turno = datos.turno || (restriccionHorario ? 'dia' : null);
+  if (restriccionHorario && !esAdministrador(datos)) {
+    const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
     const horario = await obtenerHorarioLocal(nombreLocal);
 
-    if (!estaDentroDelTurno(datos.turno, horario)) {
-      const turnoModel = horario.getTurno(tipoTurnoKey(datos.turno));
+    if (!estaDentroDelTurno(turno, horario)) {
+      const turnoModel = horario.getTurno(tipoTurnoKey(turno));
       _ignorarCambioAuth = true;
       await signOut(auth);
       _ignorarCambioAuth = false;

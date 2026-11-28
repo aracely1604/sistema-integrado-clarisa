@@ -13,7 +13,6 @@ import LocalesModal from '../screens/LocalesScreen';
 import '../styles/views/portal.css';
 import { Joyride, EVENTS, STATUS } from 'react-joyride';
 import TourGuiado from '../components/TourGuiado';
-import SessionWarningBanner from '../controllers/SessionWarningBanner';
 
 // Tour de la ventana "Aprobar solicitudes" (HU-50). Los pasos cuyo elemento no exista se omiten
 // (por ejemplo, si no hay solicitudes pendientes solo se explican la lista y los botones).
@@ -176,6 +175,7 @@ function Portal({ navigate, notify }) {
       rol: asignacion.rol,
       localAsignado,
       turno,
+      restriccionHorario: rolTieneTurno(asignacion.rol),
       activo: true,
       creadoEn: solicitud.creadaEn || aprobadoEn,
       aprobadoEn,
@@ -230,7 +230,6 @@ function Portal({ navigate, notify }) {
 
   return (
     <main className="portal-page">
-      <SessionWarningBanner />
       <Joyride
         key={tutorialClave}
         run={tutorialActivo}

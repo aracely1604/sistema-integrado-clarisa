@@ -8,7 +8,6 @@ import {
 import { useAuth, localesAsignados } from '../../controllers/AuthContext';
 import { logoutEmpleado } from '../../controllers/AuthControl';
 import { useTheme } from '../../context/ThemeContext';
-import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import GestionProductosModal from './GestionProductosModal';
 import GestionRecetasModal from './GestionRecetasModal';
 import CodigosBarrasGranel from './CodigosBarrasGranel';
@@ -304,7 +303,6 @@ export default function MobileLayout({ state, actions }) {
         <div className="ml-header-spacer" />
       </div>
 
-      <SessionWarningBanner />
 
       {/* ── Selector de local ── */}
       <div data-tour="inv-m-locales" className="ml-local-bar">

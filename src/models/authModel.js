@@ -49,10 +49,15 @@ export const TURNOS = {
 // ─── Helpers de localAsignado ─────────────────────────────────────────────────
 /** { cafeteria: true, almacen: false } → ['cafeteria'] */
 export function localesAsignados(localAsignado) {
+  if (typeof localAsignado === 'string') {
+    const local = normalizarLocal(localAsignado);
+    return local ? [local] : [];
+  }
   if (!localAsignado || typeof localAsignado !== 'object') return [];
   return Object.entries(localAsignado)
     .filter(([, asignado]) => asignado === true)
-    .map(([nombre]) => nombre);
+    .map(([nombre]) => normalizarLocal(nombre))
+    .filter(Boolean);
 }
 
 /** ['cafeteria'] → { comidaRapida: false, almacen: false, cafeteria: true } */
@@ -121,7 +126,6 @@ export const obtenerNombreRol = (usuario) => {
 
 export const obtenerVistaInicial = (usuario) => {
   if (!usuario) return 'login';
-  if (usuario.estado === 'pendiente') return 'login'; // solicitudes/cuentas antiguas
   if (usuario.activo === false) return 'login';
   const rol = normalizarRol(usuario.rol);
   if (rol === 'admin' || rol === 'supervisor') return 'portal';

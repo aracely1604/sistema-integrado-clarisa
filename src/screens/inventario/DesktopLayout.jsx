@@ -7,7 +7,6 @@ import {
 import { useAuth, localesAsignados } from '../../controllers/AuthContext';
 import { logoutEmpleado } from '../../controllers/AuthControl';
 import { useTheme } from '../../context/ThemeContext';
-import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import {
   ModalGestionProveedores, ModalRegistrarProductoGlobal, ModalRecetaGlobal, AvisosFlotantes,
 } from './DetalleModals';
@@ -323,7 +322,6 @@ export default function DesktopLayout({ state, actions }) {
           </div>
         </div>
 
-        <SessionWarningBanner />
 
         {/* ── Contenido: delega a la vista correspondiente ── */}
         <DesktopInventarioView

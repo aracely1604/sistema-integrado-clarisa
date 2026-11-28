@@ -4,6 +4,8 @@ import jsPDF from 'jspdf';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
 import { Joyride, EVENTS } from 'react-joyride';
+import { useAuth } from '../controllers/AuthContext';
+import { localesDeUsuario, normalizarRol } from '../models/authModel';
 import '../styles/views/admin.css';
 
 const locales = [
@@ -12,8 +14,6 @@ const locales = [
   { id: 'comidaRapida', nombre: 'Comida Rápida' },
 ];
 
-const opcionesLocales = [{ id: 'general', nombre: 'General' }, ...locales];
-const opcionesReporteLocales = [{ id: 'todos', nombre: 'Los 3 locales' }, ...locales];
 
 const metodosPago = [
   { id: 'debito', nombre: 'Débito' },
@@ -168,20 +168,36 @@ const coincidePeriodoReporte = (valorFecha, { periodo, fecha, mes, anio }) => {
   return !fecha || clave === fecha;
 };
 
-const prepararSerieAutoconsumosDiarios = (registros) => {
+const prepararSerieAutoconsumosDiarios = (registros, desde = '', hasta = '') => {
   const grupos = new Map();
+  const hoy = fechaClaveChile(new Date());
+  const fechaFin = new Date(`${hasta || hoy}T12:00:00`);
+  const ultimoDiaVisible = Number.isNaN(fechaFin.getTime()) ? new Date(`${hoy}T12:00:00`) : fechaFin;
+  const fechaInicioUltimosOcho = new Date(ultimoDiaVisible);
+  fechaInicioUltimosOcho.setDate(fechaInicioUltimosOcho.getDate() - 7);
+  const fechaSolicitadaInicio = desde ? new Date(`${desde}T12:00:00`) : fechaInicioUltimosOcho;
+  const primerDiaVisible = fechaSolicitadaInicio > fechaInicioUltimosOcho ? fechaSolicitadaInicio : fechaInicioUltimosOcho;
+
   registros.forEach((registro) => {
-    const fecha = obtenerFechaVenta(registro);
-    const clave = `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
+    const clave = fechaClaveChile(registro.fecha || registro.createdAt || registro.date || registro.dia);
+    if (!clave || clave < fechaClaveChile(primerDiaVisible) || clave > fechaClaveChile(ultimoDiaVisible) || (desde && clave < desde)) return;
+    const fecha = new Date(`${clave}T12:00:00`);
     const actual = grupos.get(clave) || { clave, etiqueta: fecha.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit' }), total: 0 };
     actual.total += Number(registro.total || 0);
     grupos.set(clave, actual);
   });
-  return [...grupos.values()].sort((a, b) => a.clave.localeCompare(b.clave)).slice(-8);
+
+  const serie = [];
+  for (const cursor = new Date(primerDiaVisible); cursor <= ultimoDiaVisible; cursor.setDate(cursor.getDate() + 1)) {
+    const clave = fechaClaveChile(cursor);
+    const fecha = new Date(`${clave}T12:00:00`);
+    serie.push(grupos.get(clave) || { clave, etiqueta: fecha.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit' }), total: 0 });
+  }
+  return serie;
 };
 
-const nombreLocalReporte = (localId) => {
-  if (localId === 'todos') return 'Los 3 locales';
+const nombreLocalReporte = (localId, etiquetaGeneral = 'Los 3 locales') => {
+  if (localId === 'todos') return etiquetaGeneral;
   return locales.find((local) => local.id === localId)?.nombre || 'Local';
 };
 
@@ -243,6 +259,12 @@ function Barras({ datos, campos }) {
 
 function Admin() {
   const navigate = useNavigate();
+  const { usuario } = useAuth();
+  const esAdminGlobal = normalizarRol(usuario?.rol) === 'admin';
+  const idsLocalesPermitidos = esAdminGlobal ? locales.map((local) => local.id) : localesDeUsuario(usuario);
+  const localesVisibles = locales.filter((local) => idsLocalesPermitidos.includes(local.id));
+  const opcionesLocales = [{ id: 'general', nombre: esAdminGlobal ? 'General' : 'Mis locales' }, ...localesVisibles];
+  const opcionesReporteLocales = [{ id: 'todos', nombre: esAdminGlobal ? 'Los 3 locales' : 'Mis locales' }, ...localesVisibles];
   const [tourActivo, setTourActivo] = useState(false); // tour guiado manual (botón "?" flotante)
   const [ventas, setVentas] = useState([]);
   const [cajas, setCajas] = useState([]);
@@ -260,6 +282,8 @@ function Admin() {
   const [mesReporte, setMesReporte] = useState('');
   const [anioReporte, setAnioReporte] = useState(String(new Date().getFullYear()));
   const [localActivo, setLocalActivo] = useState('general');
+  const [fechaInicioGrafico, setFechaInicioGrafico] = useState('');
+  const [fechaFinGrafico, setFechaFinGrafico] = useState('');
   const [trabajadorConsumo, setTrabajadorConsumo] = useState(null);
 
   const buscarFirmaRegistro = (registro, firmas = firmasAutoconsumo) => firmas.find((firma) => {
@@ -279,6 +303,9 @@ function Admin() {
 
   useEffect(() => {
     let cancelarEscuchaCajas = () => {};
+    let cancelarEscuchaVentas = () => {};
+    let cancelarEscuchaAutoconsumos = () => {};
+    let cancelarEscuchaFirmas = () => {};
     const cargarDatos = async () => {
       const ventasLocales = JSON.parse(localStorage.getItem('ventas')) || [];
       const cajasLocales = JSON.parse(localStorage.getItem('cajas')) || [];
@@ -292,16 +319,6 @@ function Admin() {
       setFirmasAutoconsumo(firmasLocales);
 
       try {
-        const ventasFirebase = await getDocs(collection(db, 'ventas'));
-        const ventasRemotas = ventasFirebase.docs.map((documento) => ({ id: documento.id, ...documento.data() }));
-        const ventasUnidas = unirPorId(ventasLocales, ventasRemotas);
-        setVentas(ventasUnidas);
-        localStorage.setItem('ventas', JSON.stringify(ventasUnidas));
-      } catch (error) {
-        console.error('No se pudieron cargar ventas de Firebase:', error);
-      }
-
-      try {
         const usuariosLocales = JSON.parse(localStorage.getItem('usuarios')) || [];
         setUsuarios(usuariosLocales);
         const usuariosFirebase = await getDocs(collection(db, 'usuarios'));
@@ -313,20 +330,6 @@ function Admin() {
         console.error('No se pudieron cargar usuarios de Firebase:', error);
       }
 
-      try {
-        const [autoconsumosFirebase, firmasFirebase] = await Promise.all([
-          getDocs(collection(db, 'autoconsumos')),
-          getDocs(collection(db, 'firmasAutoconsumo')),
-        ]);
-        const autoconsumosUnidos = unirPorId(autoconsumosLocales, autoconsumosFirebase.docs.map((documento) => ({ id: documento.id, ...documento.data() })));
-        const firmasUnidas = unirPorId(firmasLocales, firmasFirebase.docs.map((documento) => ({ id: documento.id, ...documento.data() })));
-        setAutoconsumos(autoconsumosUnidos);
-        setFirmasAutoconsumo(firmasUnidas);
-        localStorage.setItem('autoconsumos', JSON.stringify(autoconsumosUnidos));
-        localStorage.setItem('firmasAutoconsumo', JSON.stringify(firmasUnidas));
-      } catch (error) {
-        console.error('No se pudieron cargar los autoconsumos:', error);
-      }
     };
 
     cargarDatos();
@@ -345,6 +348,24 @@ function Admin() {
     window.addEventListener('ventas-actualizadas', actualizarVentasLocales);
     window.addEventListener('autoconsumos-actualizados', actualizarAutoconsumosLocales);
     window.addEventListener('cajas-actualizadas', actualizarCajasLocales);
+    cancelarEscuchaVentas = onSnapshot(collection(db, 'ventas'), (snapshot) => {
+      const ventasLocales = JSON.parse(localStorage.getItem('ventas')) || [];
+      const ventasUnidas = unirPorId(ventasLocales, snapshot.docs.map((documento) => ({ id: documento.id, ...documento.data() })));
+      setVentas(ventasUnidas);
+      localStorage.setItem('ventas', JSON.stringify(ventasUnidas));
+    }, (error) => console.error('No se pudieron escuchar las ventas:', error));
+    cancelarEscuchaAutoconsumos = onSnapshot(collection(db, 'autoconsumos'), (snapshot) => {
+      const autoconsumosLocales = JSON.parse(localStorage.getItem('autoconsumos')) || [];
+      const registros = unirPorId(autoconsumosLocales, snapshot.docs.map((documento) => ({ id: documento.id, ...documento.data() })));
+      setAutoconsumos(registros);
+      localStorage.setItem('autoconsumos', JSON.stringify(registros));
+    }, (error) => console.error('No se pudieron escuchar los autoconsumos:', error));
+    cancelarEscuchaFirmas = onSnapshot(collection(db, 'firmasAutoconsumo'), (snapshot) => {
+      const firmasLocales = JSON.parse(localStorage.getItem('firmasAutoconsumo')) || [];
+      const firmas = unirPorId(firmasLocales, snapshot.docs.map((documento) => ({ id: documento.id, ...documento.data() })));
+      setFirmasAutoconsumo(firmas);
+      localStorage.setItem('firmasAutoconsumo', JSON.stringify(firmas));
+    }, (error) => console.error('No se pudieron escuchar las firmas de autoconsumo:', error));
     cancelarEscuchaCajas = onSnapshot(collection(db, 'cajas'), (snapshot) => {
       const cajasLocales = JSON.parse(localStorage.getItem('cajas')) || [];
       const cajasRemotas = snapshot.docs.map((documento) => ({ id: documento.id, ...documento.data() }));
@@ -359,6 +380,9 @@ function Admin() {
 
     return () => {
       cancelarEscuchaCajas();
+      cancelarEscuchaVentas();
+      cancelarEscuchaAutoconsumos();
+      cancelarEscuchaFirmas();
       window.removeEventListener('ventas-actualizadas', actualizarVentasLocales);
       window.removeEventListener('autoconsumos-actualizados', actualizarAutoconsumosLocales);
       window.removeEventListener('cajas-actualizadas', actualizarCajasLocales);
@@ -390,19 +414,23 @@ function Admin() {
     localNormalizado: normalizarLocal(venta),
     metodoPagoNormalizado: normalizarMetodoPago(venta),
     total: obtenerMonto(venta),
-  }));
+  })).filter((venta) => esAdminGlobal || idsLocalesPermitidos.includes(venta.localNormalizado));
+  const ventasRangoGrafico = ventasNormalizadas.filter((venta) => {
+    const fecha = fechaClaveChile(venta.fecha || venta.createdAt || venta.date || venta.dia);
+    return (!fechaInicioGrafico || fecha >= fechaInicioGrafico) && (!fechaFinGrafico || fecha <= fechaFinGrafico);
+  });
   const ventasFiltradas =
     localActivo === 'general'
-      ? ventasNormalizadas
-      : ventasNormalizadas.filter((venta) => venta.localNormalizado === localActivo);
-  const datosGeneral = prepararSeries(ventasNormalizadas, periodo);
+      ? ventasRangoGrafico
+      : ventasRangoGrafico.filter((venta) => venta.localNormalizado === localActivo);
+  const datosGeneral = prepararSeries(ventasRangoGrafico, periodo);
   const datosLocal = prepararSeries(ventasFiltradas, periodo);
   const datosMetodosPago = prepararSeriesMetodosPago(ventasFiltradas, periodo);
   const nombreLocalActivo = opcionesLocales.find((local) => local.id === localActivo)?.nombre || 'General';
   const datosVentasActivas = localActivo === 'general' ? datosGeneral : datosLocal;
   const camposVentasActivas =
     localActivo === 'general'
-      ? locales.map((local) => ({
+      ? localesVisibles.map((local) => ({
           id: local.id,
           nombre: local.nombre,
           className: `bar-${local.id}`,
@@ -434,19 +462,21 @@ function Admin() {
   const filtrosPeriodoReporte = { periodo: reportePeriodo, fecha: fechaReporte, mes: mesReporte, anio: anioReporte };
   const ventasHoy = ventasNormalizadas.filter((venta) => fechaClaveChile(venta.fecha || venta.createdAt || venta.date || venta.dia) === hoy);
   const totalHoy = ventasHoy.reduce((suma, venta) => suma + venta.total, 0);
-  const autoconsumosHoy = autoconsumos.filter((registro) => fechaClaveChile(registro.fecha || registro.createdAt || registro.date || registro.dia) === hoy);
+  const autoconsumosVisibles = autoconsumos.filter((registro) => esAdminGlobal || idsLocalesPermitidos.includes(normalizarLocal(registro)));
+  const autoconsumosHoy = autoconsumosVisibles.filter((registro) => fechaClaveChile(registro.fecha || registro.createdAt || registro.date || registro.dia) === hoy);
   const totalAutoconsumosHoy = autoconsumosHoy.reduce((suma, registro) => suma + Number(registro.total || 0), 0);
-  const firmasHoy = firmasAutoconsumo.filter((firma) => fechaClaveChile(firma.fecha || firma.firmadaEn) === hoy && firma.aceptada && firma.firmaDigital);
-  const autoconsumosPorLocalHoy = locales.map((local) => ({
+  const idsTrabajadoresVisibles = new Set(autoconsumosVisibles.map((registro) => String(registro.trabajadorId)));
+  const firmasHoy = firmasAutoconsumo.filter((firma) => (esAdminGlobal || idsTrabajadoresVisibles.has(String(firma.trabajadorId))) && fechaClaveChile(firma.fecha || firma.firmadaEn) === hoy && firma.aceptada && firma.firmaDigital);
+  const autoconsumosPorLocalHoy = localesVisibles.map((local) => ({
     ...local,
     cantidad: autoconsumosHoy.filter((registro) => normalizarLocal(registro) === local.id).length,
     total: autoconsumosHoy.filter((registro) => normalizarLocal(registro) === local.id).reduce((suma, registro) => suma + Number(registro.total || 0), 0),
   }));
-  const autoconsumosReporte = autoconsumos
+  const autoconsumosReporte = autoconsumosVisibles
     .filter((registro) => reporteLocal === 'todos' || normalizarLocal(registro) === reporteLocal)
     .filter((registro) => coincidePeriodoReporte(registro.fecha || registro.createdAt || registro.date || registro.dia, filtrosPeriodoReporte));
-  const serieAutoconsumosDiarios = prepararSerieAutoconsumosDiarios(autoconsumos);
-  const ventasPorLocalHoy = locales.map((local) => {
+  const serieAutoconsumosDiarios = prepararSerieAutoconsumosDiarios(autoconsumosVisibles, fechaInicioGrafico, fechaFinGrafico);
+  const ventasPorLocalHoy = localesVisibles.map((local) => {
     const ventasLocal = ventasHoy.filter((venta) => venta.localNormalizado === local.id);
     return {
       ...local,
@@ -454,7 +484,9 @@ function Admin() {
       total: ventasLocal.reduce((suma, venta) => suma + venta.total, 0),
     };
   });
-  const resumenCajasHoy = cajas.map((caja) => {
+  const historialCajasVisible = historialCajas.filter((caja) => esAdminGlobal || idsLocalesPermitidos.includes(normalizarLocal(caja)));
+  const cajasVisibles = cajas.filter((caja) => esAdminGlobal || idsLocalesPermitidos.includes(normalizarLocal(caja)));
+  const resumenCajasHoy = cajasVisibles.map((caja) => {
     const ventasCaja = ventasHoy.filter((venta) => venta.cajaId === caja.id);
     const totalVentas = ventasCaja.reduce((suma, venta) => suma + venta.total, 0);
     const ventasEfectivo = ventasCaja
@@ -470,7 +502,7 @@ function Admin() {
       efectivoEnCaja: fondoInicial + ventasEfectivo,
     };
   });
-  const resumenCajasReporte = historialCajas
+  const resumenCajasReporte = historialCajasVisible
     .filter((caja) => reporteLocal === 'todos' || normalizarLocal(caja) === reporteLocal)
     .filter((caja) => coincidePeriodoReporte(caja.abiertaDesde || caja.fecha || caja.cerradaEn, filtrosPeriodoReporte))
     .map((caja) => {
@@ -492,8 +524,8 @@ function Admin() {
   const aniosReporte = [...new Set([
     new Date().getFullYear(),
     ...ventasNormalizadas.map((venta) => obtenerFechaVenta(venta).getFullYear()),
-    ...autoconsumos.map((registro) => Number(fechaClaveChile(registro.fecha || registro.createdAt || registro.date || registro.dia).slice(0, 4))).filter(Boolean),
-    ...historialCajas.map((caja) => Number(fechaClaveChile(caja.abiertaDesde || caja.fecha || caja.cerradaEn).slice(0, 4))).filter(Boolean),
+    ...autoconsumosVisibles.map((registro) => Number(fechaClaveChile(registro.fecha || registro.createdAt || registro.date || registro.dia).slice(0, 4))).filter(Boolean),
+    ...historialCajasVisible.map((caja) => Number(fechaClaveChile(caja.abiertaDesde || caja.fecha || caja.cerradaEn).slice(0, 4))).filter(Boolean),
   ])].sort((a, b) => b - a);
 
   const filtrarVentasReporte = () => {
@@ -562,7 +594,7 @@ function Admin() {
     const anchoPagina = doc.internal.pageSize.getWidth();
     const margen = 14;
     const anchoTabla = anchoPagina - margen * 2;
-    const subtitulo = `${nombreLocalReporte(reporteLocal)} - ${nombrePeriodoReporte(reportePeriodo)}: ${descripcionFiltroReporte()}`;
+    const subtitulo = `${nombreLocalReporte(reporteLocal, esAdminGlobal ? 'Los 3 locales' : 'Mis locales')} - ${nombrePeriodoReporte(reportePeriodo)}: ${descripcionFiltroReporte()}`;
 
     const dibujarEncabezado = () => {
       doc.setFillColor(15, 118, 110);
@@ -695,7 +727,7 @@ function Admin() {
       documento.text('REPORTE DE CONTROL DE CAJAS', margen, 12);
       documento.setFont('helvetica', 'normal');
       documento.setFontSize(9);
-      documento.text(`${nombreLocalReporte(reporteLocal)} · ${nombrePeriodoReporte(reportePeriodo)}: ${descripcionFiltroReporte()}`, margen, 20);
+      documento.text(`${nombreLocalReporte(reporteLocal, esAdminGlobal ? 'Los 3 locales' : 'Mis locales')} · ${nombrePeriodoReporte(reportePeriodo)}: ${descripcionFiltroReporte()}`, margen, 20);
       documento.setTextColor(15, 23, 42);
       documento.setFont('helvetica', 'bold');
       documento.text(`Cajas: ${resumenCajasReporte.length} · Ventas asociadas: $${totalVentasReporte.toLocaleString('es-CL')}`, margen, 36);
@@ -824,23 +856,23 @@ function Admin() {
           </div>
 
           <div className="action-grid">
-            <button className="module-card module-green" onClick={() => navigate('/almacen', { state: { volverA: '/admin' } })}>
+            {localesVisibles.some((local) => local.id === 'almacen') && <button className="module-card module-green" onClick={() => navigate('/almacen', { state: { volverA: '/admin' } })}>
               <span className="module-icon">Almacén</span>
               <strong>Punto de venta</strong>
               <small>Ingresar al punto de venta del almacén.</small>
-            </button>
+            </button>}
 
-            <button className="module-card module-blue" onClick={() => navigate('/cafeteria', { state: { volverA: '/admin' } })}>
+            {localesVisibles.some((local) => local.id === 'cafeteria') && <button className="module-card module-blue" onClick={() => navigate('/cafeteria', { state: { volverA: '/admin' } })}>
               <span className="module-icon">Cafetería</span>
               <strong>Punto de venta</strong>
               <small>Ingresar al punto de venta de cafetería.</small>
-            </button>
+            </button>}
 
-            <button className="module-card module-orange" onClick={() => navigate('/comidaRapida', { state: { volverA: '/admin' } })}>
+            {localesVisibles.some((local) => local.id === 'comidaRapida') && <button className="module-card module-orange" onClick={() => navigate('/comidaRapida', { state: { volverA: '/admin' } })}>
               <span className="module-icon">Comida</span>
               <strong>Punto de venta</strong>
               <small>Ingresar al punto de venta de comida rápida.</small>
-            </button>
+            </button>}
 
             <button className="module-card module-blue" onClick={() => navigate('/delivery')}>
               <span className="module-icon">Delivery</span>
@@ -855,7 +887,7 @@ function Admin() {
         <div className="stat-card">
           <span>Ventas totales</span>
           <strong>${totalGeneral.toLocaleString('es-CL')}</strong>
-          <small>{ventas.length} ventas registradas</small>
+          <small>{ventasNormalizadas.length} ventas registradas</small>
         </div>
 
         <div className="stat-card">
@@ -866,7 +898,7 @@ function Admin() {
 
         <div className="stat-card">
           <span>Cajas abiertas</span>
-          <strong>{cajas.length}</strong>
+          <strong>{cajasVisibles.length}</strong>
           <small>Movimientos disponibles</small>
         </div>
       </section>
@@ -882,7 +914,12 @@ function Admin() {
           {autoconsumosPorLocalHoy.map((local) => <div className="daily-local-row" key={local.id}><span>{local.nombre}</span><small>{local.cantidad} registros</small><strong>${local.total.toLocaleString('es-CL')}</strong></div>)}
         </div>
         <div className="autoconsumo-chart">
-          <div className="chart-title"><h3>Gráfico de consumo diario</h3><span>Últimos 8 días con registros</span></div>
+          <div className="chart-title"><h3>Gráfico de consumo diario</h3><span>Últimos 8 días del rango seleccionado</span></div>
+          <div className="report-date-control chart-date-filter">
+            <label>Desde <input type="date" value={fechaInicioGrafico} max={fechaFinGrafico || undefined} onChange={(evento) => setFechaInicioGrafico(evento.target.value)} className="field" /></label>
+            <label>Hasta <input type="date" value={fechaFinGrafico} min={fechaInicioGrafico || undefined} onChange={(evento) => setFechaFinGrafico(evento.target.value)} className="field" /></label>
+            {(fechaInicioGrafico || fechaFinGrafico) && <button type="button" className="btn btn-secondary" onClick={() => { setFechaInicioGrafico(''); setFechaFinGrafico(''); }}>Limpiar fechas</button>}
+          </div>
           <Barras datos={serieAutoconsumosDiarios} campos={[{ id: 'total', nombre: 'Autoconsumo', className: 'bar-autoconsumo' }]} />
         </div>
         <div className="autoconsumo-list">
@@ -926,10 +963,10 @@ function Admin() {
         </div>
 
         <div className="open-cash-list">
-          {cajas.length === 0 ? (
+          {cajasVisibles.length === 0 ? (
             <p className="muted">No hay cajas abiertas.</p>
           ) : (
-            cajas.map((caja) => {
+            cajasVisibles.map((caja) => {
               const resumen = resumenCajasHoy.find((item) => item.id === caja.id);
               return (
                 <div className="open-cash-row" key={claveCaja(caja)}>
@@ -967,7 +1004,7 @@ function Admin() {
           <div>
             <p className="eyebrow">Gráficos de ventas</p>
             <h2>Resumen por local</h2>
-            <p className="muted">Selecciona un local y cambia entre vista diaria, semanal o mensual.</p>
+            <p className="muted">Compara ventas por local y método de pago. Elige un periodo y un rango de fechas.</p>
           </div>
           <div className="period-toggle">
             <button className={periodo === 'diario' ? 'active' : ''} onClick={() => setPeriodo('diario')}>
@@ -985,7 +1022,7 @@ function Admin() {
         <div className="chart-grid">
           <article className="chart-card">
             <div className="chart-title">
-              <h3>{localActivo === 'general' ? 'General de los 3 locales' : nombreLocalActivo}</h3>
+              <h3>{localActivo === 'general' ? (esAdminGlobal ? 'General de los 3 locales' : 'Resumen de mis locales') : nombreLocalActivo}</h3>
               <span>${totalFiltrado.toLocaleString('es-CL')}</span>
             </div>
             <div className="local-selector in-chart">
@@ -998,6 +1035,11 @@ function Admin() {
                   {local.nombre}
                 </button>
               ))}
+            </div>
+            <div className="report-date-control chart-date-filter">
+              <label>Desde <input type="date" value={fechaInicioGrafico} max={fechaFinGrafico || undefined} onChange={(evento) => setFechaInicioGrafico(evento.target.value)} className="field" /></label>
+              <label>Hasta <input type="date" value={fechaFinGrafico} min={fechaInicioGrafico || undefined} onChange={(evento) => setFechaFinGrafico(evento.target.value)} className="field" /></label>
+              {(fechaInicioGrafico || fechaFinGrafico) && <button type="button" className="btn btn-secondary" onClick={() => { setFechaInicioGrafico(''); setFechaFinGrafico(''); }}>Limpiar fechas</button>}
             </div>
             <Barras datos={datosVentasActivas} campos={camposVentasActivas} />
             <div className="chart-legend">
@@ -1027,6 +1069,11 @@ function Admin() {
                   {metodo.nombre}
                 </button>
               ))}
+            </div>
+            <div className="report-date-control chart-date-filter">
+              <label>Desde <input type="date" value={fechaInicioGrafico} max={fechaFinGrafico || undefined} onChange={(evento) => setFechaInicioGrafico(evento.target.value)} className="field" /></label>
+              <label>Hasta <input type="date" value={fechaFinGrafico} min={fechaInicioGrafico || undefined} onChange={(evento) => setFechaFinGrafico(evento.target.value)} className="field" /></label>
+              {(fechaInicioGrafico || fechaFinGrafico) && <button type="button" className="btn btn-secondary" onClick={() => { setFechaInicioGrafico(''); setFechaFinGrafico(''); }}>Limpiar fechas</button>}
             </div>
             <Barras datos={datosMetodosPago} campos={camposMetodosActivos} />
             <div className="payment-summary compact">
