@@ -1,5 +1,3 @@
-// control/EmpleadoControl.js
-
 import {
   collection, doc, addDoc, setDoc, updateDoc, getDoc, getDocs,
   onSnapshot, query, where, limit,
@@ -10,10 +8,12 @@ import { auth, db, firebaseConfig } from '../firebase';
 import { EmpleadoModel } from '../models/EmpleadoModel';
 import { normalizarRol, puedeAsignarRol, normalizarRut } from '../models/authModel';
 
+// ─── Constantes ───
 const NODO = 'usuarios';
 const NODO_HISTORIAL = 'historialPersonal';
 const ZONA_HORARIA = 'America/Santiago';
 
+// ─── Fecha y hora ───
 function obtenerFechaHoraCL(ahora = new Date()) {
   const fecha = ahora.toLocaleDateString('en-CA', { timeZone: ZONA_HORARIA });
   const hora = ahora.toLocaleTimeString('es-CL', {
@@ -26,6 +26,7 @@ function obtenerFechaHoraCL(ahora = new Date()) {
   return `${fecha} ${hora}`;
 }
 
+// ─── Referencias ───
 function empleadoDocRef(id) {
   return doc(db, NODO, id);
 }
@@ -38,10 +39,7 @@ function historialColRef() {
   return collection(db, NODO_HISTORIAL);
 }
 
-/**
- * @param {{ uid?: string, rut?: string, email?: string, user?: string }} sesion
- * @returns {Promise<import('firebase/firestore').DocumentReference|null>}
- */
+// ─── Búsqueda de usuarios ───
 async function buscarDocumentoUsuario(sesion) {
   const posiblesIds = [sesion.uid, sesion.rut].filter(Boolean);
 
@@ -67,11 +65,7 @@ async function buscarDocumentoUsuario(sesion) {
   return null;
 }
 
-/**
- * @param {string} rut
- * @param {string} email
- * @returns {Promise<{rutDuplicado: boolean, emailDuplicado: boolean}>}
- */
+// ─── Duplicados ───
 async function buscarDuplicados(rut, email) {
   const rutNorm   = normalizarRut(rut);
   const emailNorm = email.trim().toLowerCase();
@@ -92,13 +86,7 @@ async function buscarDuplicados(rut, email) {
   return { rutDuplicado, emailDuplicado };
 }
 
-// CRUD
-
-/**
- * @param {string} rut
- * @param {string} email
- * @returns {Promise<{rut: boolean, email: boolean}>}
- */
+// ─── CRUD ───
 export async function verificarDuplicadosEmpleado(rut, email) {
   try {
     const { rutDuplicado, emailDuplicado } = await buscarDuplicados(rut, email);
@@ -109,17 +97,10 @@ export async function verificarDuplicadosEmpleado(rut, email) {
   }
 }
 
-/**
- * @param {object} datosFormulario
- * @param {string} passwordTemporal - Contraseña provisional generada en la pantalla
- * @param {string} [rolSesion] - rol de quien crea la cuenta; si se pasa, se valida la jerarquía de roles
- * @returns {Promise<string>} UID del nuevo empleado
- */
 export async function crearEmpleado(datosFormulario, passwordTemporal, rolSesion) {
   if (rolSesion !== undefined && !puedeAsignarRol(rolSesion, datosFormulario.rol)) {
     throw new Error('ROL_NO_PERMITIDO');
   }
-  // 0. Verificar que el RUT y el email no estén ya registrados en /usuarios
   const { rutDuplicado, emailDuplicado } = await buscarDuplicados(datosFormulario.rut, datosFormulario.email);
   if (rutDuplicado && emailDuplicado) {
     throw new Error('RUT_Y_EMAIL_DUPLICADO');
@@ -136,29 +117,16 @@ export async function crearEmpleado(datosFormulario, passwordTemporal, rolSesion
     passwordTemporal,
   );
   const uid = credencial.user.uid;
-  await deleteApp(appSecundaria); // limpiar la app secundaria
+  await deleteApp(appSecundaria);
 
   await sendPasswordResetEmail(auth, datosFormulario.email);
 
-  // 3. Guardar datos en Firestore usando el UID como id del documento
   const empleado = new EmpleadoModel({ ...datosFormulario, id: uid });
   await setDoc(empleadoDocRef(uid), empleado.toFirebase());
 
   return uid;
 }
 
-/**
- * @param {string} firebaseKey
- * @param {object} datosFormulario
- * @param {string} [rolSesion] - rol de quien edita; si se pasa y el rol de la cuenta cambia,
- *                               se valida la jerarquía de roles (no se asigna administrador, etc.)
- * @param {string[]} [soloCampos] - si se pasa, solo se escriben esos campos (más `actualizadoEn`).
- *                               Evita pisar datos que la propia persona cambió mientras el modal
- *                               estaba abierto (teléfono, foto, etc.).
- *
- * Nunca se escriben `sesionActiva` ni `ultimaConexion`: las maneja el login/logout y la presencia,
- * y una copia vieja del formulario las dejaría en un estado falso (por ejemplo "Desconectado").
- */
 export async function actualizarEmpleado(firebaseKey, datosFormulario, rolSesion, soloCampos = null) {
   if (rolSesion !== undefined) {
     const actual = await getDoc(empleadoDocRef(firebaseKey));
@@ -178,11 +146,6 @@ export async function actualizarEmpleado(firebaseKey, datosFormulario, rolSesion
   await updateDoc(empleadoDocRef(firebaseKey), payload);
 }
 
-/**
- * @param {object} sesion - objeto de sesión actual (useAuth)
- * @param {object} datosFormulario - datos editados en el formulario de Perfil
- * @returns {Promise<object>} los datos ya normalizados que quedaron guardados
- */
 export async function actualizarMiPerfil(sesion, datosFormulario) {
   const referenciaUsuario = await buscarDocumentoUsuario(sesion);
   if (!referenciaUsuario) {
@@ -201,24 +164,13 @@ export async function actualizarMiPerfil(sesion, datosFormulario) {
   return payload;
 }
 
-/**
- * Activa o desactiva un empleado.
- * @param {string}  firebaseKey
- * @param {boolean} nuevoEstado
- */
 export async function toggleActivoEmpleado(firebaseKey, nuevoEstado) {
   await updateDoc(empleadoDocRef(firebaseKey), {
     activo: nuevoEstado,
   });
 }
 
-// Lectura 
-
-/**
-
- * @param {function} callback - Recibe EmpleadoModel[]
- * @returns {function}
- */
+// ─── Lectura ───
 export function suscribirPersonal(callback) {
   return onSnapshot(empleadosColRef(), (snap) => {
     const empleados = snap.docs.map(docSnap =>
@@ -228,13 +180,7 @@ export function suscribirPersonal(callback) {
   });
 }
 
-//Historial de sesiones
-
-/**
- * Registra una entrada (inicio de turno).
- * @param {string} firebaseKey
- * @param {string} turno - 'dia' | 'noche'
- */
+// ─── Historial de sesiones ───
 export async function registrarEntrada(firebaseKey, turno) {
   await addDoc(historialColRef(), {
     empleadoId: firebaseKey,
@@ -249,10 +195,6 @@ export async function registrarEntrada(firebaseKey, turno) {
   });
 }
 
-/**
- * Registra la salida en el registro pendiente (el más reciente sin salida).
- * @param {string} firebaseKey
- */
 export async function registrarSalida(firebaseKey) {
   const qHistorial = query(historialColRef(), where('empleadoId', '==', firebaseKey));
   const snap = await getDocs(qHistorial);
@@ -270,13 +212,6 @@ export async function registrarSalida(firebaseKey) {
   });
 }
 
-/**
- * Cierra los registros que quedaron sin salida (cierre del navegador, caída de red, crash...).
- * La salida se estima con la última presencia conocida (`ultimaConexion`). Si no existe o es
- * anterior a la entrada, se usa la hora de entrada. Quedan marcados con `cierreAutomatico: true`.
- * @param {string} firebaseKey
- * @param {string|null} ultimaConexion - ISO de la última presencia del empleado
- */
 export async function cerrarRegistrosPendientes(firebaseKey, ultimaConexion = null) {
   const snap = await getDocs(query(historialColRef(), where('empleadoId', '==', firebaseKey)));
   const fecha = ultimaConexion ? new Date(ultimaConexion) : null;
@@ -292,22 +227,11 @@ export async function cerrarRegistrosPendientes(firebaseKey, ultimaConexion = nu
   }));
 }
 
-/**
- * Inicio de sesión: cierra lo que quedó pendiente de sesiones anteriores y registra la nueva entrada.
- * @param {string} firebaseKey - id del documento en /usuarios
- * @param {string} turno - 'dia' | 'noche'
- * @param {string|null} ultimaConexion - presencia previa al login (para cerrar el registro pendiente)
- */
 export async function iniciarRegistroSesion(firebaseKey, turno, ultimaConexion = null) {
   await cerrarRegistrosPendientes(firebaseKey, ultimaConexion);
   await registrarEntrada(firebaseKey, turno);
 }
 
-/**
- * Obtiene una sola vez el historial de un empleado (colección externa historialPersonal).
- * @param {string} firebaseKey
- * @returns {Promise<Array<{id: string, entrada: string, salida: string|null, turno: string}>>}
- */
 export async function obtenerHistorialEmpleado(firebaseKey) {
   const qHistorial = query(historialColRef(), where('empleadoId', '==', firebaseKey));
   const snap = await getDocs(qHistorial);
@@ -316,11 +240,6 @@ export async function obtenerHistorialEmpleado(firebaseKey) {
   return snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
 }
 
-/**
- * @param {string} firebaseKey
- * @param {function} callback - Recibe array de registros de historial
- * @returns {function}
- */
 export function suscribirHistorialEmpleado(firebaseKey, callback) {
   const qHistorial = query(historialColRef(), where('empleadoId', '==', firebaseKey));
 

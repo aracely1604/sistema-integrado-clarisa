@@ -1,10 +1,11 @@
+// ─── Constantes ──────────────────────────────────────────────────────────────
 const NOMBRE_REGEX = /^[A-Za-zÁÉÍÓÚÑÜáéíóúñü]+(?:\s[A-Za-zÁÉÍÓÚÑÜáéíóúñü]+)*$/;
 
-// Celular chileno: 9 dígitos en total, el primero siempre "9".
 const TELEFONO_REGEX = /^9\d{8}$/;
 
 export const DIAS_SEMANA_KEYS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
 
+// ─── Validaciones de contacto ────────────────────────────────────────────────
 export function validarNombreContacto(nombre) {
   return NOMBRE_REGEX.test((nombre ?? '').trim());
 }
@@ -17,7 +18,7 @@ export function limpiarTelefono(telefono) {
   return (telefono ?? '').toString().replace(/[\s-]/g, '').replace(/^(\+?56)/, '');
 }
 
-/** true si hay al menos un día de visita seleccionado. */
+// ─── Días de visita ──────────────────────────────────────────────────────────
 export function validarDias(dias) {
   return Array.isArray(dias) && dias.length > 0;
 }
@@ -31,19 +32,14 @@ export function diasArrayToObjeto(dias = []) {
 }
 
 export function diasObjetoToArray(diasObjeto) {
-  if (Array.isArray(diasObjeto)) return diasObjeto; // dato viejo, ya viene como índices
+  if (Array.isArray(diasObjeto)) return diasObjeto;
   return DIAS_SEMANA_KEYS.reduce((acc, key, idx) => {
     if (diasObjeto?.[key]) acc.push(idx);
     return acc;
   }, []);
 }
 
-/**
- * Cómo se llama un proveedor en pantalla: SIEMPRE la empresa (el nombre del contacto solo se usa
- * donde se muestra explícitamente como contacto). Si por algún motivo no tiene empresa, cae al
- * nombre del contacto para no mostrar un proveedor sin nombre.
- * Acepta cualquier objeto con { empresa, nombre } (ProveedorModel, filas de historial, etc.).
- */
+// ─── Presentación ────────────────────────────────────────────────────────────
 export function nombreProveedor(proveedor) {
   return (proveedor?.empresa ?? '').trim() || (proveedor?.nombre ?? '').trim() || 'Proveedor';
 }
@@ -58,11 +54,8 @@ export function getInitials(nombre) {
     .toUpperCase();
 }
 
-/**
 
- * @returns {object}
- */
-
+// ─── Validaciones de proveedor ───────────────────────────────────────────────
 export function validarDatosContacto({ nombre, telefono }) {
   const errores = {};
 
@@ -89,10 +82,6 @@ export function validarProveedorGlobal({ nombre, empresa, telefono }) {
   return errores;
 }
 
-/**
- * @deprecated
-
- */
 export function validarProveedor({ nombre, telefono, dias }) {
   const errores = validarDatosContacto({ nombre, telefono });
 
@@ -103,18 +92,8 @@ export function validarProveedor({ nombre, telefono, dias }) {
   return errores;
 }
 
+// ─── Modelo de proveedor ─────────────────────────────────────────────────────
 export class ProveedorModel {
-  /**
-   * @param {object} datos
-   * @param {string} datos.id
-   * @param {string} datos.nombre    
-   * @param {string} datos.empresa   
-   * @param {string} datos.telefono  
-   * @param {number[]} datos.dias    
-   *                                   
-   * @param {string[]} datos.locales                          
-   * @param {boolean} datos.activo   
-   */
   constructor({
     id = '',
     nombre = '',
@@ -133,17 +112,14 @@ export class ProveedorModel {
     this.activo = activo;
   }
 
-  /** Iniciales derivadas del nombre que se muestra (la empresa), no del contacto. */
   get initials() {
     return getInitials(nombreProveedor(this));
   }
 
-  /** Alias de empresa, usado por algunas tarjetas existentes como "tipo". */
   get tipo() {
     return this.empresa;
   }
 
-  /** Datos propios del proveedor a persistir en proveedor/{id}. */
   toFirebaseProveedor() {
     return {
       nombre: this.nombre,
@@ -152,7 +128,6 @@ export class ProveedorModel {
     };
   }
 
-  /** Datos de la asignación a persistir en locales/{local}/proveedores/{id}. */
   toFirebaseAsignacion() {
     return {
       activo: this.activo,
@@ -160,13 +135,6 @@ export class ProveedorModel {
     };
   }
 
-  /**
-   * @param {string} local
-   * @param {string} id
-   * @param {object} datosProveedor   
-   * @param {object} datosAsignacion
-   * @returns {ProveedorModel}
-   */
   static fromFirebase(local, id, datosProveedor = {}, datosAsignacion = {}) {
     return new ProveedorModel({
       id,

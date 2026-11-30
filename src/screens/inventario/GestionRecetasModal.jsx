@@ -33,7 +33,6 @@ function PillPreparables({ cantidad }) {
 }
 
 // ─── Tarjeta de receta (vista lista) ──────────────────────────────────────────
-// item: { receta (global), asignacion (local, siempre presente en esta lista) }
 function TarjetaReceta({ item, productosLocal, isSelected, onClick }) {
   const { receta, asignacion } = item;
   const estimacion = calcularProduccionEstimada(receta, asignacion, productosLocal);
@@ -89,14 +88,14 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
   const [productosLocal, setProductosLocal] = useState([]);
   const [cargando, setCargando] = useState(true);
 
-  const [recetaActual, setRecetaActual] = useState(null); // { receta, asignacion }
+  const [recetaActual, setRecetaActual] = useState(null);
   const [busqueda, setBusqueda] = useState('');
   const [modalDetalle, setModalDetalle] = useState(false);
-  const [vista, setVista] = useState('list'); // 'list' | 'grid'
+  const [vista, setVista] = useState('list');
 
   // ── Flujo "+ Nueva receta": paso 1 elegir del recetario global, paso 2 asignar ──
   const [modalNueva, setModalNueva] = useState(false);
-  const [pasoNueva, setPasoNueva] = useState('seleccion'); // 'seleccion' | 'formulario'
+  const [pasoNueva, setPasoNueva] = useState('seleccion');
   const [busquedaNueva, setBusquedaNueva] = useState('');
   const [recetaNuevaSeleccionada, setRecetaNuevaSeleccionada] = useState(null);
 
@@ -104,14 +103,12 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
   const [erroresForm, setErroresForm] = useState({});
   const [guardandoForm, setGuardandoForm] = useState(false);
 
-  // Cerrar con tecla Escape
   useEffect(() => {
     const onKeyDown = (e) => { if (e.key === 'Escape') onClose?.(); };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  // Cargar recetas globales + su estado en este local (una vez)
   useEffect(() => {
     let cancelado = false;
     setCargando(true);
@@ -126,9 +123,6 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
     return () => { cancelado = true; };
   }, [local]);
 
-  // Productos del local, EN VIVO — así la estimación de producción de cada
-  // receta se recalcula sola cada vez que el stock cambia (venta, reposición,
-  // transferencia), sin que el usuario tenga que hacer nada.
   useEffect(() => {
     const unsubscribe = suscribirProductosLocalEnriquecidos(local, setProductosLocal);
     return () => unsubscribe?.();
@@ -187,8 +181,6 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
   }
 
   // ── Guardar cambios desde el detalle (precio y/o producto de cada ingrediente) ──
-  // Lanza Error con un mensaje legible para que el detalle lo muestre dentro del
-  // mensaje de confirmación (igual que en productos). Deja registro en el historial.
 
   async function guardarCambiosDetalle({ precio, ingredientes }) {
     if (!recetaActual?.asignacion) throw new Error('Esta receta todavía no tiene productos asignados.');
@@ -404,7 +396,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
         onToggleActiva={manejarToggleActiva}
       />
 
-      {/* Flujo "+ Nueva receta": paso 1, elegir receta global sin asignar */}
+      {/* Flujo "+ Nueva receta": paso 1 */}
       <SelectorRecetaGlobal
         visible={modalNueva && pasoNueva === 'seleccion'}
         isDesktop={isDesktop}
@@ -415,7 +407,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
         onCerrar={cerrarModalNueva}
       />
 
-      {/* Flujo "+ Nueva receta": paso 2, asignar productos y precio */}
+      {/* Flujo "+ Nueva receta": paso 2 */}
       {asignacionForm && (
         <FormAsignacionReceta
           visible={modalNueva && pasoNueva === 'formulario'}

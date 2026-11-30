@@ -4,6 +4,7 @@ import { auth, db } from '../firebase';
 import { obtenerHorarioLocal, LOCAL_POR_DEFECTO } from './LocalControl';
 import { normalizarRol, localesDeUsuario, rolTieneTurno } from '../models/authModel';
 
+// ─── Constantes ───
 const NODO = 'usuarios';
 const NODO_HISTORIAL = 'historialPersonal';
 
@@ -12,12 +13,12 @@ export const getIgnorarCambioAuth = () => _ignorarCambioAuth;
 
 const ZONA_HORARIA = 'America/Santiago';
 
+// ─── Fecha y hora ───
 function obtenerFechaHoraCL() {
   const ahora = new Date();
 
   const fecha = ahora.toLocaleDateString('en-CA', { timeZone: ZONA_HORARIA });
 
-  // hour12: false fuerza formato 24hrs y elimina el AM/PM.
   const hora = ahora.toLocaleTimeString('es-CL', {
     hour: '2-digit',
     minute: '2-digit',
@@ -28,15 +29,11 @@ function obtenerFechaHoraCL() {
   return `${fecha} ${hora}`;
 }
 
-/** Traduce 'dia' | 'noche' (el turno del empleado) a la key del nuevo modelo. */
+// ─── Utilidades de turno ───
 function tipoTurnoKey(turno) {
   return turno === 'noche' ? 'turnoNoche' : 'turnoDia';
 }
 
-/**
- * @param {string} turno - 'dia' | 'noche'
- * @param {import('../models/LocalModel').LocalModel} horarioLocal - horario del local asignado
- */
 function estaDentroDelTurno(turno, horarioLocal) {
   if (!horarioLocal) return true;
 
@@ -55,16 +52,12 @@ function estaDentroDelTurno(turno, horarioLocal) {
   return minutosActuales >= inicio && minutosActuales < fin;
 }
 
-/** Un admin/supervisor (o el antiguo 'administrador') nunca queda sujeto a la restricción de turno. */
+// ─── Roles ───
 function esAdministrador(datos) {
   return ['admin', 'supervisor'].includes(normalizarRol(datos?.rol));
 }
 
-/**
-
- * @param {object} localAsignado
- * @returns {string[]}
- */
+// ─── Inicio de sesión ───
 export async function loginEmpleado(email, password) {
   const credencial = await signInWithEmailAndPassword(auth, email, password);
   const uid = credencial.user.uid;
@@ -126,14 +119,11 @@ export async function loginEmpleado(email, password) {
   return { uid, ...datos };
 }
 
-/**
- * @param {string} [perfilId] - id del documento en /usuarios (cuentas antiguas pueden no coincidir con el uid de Auth)
- */
+// ─── Cierre de sesión ───
 export async function logoutEmpleado(perfilId) {
   const uid = perfilId || auth.currentUser?.uid;
 
   if (uid) {
-    // Registrar salida en historial (colección externa, filtrada por empleadoId)
     const qHistorial = query(collection(db, NODO_HISTORIAL), where('empleadoId', '==', uid));
     const histSnap = await getDocs(qHistorial);
     let keyPendiente = null;
@@ -155,6 +145,7 @@ export async function logoutEmpleado(perfilId) {
   await signOut(auth);
 }
 
+// ─── Presencia ───
 export async function actualizarPresencia() {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
@@ -163,6 +154,5 @@ export async function actualizarPresencia() {
       ultimaConexion: new Date().toISOString(),
     });
   } catch (_) {
-    // silencioso — no interrumpir la navegación si falla
   }
 }

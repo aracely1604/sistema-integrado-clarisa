@@ -1,17 +1,8 @@
 import { TURNOS, LOCAL_LABELS, localesAsignados, normalizarRol, etiquetaRol } from './authModel';
 
 // ─── Historial de cambios de una cuenta ───────────────────────────────────────
-// Se guarda en: usuarios/{uid}/historialCambios/{idAutomatico}
-//
-// Cada documento representa UN movimiento sobre la cuenta:
-// {
-//   tipo:        'creacion' | 'aprobacion' | 'edicion' | 'estado',
-//   fecha:       '2026-11-29T15:04:05.000Z'   (ISO; día y hora del cambio)
-//   realizadoPor:{ uid, nombre, email, rol }  (quién hizo el cambio)
-//   cambios:     [{ campo, etiqueta, anterior, nuevo }]   (qué cambió; textos ya legibles)
-// }
-// Los registros son un log: solo se crean, nunca se editan ni se borran.
 
+// ─── Constantes ──────────────────────────────────────────────────────────────
 export const SUBCOLECCION_HISTORIAL_CAMBIOS = 'historialCambios';
 
 export const TIPOS_CAMBIO = {
@@ -28,9 +19,7 @@ export const ETIQUETAS_TIPO_CAMBIO = {
   estado: 'Cuenta activada o desactivada',
 };
 
-// Campos de la cuenta que se auditan. Para auditar otro campo basta con agregarlo aquí.
-//   clave:    valor normalizado que se usa para decidir si realmente cambió.
-//   formatear: texto legible que se guarda en el historial.
+// ─── Campos auditados ────────────────────────────────────────────────────────
 export const CAMPOS_AUDITADOS = {
   rol: {
     etiqueta: 'Rol',
@@ -62,7 +51,7 @@ export const CAMPOS_AUDITADOS = {
   },
 };
 
-/** Datos de quien hace el cambio, listos para guardar (Firestore no admite undefined). */
+// ─── Cálculo de cambios ──────────────────────────────────────────────────────
 export function describirActor(usuario) {
   const nombre = [usuario?.nombre, usuario?.apellido].filter(Boolean).join(' ')
     || usuario?.user || usuario?.email || 'Desconocido';
@@ -74,11 +63,6 @@ export function describirActor(usuario) {
   };
 }
 
-/**
- * Compara `antes` con `despues` y devuelve solo lo que cambió.
- * Solo se comparan los campos auditados que vienen en `despues`
- * (así un cambio parcial como { activo: false } no genera falsos cambios).
- */
 export function calcularCambios(antes, despues) {
   return Object.entries(CAMPOS_AUDITADOS)
     .filter(([campo]) => despues && Object.prototype.hasOwnProperty.call(despues, campo))
@@ -91,7 +75,6 @@ export function calcularCambios(antes, despues) {
     }));
 }
 
-/** Valores iniciales de una cuenta nueva (creación o aprobación de solicitud). */
 export function cambiosIniciales(cuenta) {
   return ['rol', 'localAsignado', 'turno'].map((campo) => ({
     campo,

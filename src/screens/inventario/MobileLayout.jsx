@@ -40,7 +40,6 @@ import { LOCAL_ICON_COMPONENTS } from './localIcons';
 
 import '../../css/MobileLayout.css';
 
-// Ruta del Portal (ajústala si tu router usa otra).
 const RUTA_PORTAL = '/portal';
 
 export default function MobileLayout({ state, actions }) {
@@ -55,19 +54,12 @@ export default function MobileLayout({ state, actions }) {
   const [kpiProveedores,  setKpiProveedores]  = useState(false);
   const [reporteModal,    setReporteModal]    = useState(false);
   const [proveedoresGlobalVisible, setProveedoresGlobalVisible] = useState(false);
-  // Códigos de barras para imprimir (productos a granel)
   const [codigosGranelVisible, setCodigosGranelVisible] = useState(false);
-  // Reporte de rentabilidad (se abre desde el sheet de Reporte)
   const [reporteRentabilidadVisible, setReporteRentabilidadVisible] = useState(false);
-  // Local que disparó el modal de nuevo proveedor o reporte desde el drawer
   const [localDelModal,   setLocalDelModal]   = useState(null);
-  // Modal del nodo global de productos (datos base: nombre, categoría, código, unidad)
   const [modalProductoGlobal, setModalProductoGlobal] = useState(false);
-  // Modal de creación de receta global (plantilla única para todo el sistema)
   const [modalRecetaGlobalVisible, setModalRecetaGlobalVisible] = useState(false);
-  // Modal de gestión de productos: { local, autoAbrirRegistro } o null si está cerrado
   const [modalProductosGestion, setModalProductosGestion] = useState(null);
-  // Modal de gestión de recetas: { local } o null si está cerrado
   const [modalRecetasGestion,   setModalRecetasGestion]   = useState(null);
 
   const {
@@ -81,8 +73,6 @@ export default function MobileLayout({ state, actions }) {
     setVisitanHoyVisible, setVisitanHoyDismissedToday,
   } = actions;
 
-  // Proveedores del local activo, EN VIVO desde Firestore (igual que en desktop).
-  // Ya no se usa `state.proveedores` (lista de ejemplo de inventarioData.js).
   const proveedores = useProveedoresLocal(activeLocal);
 
   // ── Permisos según rol ──
@@ -91,7 +81,6 @@ export default function MobileLayout({ state, actions }) {
   const localesUsuario  = localesAsignados(usuario?.localAsignado || usuario?.local);
   const localesVisibles = LOCALES_LIST.filter(l => localesUsuario.includes(l));
 
-  // Iniciales y rol para el drawer
   const inicialesUsuario = (usuario?.nombre ?? '')
     .split(' ').slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase() || '?';
   const rolLabel = {
@@ -102,31 +91,24 @@ export default function MobileLayout({ state, actions }) {
     gerente: 'Gerente',
   }[usuario?.rol] ?? (usuario?.rol ?? '');
 
-  // Stock / vencimiento / ingresados hoy: EN VIVO desde Firestore
   const {
     stockData: stockLocal, vencimientosData: vencLocal, inventarioReciente: recienteLocal,
     ofertasActivas, productosLocal, avisos, agregarAviso, descartarAviso,
   } = useInventarioAlertas(activeLocal);
 
-  // Recetas REALES del local (recetario global + asignaciones), con el stock en vivo.
   const { resumen: resumenRecetas, cargando: cargandoRecetas } = useRecetasLocal(activeLocal, productosLocal);
 
   // ── Derivados ──
   const criticos       = stockLocal.filter(i => ['critical', 'out'].includes(getLevel(i)));
   const bajos          = stockLocal.filter(i => getLevel(i) === 'low');
-  // Del más urgente al menos: primero los ya vencidos, después los que están por vencer.
   const vencimientosOrdenados = [...vencLocal].sort((a, b) => a.vence - b.vence);
   const vencidos       = vencimientosOrdenados.filter(i => getVencLevel(i.vence) === 'expired');
   const porVencer      = vencimientosOrdenados.filter(i => getVencLevel(i.vence) !== 'expired');
   const estadoLocal    = resumenEstadoLocal(stockLocal, vencLocal);
   const metricas       = resumenMetricasLocal(vencLocal, ofertasActivas);
 
-  // Productos en alerta de stock que además están vencidos (reposición bloqueada hasta
-  // eliminar su stock) o por vencer (solo se recomienda priorizar su venta al reponer).
   const vencPorId = new Map(vencLocal.map(i => [i.id, i]));
 
-  // Ítems de los modales de detalle, EN VIVO (no la copia que se guardó al presionar):
-  // reflejan al instante una oferta activada y se cierran solos si el producto sale de la lista.
   const itemVencimiento = modalVenc ? (vencLocal.find(i => i.id === modalVenc.id) ?? null) : null;
   const itemStockModal  = modalStock
     ? { ...(stockLocal.find(i => i.id === modalStock.id) ?? modalStock), venc: vencPorId.get(modalStock.id) ?? null }
@@ -153,7 +135,6 @@ export default function MobileLayout({ state, actions }) {
   const provHoy        = provLocal.filter(p => p.dias.includes(HOY_IDX));
   const provProximos   = [...provLocal].sort((a, b) => nextVisitOffset(a.dias) - nextVisitOffset(b.dias));
 
-  // Tabs: cajero ve Inventario y Proveedores
   const TABS = esCajero
     ? [
         { id: 'inventario',  label: 'Inventario',  icon: FiBox },
@@ -165,10 +146,8 @@ export default function MobileLayout({ state, actions }) {
         { id: 'proveedores', label: 'Proveedores', icon: FiTruck },
       ];
 
-  // Locales del selector de píldoras: solo los asignados al usuario
   const LOCALES_KPI = localesVisibles.map(id => ({ id, label: LOCAL_LABELS[id] }));
 
-  // Recordatorio al entrar en un local (una vez por día)
   useEffect(() => {
     if (provHoy.length > 0 && !visitanHoyDismissedToday) {
       setVisitanHoyVisible(true);
@@ -178,7 +157,6 @@ export default function MobileLayout({ state, actions }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeLocal, provHoy.length, visitanHoyDismissedToday]);
 
-  // Variables CSS de tema para todo el layout
   const themeVars = {
     '--c-bg': colors.bg,
     '--c-surface': colors.surface,
@@ -216,7 +194,7 @@ export default function MobileLayout({ state, actions }) {
 
         <div className="ml-drawer-scroll">
 
-          {/* LOCAL · acciones del local seleccionado (el menú NO se cierra al presionar) */}
+          {/* LOCAL · acciones del local seleccionado */}
           {!esCajero && !esSupervisor && (
             <div className="ml-drawer-section">
               <p className="ml-drawer-section-label">LOCAL · {LOCAL_LABELS[activeLocal].toUpperCase()}</p>
@@ -234,7 +212,7 @@ export default function MobileLayout({ state, actions }) {
             </div>
           )}
 
-          {/* GESTIÓN GLOBAL — igual que el menú inferior de la versión desktop */}
+          {/* GESTIÓN GLOBAL */}
           <div className="ml-drawer-section">
             <p className="ml-drawer-section-label">GESTIÓN GLOBAL</p>
 
@@ -369,7 +347,6 @@ export default function MobileLayout({ state, actions }) {
                 className="ml-metric-value"
                 style={{
                   color: m.color, whiteSpace: 'nowrap', maxWidth: '100%',
-                  // montos ($12.500, $1,3 M): se achican un poco en vez de pisar al vecino
                   ...(typeof m.value === 'string' ? { fontSize: 'clamp(12px, 3.6vw, 17px)' } : null),
                 }}
               >
@@ -504,7 +481,6 @@ export default function MobileLayout({ state, actions }) {
                       className="ml-metric-value"
                       style={{
                         color: m.color, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%',
-                        // textos largos (nombre de ingrediente): más chicos, con "…" si aun así no caben
                         ...(String(m.value).length > 5 ? { fontSize: 'clamp(12px, 3.6vw, 17px)' } : null),
                       }}
                     >
@@ -608,7 +584,7 @@ export default function MobileLayout({ state, actions }) {
           autoAbrirRegistro: accion === 'registrar',
           autoAbrirStock: accion === 'stock',
           codigoInicial: codigo,
-          nonce: Date.now(),   // fuerza a remontar el modal si ya había uno abierto
+          nonce: Date.now(),
         })}
       />
 
@@ -645,8 +621,8 @@ export default function MobileLayout({ state, actions }) {
         activeLocal={localDelModal ?? activeLocal}
         localLabels={LOCAL_LABELS}
         onGenerarReporteRentabilidad={() => {
-          setReporteModal(false);               // cierra el sheet de reporte
-          setReporteRentabilidadVisible(true);  // abre rentabilidad
+          setReporteModal(false);
+          setReporteRentabilidadVisible(true);
         }}
       />
 

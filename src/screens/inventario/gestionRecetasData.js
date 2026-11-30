@@ -1,12 +1,4 @@
 // ─── Catálogo de ingredientes ─────────────────────────────────────────────────
-// Cada ingrediente define su `tipo` de medida:
-//   - 'peso'   → el usuario ingresa un número libre y elige la unidad: g o kg
-//   - 'volumen'→ el usuario ingresa un número libre y elige la unidad: ml o L
-//   - 'unidad' → el usuario ingresa solo un número entero (sin conversión),
-//                mostrado con la etiqueta singular/plural indicada.
-// Esto reemplaza el antiguo esquema de "medidas" fijas (ej. '100gr','250gr'),
-// que limitaba al usuario a un puñado de valores predefinidos.
-
 export const INGREDIENTES_DB = [
   { nombre: 'Papa', tipo: 'peso' },
   { nombre: 'Pollo', tipo: 'peso' },
@@ -34,22 +26,20 @@ export const INGREDIENTES_DB = [
   { nombre: 'Agua', tipo: 'volumen' },
 ];
 
-// Unidades seleccionables según el tipo de ingrediente
+// ─── Unidades por tipo ────────────────────────────────────────────────────────
 export const UNIDADES_POR_TIPO = {
   peso: ['g', 'kg'],
   volumen: ['ml', 'L'],
   unidad: ['un'],
 };
 
-// Unidad por defecto al elegir un ingrediente nuevo
 export const UNIDAD_DEFAULT_POR_TIPO = {
   peso: 'g',
   volumen: 'ml',
   unidad: 'un',
 };
 
-// Gramos aproximados que equivalen a "1 unidad" de estos ingredientes por peso
-// (se usa solo para mostrar un estimado de unidades en el detalle de la receta)
+// ─── Equivalencias ────────────────────────────────────────────────────────────
 export const EQUIVALENCIAS = {
   Papa: 150,
   Tomate: 180,
@@ -58,6 +48,7 @@ export const EQUIVALENCIAS = {
   Lechuga: 300,
 };
 
+// ─── Categorías de recetas ────────────────────────────────────────────────────
 export const CATEGORIAS_RECETAS = [
   { nombre: 'Papas y frituras', items: ['Papas fritas', 'Papas con pollo', 'Salchipapas', 'Nuggets con papas'] },
   { nombre: 'Pollo', items: ['Pollo frito', 'Pollo al plato', 'Pollo con papas', 'Pollo con arroz'] },
@@ -69,7 +60,7 @@ export const CATEGORIAS_RECETAS = [
   { nombre: 'Bebidas frías', items: ['Jugos', 'Batidos', 'Café frío'] },
 ];
 
-// Las recetas del local se cargan desde los datos reales.\n// Cada ingrediente ahora es { nombre, cantidad, unidad } con cantidad numérica libre.
+// ─── Recetas iniciales ────────────────────────────────────────────────────────
 export const RECETAS_INICIALES = [];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -78,14 +69,11 @@ export function getIngredienteMeta(nombre) {
   return INGREDIENTES_DB.find((i) => i.nombre === nombre) || { tipo: 'peso' };
 }
 
-// Convierte una cantidad+unidad de un ingrediente de tipo 'peso' o 'volumen' a
-// su unidad base (gramos o mililitros) para poder compararla/sumarla.
 export function aUnidadBase(cantidad, unidad) {
   if (unidad === 'kg' || unidad === 'L') return cantidad * 1000;
   return cantidad;
 }
 
-// Texto legible para un ingrediente de receta: "500 g", "0.5 kg", "2 láminas"...
 export function formatCantidadIngrediente(ing) {
   const meta = getIngredienteMeta(ing.nombre);
   if (meta.tipo === 'unidad') {
@@ -96,8 +84,6 @@ export function formatCantidadIngrediente(ing) {
   return `${ing.cantidad} ${ing.unidad}`;
 }
 
-// Estimado de unidades físicas para ingredientes de peso con equivalencia
-// conocida (ej. "500 g de Papa" → "aprox. 3 unidades")
 export function calcularUnidadesAprox(ing) {
   const meta = getIngredienteMeta(ing.nombre);
   if (meta.tipo !== 'peso') return null;

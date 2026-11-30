@@ -1,6 +1,8 @@
 import { normalizarRol } from './authModel';
 
+// ─── Modelo de empleado ──────────────────────────────────────────────────────
 export class EmpleadoModel {
+  // ─── Constructor ───────────────────────────────────────────────────────────
   constructor({
     id                 = null,
     nombre             = '',
@@ -17,7 +19,6 @@ export class EmpleadoModel {
     sesionActiva       = false,
     ultimaConexion     = null,
     actualizadoEn      = null,
-    // ← campos exclusivos de rol 'delivery'
     patente            = '',
     colorAuto          = '',
     marcaAuto          = '',
@@ -41,8 +42,6 @@ export class EmpleadoModel {
     this.sesionActiva      = sesionActiva;
     this.ultimaConexion    = ultimaConexion ?? null;
 
-    // Los campos de vehículo solo tienen sentido para 'delivery' (delivery);
-    // se limpian para cualquier otro rol aunque vengan en el objeto de entrada.
     this.patente   = rol === 'delivery' ? patente.trim().toUpperCase() : '';
     this.colorAuto = rol === 'delivery' ? colorAuto.trim() : '';
     this.marcaAuto = rol === 'delivery' ? marcaAuto.trim() : '';
@@ -52,29 +51,22 @@ export class EmpleadoModel {
     this.actualizadoEn     = new Date().toISOString();
   }
 
-  /**
-   * @returns {boolean}
-   */
+  // ─── Helpers ───────────────────────────────────────────────────────────────
   esDelivery() {
     return this.rol === 'delivery';
   }
 
-  /**
-   * @returns {string}
-   */
   getNombreCompleto() {
     return [this.nombre, this.apellido].filter(Boolean).join(' ');
   }
 
-  /**
-   * @returns {string[]}
-   */
   getLocalesAsignados() {
     return Object.entries(this.localAsignado)
       .filter(([, asignado]) => asignado === true)
       .map(([nombre]) => nombre);
   }
 
+  // ─── Firebase ──────────────────────────────────────────────────────────────
   toFirebase() {
     return {
       nombre:             this.nombre,

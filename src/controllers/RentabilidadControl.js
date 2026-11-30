@@ -1,33 +1,17 @@
-// controllers/RentabilidadControl.js
-//
-// Datos y cálculo del reporte de rentabilidad de UN local. No modifica nada:
-// solo LEE historialStock (movimientos con costo) y se combina con el precio de
-// venta del producto en ese local (locales/{local}/productos → precioVenta).
-//
-// Es una ESTIMACIÓN: supone que todo lo que ingresó al local en el período
-// (reposiciones + transferencias recibidas), menos mermas y lo transferido a otros
-// locales, se vende al precio de venta actual. No usa las ventas reales.
-//
-// Unidades (misma convención que el resto del sistema):
-//  · cantidad, stock y valorUnitario de historialStock están en unidad BASE (g / ml / uds);
-//    valorUnitario es $ por g, $ por ml o $ por unidad; valorTotal = cantidad × valorUnitario.
-//  · precioVenta está en $ por kg / lt / unidad (como lo ve el usuario).
-
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { HistorialStockModel } from '../models/HistorialStockModel';
 
+// ─── Constantes ───
 const HISTORIAL_STOCK_COLLECTION = 'historialStock';
 
-// ─── Período ────────────────────────────────────────────────────────────────
+// ─── Período ───
 
-// "2026-11-02" → Date local (sin el desfase de zona horaria de new Date('YYYY-MM-DD'))
 function fechaDesdeISO(iso) {
   const [a, m, d] = String(iso).split('-').map(Number);
   return new Date(a, (m || 1) - 1, d || 1);
 }
 
-// "2026-W45" (input type="week", semana ISO) → lunes de esa semana
 function lunesDeSemanaISO(valor) {
   const [anio, sem] = String(valor).split('-W').map(Number);
   const cuatroEnero = new Date(anio, 0, 4);
@@ -39,9 +23,6 @@ function lunesDeSemanaISO(valor) {
   return lunes;
 }
 
-/**
- * @returns {{ desde: Date, hasta: Date }}  intervalo [desde, hasta)
- */
 export function rangoDelPeriodo({ periodo, fecha, semana, mes, anio }) {
   if (periodo === 'Semanal') {
     const desde = lunesDeSemanaISO(semana);
@@ -60,16 +41,10 @@ export function rangoDelPeriodo({ periodo, fecha, semana, mes, anio }) {
   return { desde, hasta };
 }
 
-// ─── Lectura de movimientos ────────────────────────────────────────────────
+// ─── Lectura de movimientos ───
 
 const aDate = (f) => (f && typeof f.toDate === 'function' ? f.toDate() : null);
 
-/**
- * Movimientos de stock de UN local dentro de [desde, hasta). Lectura única (no en vivo).
- *
- * Usa el mismo índice compuesto que "Ingresados hoy" (local Asc, fecha Desc). Si todavía
- * no existe, cae a una consulta solo por rango de fecha y filtra el local acá.
- */
 export async function obtenerMovimientosPeriodo(local, desde, hasta) {
   const col = collection(db, HISTORIAL_STOCK_COLLECTION);
   const convertir = (docs) => docs
@@ -98,11 +73,10 @@ export async function obtenerMovimientosPeriodo(local, desde, hasta) {
   }
 }
 
-// ─── Cálculo ────────────────────────────────────────────────────────────────
+// ─── Cálculo ───
 
-const FACTOR_DISPLAY = { g: 1000, ml: 1000, uds: 1 };   // base → kg / lt / unidad
+const FACTOR_DISPLAY = { g: 1000, ml: 1000, uds: 1 };
 
-// Costo del movimiento: valorTotal, o cantidad × valorUnitario; null si no tiene costo.
 function costoDe(m) {
   if (m.valorTotal !== null && m.valorTotal !== undefined) return m.valorTotal;
   if (m.valorUnitario !== null && m.valorUnitario !== undefined) return m.valorUnitario * m.cantidad;
@@ -115,7 +89,7 @@ const nuevaFila = (idProducto) => ({
   unidadesTransIn: 0, costoTransIn: 0,
   unidadesTransOut: 0, costoTransOut: 0,
   unidadesMerma: 0, costoMerma: 0,
-  sinCosto: 0,   // movimientos que debían tener costo y no lo tienen
+  sinCosto: 0,
 });
 
 function acumular(fila, m) {
@@ -128,7 +102,7 @@ function acumular(fila, m) {
     fila.costoRepo += costo ?? 0;
     if (!tieneCosto) fila.sinCosto += 1;
   } else if (m.tipoMovimiento === 'transferencia') {
-    // Mismo tipo para entrada y salida: la dirección se deduce del cambio de stock.
+
     const entrada = m.stockNuevo >= m.stockAnterior;
     if (entrada) {
       fila.unidadesTransIn += cantidad;
@@ -142,7 +116,7 @@ function acumular(fila, m) {
     fila.unidadesMerma += cantidad;
     fila.costoMerma += costo ?? 0;
   }
-  // 'devolucion' (de cliente) no tiene costo y no cambia lo que se compró: se ignora.
+
 }
 
 function cerrarFila(fila, info) {
@@ -152,22 +126,20 @@ function cerrarFila(fila, info) {
 
   const unidadesIngresadas = fila.unidadesRepo + fila.unidadesTransIn;
   const gastoBruto = fila.costoRepo + fila.costoTransIn;
-  const gastoNeto = gastoBruto - fila.costoTransOut;   // lo transferido a otro local no es gasto de este
+  const gastoNeto = gastoBruto - fila.costoTransOut;
   const unidadesVendibles = Math.max(0, unidadesIngresadas - fila.unidadesMerma - fila.unidadesTransOut);
 
   const ingresoEstimado = (unidadesVendibles / factor) * precioVenta;
   const ganancia = ingresoEstimado - gastoNeto;
 
-  // Costo unitario promedio ponderado de lo comprado/recibido, en $ por unidad BASE.
   const costoUnitarioBase = unidadesIngresadas > 0 && gastoBruto > 0 ? gastoBruto / unidadesIngresadas : null;
-  const costoUnitario = costoUnitarioBase === null ? null : costoUnitarioBase * factor;   // $ por kg / lt / ud
+  const costoUnitario = costoUnitarioBase === null ? null : costoUnitarioBase * factor;
   const margenUnitario = costoUnitario !== null && precioVenta > 0 ? precioVenta - costoUnitario : null;
 
   return {
     ...fila,
     ...info,
-    // Hay ingresos/transferencias sin costo registrado: el resultado de este producto
-    // quedaría inflado, así que NO entra en los totales (se avisa en el reporte).
+
     incompleto: fila.sinCosto > 0,
     factor,
     precioVenta,
@@ -179,10 +151,6 @@ function cerrarFila(fila, info) {
   };
 }
 
-/**
- * @param {object[]} movimientos          historialStock del período (HistorialStockModel)
- * @param {Map<string, {nombre, unidadBase, precioVenta}>} infoProductos  por idProducto
- */
 export function calcularRentabilidad(movimientos, infoProductos) {
   const porProducto = new Map();
   movimientos.forEach((m) => {
@@ -200,11 +168,10 @@ export function calcularRentabilidad(movimientos, infoProductos) {
         precioVenta: info.precioVenta ?? 0,
       });
     })
-    // Solo productos que movieron costo o stock "vendible" en el período
+
     .filter((f) => f.gastoBruto > 0 || f.costoTransOut > 0 || f.costoMerma > 0 || f.unidadesIngresadas > 0)
     .sort((a, b) => (Number(a.incompleto) - Number(b.incompleto)) || (b.ganancia - a.ganancia));
 
-  // Totales: solo productos con costo completo
   const validas = filas.filter((f) => !f.incompleto);
   const suma = (campo) => validas.reduce((t, f) => t + f[campo], 0);
   const gastoNeto = suma('gastoNeto');
@@ -230,13 +197,10 @@ export function calcularRentabilidad(movimientos, infoProductos) {
   };
 }
 
-// ─── Evolución dentro del período ──────────────────────────────────────────
+// ─── Evolución dentro del período ───
 
 const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
-/**
- * Ganancia estimada por tramo: franjas de 3 h (diario), días (semanal) o días del mes (mensual).
- */
 export function evolucionRentabilidad(movimientos, infoProductos, { periodo, desde, hasta }) {
   let etiquetas;
   let indiceDe;

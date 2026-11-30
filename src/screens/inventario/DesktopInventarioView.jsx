@@ -20,7 +20,6 @@ import {
 
 import '../../css/DesktopInventarioView.css';
 
-// Línea bajo cada producto en alerta de stock: a qué proveedor se le puede comprar y cuándo visita.
 function LineaSugerenciaCompra({ sugerencia }) {
   const { mejor, proveedores } = sugerencia;
   const base = {
@@ -52,7 +51,7 @@ function LineaSugerenciaCompra({ sugerencia }) {
 // ─────────────────────────────────────────────────────────────────────────────
 export default function DesktopInventarioView({
   activeLocal,
-  alertas,   // resultado de useInventarioAlertas(activeLocal): se llama UNA vez, en DesktopLayout
+  alertas,
   proveedores,
   productosData,
   inventarioReciente,
@@ -72,19 +71,13 @@ export default function DesktopInventarioView({
   const [reporteModal,   setReporteModal]   = useState(false);
 
   // ── Stock / vencimiento / ingresados hoy: EN VIVO desde Firestore ──
-  // El hook ya entrega todo filtrado al local activo, con la misma forma
-  // de campos que usaba el mock (qty, min, max, unit, vence, lote, etc.)
   const {
     stockData: stockLocal, vencimientosData: vencLocal, inventarioReciente: recienteLocal,
     ofertasActivas, productosLocal, agregarAviso,
   } = alertas;
 
-  // Recetas REALES del local (recetario global + asignaciones), con el stock en vivo.
   const { resumen: resumenRecetas, cargando: cargandoRecetas } = useRecetasLocal(activeLocal, productosLocal);
 
-  // El modal de vencimiento se alimenta de la lista EN VIVO (no de la copia que se
-  // guardó al hacer clic): así refleja al instante que la oferta quedó activa, y se
-  // cierra solo cuando el producto sale de la lista (p. ej. tras eliminar su stock).
   const itemVencimiento = modalVenc ? (vencLocal.find(i => i.id === modalVenc.id) ?? null) : null;
   useEffect(() => {
     if (modalVenc && !itemVencimiento) setModalVenc(null);
@@ -93,7 +86,6 @@ export default function DesktopInventarioView({
   // ── Derivados ──
   const criticos       = stockLocal.filter(i => ['critical', 'out'].includes(getLevel(i)));
   const bajos          = stockLocal.filter(i => getLevel(i) === 'low');
-  // El hook ya entrega solo lo que vence en ≤ 30 días (o ya venció), del más urgente al menos.
   const metricas       = resumenMetricasLocal(vencLocal, ofertasActivas);
   const vencimientosOrdenados = [...vencLocal].sort((a, b) => a.vence - b.vence);
   const vencidos       = vencimientosOrdenados.filter(i => getVencLevel(i.vence) === 'expired');
@@ -103,9 +95,6 @@ export default function DesktopInventarioView({
   const provProximos   = [...provLocal].sort((a, b) => nextVisitOffset(a.dias) - nextVisitOffset(b.dias));
   const totalProvLocal = provLocal.length;
 
-  // Copia SOLO para mostrar, para los componentes que dibujan al proveedor por su cuenta
-  // (CalendarioSemanal y FloatingVisitanHoy): ahí el "nombre" y las iniciales deben ser los de la
-  // empresa. Es una copia: los modales y las listas de arriba siguen usando el proveedor original.
   const paraMostrar = (p) => ({
     id: p.id, empresa: p.empresa, telefono: p.telefono, dias: p.dias, locales: p.locales, activo: p.activo,
     nombre: nombreProveedor(p),
@@ -114,13 +103,9 @@ export default function DesktopInventarioView({
   });
   const provLocalVista = provLocal.map(paraMostrar);
   const provHoyVista = provHoy.map(paraMostrar);
-  // Productos en alerta de stock que además están vencidos (reposición bloqueada hasta
-  // eliminar su stock) o por vencer (solo se recomienda priorizar su venta al reponer).
   const vencPorId = new Map(vencLocal.map(i => [i.id, i]));
 
   // ── Sugerencia de compra ──
-  // Productos en alerta de stock (menos los ya vencidos: primero hay que dar de baja su stock) →
-  // proveedores ACTIVOS de este local que ya los repusieron, con su próxima visita.
   const alertasStock = [...criticos, ...bajos]
     .filter((i) => {
       const venc = vencPorId.get(i.id);
@@ -129,8 +114,6 @@ export default function DesktopInventarioView({
     .map((i) => ({ ...i, nivel: getLevel(i) }));
   const sugerencias = calcularSugerenciasCompra({ alertas: alertasStock, proveedores: provLocal, hoyIdx: HOY_IDX });
 
-  // Ítem del modal de detalle de stock, en vivo y con su vencimiento (si lo tiene), para que
-  // el modal muestre la recomendación o el aviso de reposición no disponible.
   const itemStockModal = modalStock
     ? { ...(stockLocal.find(i => i.id === modalStock.id) ?? modalStock), venc: vencPorId.get(modalStock.id) ?? null }
     : null;
@@ -179,7 +162,6 @@ export default function DesktopInventarioView({
                     className="div-metric-value"
                     style={{
                       color: m.color, whiteSpace: 'nowrap', maxWidth: '100%',
-                      // montos ($12.500, $1,3 M): se achican un poco en vez de pisar al vecino
                       ...(typeof m.value === 'string' ? { fontSize: 'clamp(12px, 1.6vw, 17px)' } : null),
                     }}
                   >
@@ -211,7 +193,6 @@ export default function DesktopInventarioView({
                     className="div-metric-value"
                     style={{
                       color: m.color, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%',
-                      // textos largos (nombre de ingrediente): más chicos, con "…" si aun así no caben
                       ...(String(m.value).length > 5 ? { fontSize: 'clamp(12px, 1.6vw, 17px)' } : null),
                     }}
                   >
@@ -246,7 +227,7 @@ export default function DesktopInventarioView({
             </div>
           </button>
 
-          {/* Agenda semanal (no es botón: el click vive en cada día del calendario) */}
+          {/* Agenda semanal */}
           <div data-tour="inv-agenda" className="div-kpi-card div-kpi-agenda">
             <span className="div-section-label" style={{ marginBottom: 8, display: 'block' }}>AGENDA SEMANAL</span>
             <CalendarioSemanal
@@ -264,7 +245,7 @@ export default function DesktopInventarioView({
         {/* ── 3 columnas inferiores ── */}
         <div className="div-content-area">
 
-          {/* Col 1: Stock a reponer (crítico arriba, bajo abajo) */}
+          {/* Col 1: Stock a reponer */}
           <div data-tour="inv-stock-critico" className="div-col3">
             <div className="div-card">
               <div className="div-card-header">
@@ -289,7 +270,7 @@ export default function DesktopInventarioView({
             </div>
           </div>
 
-          {/* Col 2: Control de vencimientos (vencidos arriba, por vencer abajo) */}
+          {/* Col 2: Control de vencimientos */}
           <div data-tour="inv-por-vencer" className="div-col3">
             <div className="div-card">
               <div className="div-card-header">
@@ -429,15 +410,7 @@ export default function DesktopInventarioView({
         provHoy={provHoyVista}
       />
 
-      {/*
-        Modal de detalle de proveedor: se renderiza AL FINAL, después de
-        FloatingKPIList / FloatingSheet, a propósito. Estos modales comparten
-        el mismo z-index (mismo overlay/clase), así que cuando dos elementos
-        position:fixed tienen igual z-index, gana el que está más abajo en el
-        DOM. Si este modal se declara antes que la lista de proveedores,
-        queda "detrás" al abrirse desde ahí. Al ir al final, siempre se
-        pinta por encima sin importar desde qué lista/tarjeta se abrió.
-      */}
+      {/* Modal de detalle de proveedor */}
       <ModalDetalleProveedor
         proveedor={modalProv}
         onClose={() => setModalProv(null)}

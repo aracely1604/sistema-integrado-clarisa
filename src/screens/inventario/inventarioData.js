@@ -1,9 +1,8 @@
-// screens/inventario/inventarioData.js
-// Valores vacíos de compatibilidad. Los datos visibles se cargan desde Firebase.
-
+// ─── Días ─────────────────────────────────────────────────────────────────────
 export const DIAS    = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 export const HOY_IDX = new Date().getDay();
 
+// ─── Datos iniciales vacíos ───────────────────────────────────────────────────
 export const STOCK_DATA = [];
 
 export const VENCIMIENTOS_DATA = [];
@@ -14,10 +13,10 @@ export const PRODUCTOS_DATA_INIT = [];
 
 export const PROVEEDORES_INIT = [];
 
-// Se conserva la clave de fecha para compatibilidad con vistas antiguas.
 export const TODAY_KEY = new Date().toISOString().split('T')[0];
 export const INVENTARIO_RECIENTE_INIT = [];
 
+// ─── Locales ──────────────────────────────────────────────────────────────────
 export const LOCAL_LABELS = { comidaRapida: 'Comida Rápida', almacen: 'Almacén', cafeteria: 'Cafetería' };
 
 export const LOCAL_COLORS = {
@@ -28,13 +27,13 @@ export const LOCAL_COLORS = {
 
 export const LOCALES_LIST = ['comidaRapida', 'almacen', 'cafeteria'];
 
-// lib: 'mci' se traduce a react-icons/md al construir el sidebar (Parte 2)
 export const LOCAL_ICONS = {
   comidaRapida:    { icon: 'food',                    lib: 'mci' },
   almacen:   { icon: 'package-variant-closed',  lib: 'mci' },
   cafeteria: { icon: 'coffee',                  lib: 'mci' },
 };
 
+// ─── Días de la semana ────────────────────────────────────────────────────────
 export const DIAS_SEMANA = [
   { idx: 1, label: 'Lun' },
   { idx: 2, label: 'Mar' },

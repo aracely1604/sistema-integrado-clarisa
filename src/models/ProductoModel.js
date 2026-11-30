@@ -1,22 +1,14 @@
-// models/ProductoModel.js
-//
-// Nodo global de producto: datos base compartidos por los 3 locales
-// (comida rápida, cafetería, almacén). Cada local maneja su propio stock,
-// precio, proveedor Y estado activo/inactivo por separado (ver
-// LocalProductoModel); este modelo solo contiene la info "maestra" del
-// producto (nombre, categoría, código de barras, unidad de medida e imagen).
-// La imagen vive en Firebase Storage; acá solo se guarda su URL y su ruta.
-// No se asigna a ningún local automáticamente al crearlo acá.
 
+// ─── Modelo de producto global ───────────────────────────────────────────────
 export class ProductoModel {
   constructor({
     id            = null,
     nombre        = '',
     categoria     = '',
     codigoBarra   = '',
-    unidadMedida  = 'unidad',   // 'unidad' | 'litros' | 'kilogramos'
-    imagenUrl     = '',         // URL de descarga (Storage)
-    imagenPath    = '',         // ruta en Storage (para reemplazar/borrar)
+    unidadMedida  = 'unidad',
+    imagenUrl     = '',
+    imagenPath    = '',
     creadoEn      = null,
     actualizadoEn = null,
   }) {
@@ -31,6 +23,7 @@ export class ProductoModel {
     this.actualizadoEn  = new Date().toISOString();
   }
 
+  // ─── Firebase ──────────────────────────────────────────────────────────────
   toFirebase() {
     return {
       nombre:        this.nombre,

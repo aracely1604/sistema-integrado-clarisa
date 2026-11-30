@@ -90,7 +90,6 @@ const formatoCompacto = (valor) => {
 const formatoPorcentaje = (valor) =>
   valor === null || valor === undefined ? '—' : `${Number(valor).toFixed(1)}%`;
 
-// "kg" / "lt" / "ud" según la unidad base del producto
 const etiquetaUnidad = (unidadBase) =>
   unidadBase === 'uds' ? 'ud' : etiquetaUnidadIngreso(unidadBase);
 
@@ -158,7 +157,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
   // CARGA DE DATOS
   // ----------------------------------------------------
 
-  // Catálogo global (nombre y unidad) y productos del local (precio de venta)
   useEffect(() => {
     const cancelar = suscribirProductosGlobales(setProductosGlobales);
     return () => cancelar?.();
@@ -169,7 +167,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
     return () => cancelar?.();
   }, [activeLocal]);
 
-  // Intervalo [desde, hasta) del período elegido
   const rango = useMemo(
     () => rangoDelPeriodo({
       periodo, fecha, semana, mes: mesSeleccionado, anio: añoSeleccionado,
@@ -178,7 +175,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
   );
   const rangoValido = !Number.isNaN(rango.desde.getTime());
 
-  // Movimientos de stock del local en ese intervalo
   useEffect(() => {
     if (!rangoValido) {
       setMovimientos([]);
@@ -208,7 +204,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
   // CÁLCULOS
   // ----------------------------------------------------
 
-  // idProducto → nombre, unidad base y precio de venta en ESTE local
   const infoProductos = useMemo(() => {
     const globalesPorId = new Map(productosGlobales.map((p) => [p.id, p]));
     return new Map(productosLocal.map((lp) => {
@@ -236,12 +231,11 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
   const validas = filas.filter((f) => !f.incompleto);
   const sinDatos = !cargando && validas.length === 0;
 
-  const productoMasRentable = validas[0];   // ya vienen ordenadas por ganancia
+  const productoMasRentable = validas[0];
   const productoMayorMargen = [...validas]
     .filter((f) => f.margenUnitario !== null)
     .sort((a, b) => b.margenUnitario - a.margenUnitario)[0];
 
-  // Gráficos: los 8 productos con más ganancia
   const top = validas.slice(0, 8);
 
   const datosMargen = top

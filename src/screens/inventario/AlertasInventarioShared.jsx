@@ -1,15 +1,7 @@
-// screens/inventario/AlertasInventarioShared.jsx
-//
-// Piezas del dashboard de inventario que usan TANTO la vista de escritorio como la móvil:
-// subtítulos de sección, la pastilla de las filas con vencimiento, el título con ayuda
-// y el resumen de estado del local.
-
 import { FiSlash, FiInfo, FiChevronRight, FiAlertTriangle, FiCheckCircle } from 'react-icons/fi';
 import { getLevel, getVencLevel, formatearPrecio } from './inventarioHelpers';
 
-// Subtítulo de una sección dentro de una tarjeta (punto de color + nombre + cantidad).
-// Muestra siempre su título; si no hay elementos, un texto de "vacío" en su lugar.
-// `claseLista`: clase CSS que separa los elementos (la de cada vista: 'div-list-gap' / 'ml-list').
+// ─── Subsección ───────────────────────────────────────────────────────────────
 export function Subseccion({ titulo, cantidad, color, textoVacio, claseLista = 'div-list-gap', children }) {
   return (
     <div style={{ marginTop: 14 }}>
@@ -30,11 +22,7 @@ export function Subseccion({ titulo, cantidad, color, textoVacio, claseLista = '
   );
 }
 
-// Fila de "Stock a reponer" cuyo producto además está vencido o por vencer (con stock).
-// Los mensajes completos están en el detalle de la alerta (se abre al presionarla); acá solo
-// se agrega una pastilla que invita a presionar:
-//  · Vencido: la reposición NO está disponible → la tarjeta se opaca.
-//  · Por vencer: hay una recomendación (no bloquea).
+// ─── Fila de stock con vencimiento ────────────────────────────────────────────
 export function FilaStockConVencimiento({ vencido, onAbrir, children }) {
   const c = vencido
     ? { bg: '#FCEBEB', border: '#F5A6A6', text: '#791F1F', Icono: FiSlash, label: 'Reposición no disponible' }
@@ -61,8 +49,7 @@ export function FilaStockConVencimiento({ vencido, onAbrir, children }) {
   );
 }
 
-// Título de una tarjeta + aviso de que las alertas se pueden presionar.
-// `className`: clase del título en cada vista ('div-section-label' / 'ml-section-label').
+// ─── Título con ayuda ─────────────────────────────────────────────────────────
 export function TituloConAyuda({ titulo, className = 'div-section-label' }) {
   return (
     <div>
@@ -74,11 +61,7 @@ export function TituloConAyuda({ titulo, className = 'div-section-label' }) {
   );
 }
 
-// Resumen del local para el indicador de estado (barra superior / encabezado):
-//  · rojo  → hay algo que pide acción ya (vencidos o stock crítico)
-//  · ámbar → solo avisos (stock bajo o por vencer)
-//  · verde → todo en orden
-// `detalle` es el desglose (se muestra al pasar el mouse / como texto accesible).
+// ─── Resumen de estado del local ──────────────────────────────────────────────
 export function resumenEstadoLocal(stockLocal, vencLocal) {
   const nCriticos  = stockLocal.filter(i => ['critical', 'out'].includes(getLevel(i))).length;
   const nBajos     = stockLocal.filter(i => getLevel(i) === 'low').length;
@@ -108,9 +91,6 @@ export function resumenEstadoLocal(stockLocal, vencLocal) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Métricas: valor en riesgo y ofertas activas
 // ─────────────────────────────────────────────────────────────────────────────
-
-// Valor en riesgo = stock vencido + por vencer, valorizado a PRECIO DE VENTA (precio × cantidad,
-// con el precio expresado por kg / lt / unidad, igual que la cantidad que se ve en pantalla).
 export function resumenMetricasLocal(vencLocal, ofertasActivas) {
   const valorDe = (i) => (Number(i.precioVenta) || 0) * (Number(i.qty) || 0);
   const suma = (lista) => lista.reduce((acc, i) => acc + valorDe(i), 0);
@@ -139,7 +119,6 @@ function TituloSeccion({ children }) {
   );
 }
 
-// Contenido del detalle que se abre al presionar la tarjeta "Métricas" (solo lectura).
 export function DetalleMetricas({ vencLocal, ofertasActivas }) {
   const m = resumenMetricasLocal(vencLocal, ofertasActivas);
   const enRiesgo = [...vencLocal].sort((a, b) => m.valorDe(b) - m.valorDe(a));
@@ -216,17 +195,14 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Recetas: cuántas se pueden preparar, ingrediente limitante e ingrediente clave
 // ─────────────────────────────────────────────────────────────────────────────
-
 export const textoUnidades = (n) => `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
 
-// Color según cuántas unidades se pueden preparar (0 = no se puede hacer ninguna)
 export function colorPreparables(n) {
   if (n <= 0) return '#E24B4A';
   if (n <= 3) return '#BA7517';
   return '#639922';
 }
 
-// Texto del ingrediente que limita una receta
 export function textoLimitante(r) {
   const lim = r.limitante;
   if (!lim) return 'Sin ingredientes';
@@ -234,7 +210,6 @@ export function textoLimitante(r) {
   return `Limita: ${lim.nombreIngrediente}${lim.nombreProducto ? ` (${lim.nombreProducto})` : ''}`;
 }
 
-// Contenido del detalle que se abre al presionar la tarjeta de Recetas (solo lectura).
 export function DetalleRecetas({ resumen, localLabel }) {
   const { total, activas, inactivas, sinAsignar, recetas, ingredienteClave, ranking } = resumen;
   const maxRecetas = ranking[0]?.recetas || 1;

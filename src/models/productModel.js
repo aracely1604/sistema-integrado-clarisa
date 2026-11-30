@@ -1,3 +1,4 @@
+// ─── Productos por local ─────────────────────────────────────────────────────
 export const productosPorLocal = {
   almacen: [
     { nombre: 'Arroz 1 kg', precio: 1800 },
@@ -31,11 +32,13 @@ export const productosPorLocal = {
   ],
 };
 
+// ─── Métodos de pago ─────────────────────────────────────────────────────────
 export const metodosPagoPorLocal = {
   default: ['Débito', 'Efectivo', 'Transferencia'],
   cafeteria: ['Débito', 'Efectivo', 'Transferencia', 'Junaeb', 'Pluxe'],
 };
 
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 export const obtenerProductosLocal = (localId) => {
   return productosPorLocal[localId] || [];
 };

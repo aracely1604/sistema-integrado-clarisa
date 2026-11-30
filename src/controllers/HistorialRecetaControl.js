@@ -1,32 +1,14 @@
-// controllers/HistorialRecetaControl.js
-//
-// Historial de MODIFICACIONES de una receta dentro de UN local. Es el espejo de
-// `suscribirModificacionesProducto` (HistorialStockControl.js), pero para recetas:
-//
-//   locales/{local}/recetas/{idReceta}/modificaciones/{auto-id}
-//   { fecha, usuario, cambios: [ { campo, anterior, nuevo, ...extra } ] }
-//
-// Campos de `cambios` que se registran:
-//   · { campo: 'precioVenta', anterior: 2500, nuevo: 3000 }
-//   · { campo: 'ingrediente', idIngrediente, ingrediente: 'Papa',
-//       idProductoAnterior, idProductoNuevo, anterior: 'Papa A', nuevo: 'Papa B',
-//       stockAnterior, stockNuevo, unidadAnterior, unidadNueva }   // stock en unidad base (g/ml/uds)
-//
-// ⚠️ SUPUESTO: la ruta de la colección es locales/{local}/recetas/{idReceta}/modificaciones.
-//    Si tus asignaciones de receta viven en otra colección, solo hay que cambiar
-//    `modificacionesRecetaColRef` (idealmente moverla a models/LocalModel.js, donde
-//    está `modificacionesProductoColRef`).
-
 import { collection, query, orderBy, limit, onSnapshot, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { guardarAsignacionReceta } from './RecetaLocalControl';
 import { unidadBaseDesdeUnidadMedida } from '../models/UnidadesMedidaModel';
 
+// ─── Referencias ───
 export function modificacionesRecetaColRef(local, idReceta) {
   return collection(db, 'locales', local, 'recetas', idReceta, 'modificaciones');
 }
 
-// ─── Nombre del usuario (cache en memoria, igual que en HistorialStockControl) ─
+// ─── Nombre del usuario ───
 const cacheUsuarios = new Map();
 
 async function obtenerNombreUsuario(uid) {
@@ -38,9 +20,7 @@ async function obtenerNombreUsuario(uid) {
   return nombre;
 }
 
-// ─── Stock de un producto del local, tolerante a cómo venga el documento ───────
-// Devuelve el stock en unidad BASE (g / ml / uds) y esa unidad. La unidad se interpreta con
-// el mismo parser que usan los productos (UnidadesMedidaModel).
+// ─── Stock de un producto del local ───
 export function leerStockBase(producto) {
   if (!producto) return { stock: null, unidad: 'uds' };
   const stock = producto.stockActual ?? producto.stock ?? null;
@@ -48,18 +28,7 @@ export function leerStockBase(producto) {
   return { stock: stock === null ? null : Number(stock), unidad };
 }
 
-/**
- * Suscripción en vivo al historial de modificaciones de UNA receta en UN local,
- * de la más reciente a la más antigua. Cada elemento:
- *   { id, fecha, usuario, usuarioNombre, cambios: [...] }
- * Ordena por un solo campo, así que no pide índice compuesto.
- *
- * @param {string} local
- * @param {string} idReceta
- * @param {(modificaciones: object[]) => void} callback
- * @param {{limite?: number|null}} [opciones]
- * @returns {function} para cancelar la suscripción
- */
+// ─── Suscripción al historial ───
 export function suscribirModificacionesReceta(local, idReceta, callback, opciones = {}) {
   if (!local || !idReceta) {
     callback([]);
@@ -89,10 +58,7 @@ export function suscribirModificacionesReceta(local, idReceta, callback, opcione
   );
 }
 
-/**
- * Compara la asignación guardada con la nueva y devuelve la lista de cambios
- * lista para guardar en el historial (sin `undefined`: Firestore no los acepta).
- */
+// ─── Cálculo de cambios ───
 export function calcularCambiosAsignacion({ receta, asignacionAnterior, asignacionNueva, productosLocal }) {
   const cambios = [];
 
@@ -122,7 +88,6 @@ export function calcularCambiosAsignacion({ receta, asignacionAnterior, asignaci
       idProductoNuevo: idNuevo,
       anterior: prodAnterior?.nombre ?? null,
       nuevo: prodNuevo?.nombre ?? null,
-      // Stock que tenía cada producto EN EL MOMENTO del cambio
       stockAnterior: sAnterior.stock,
       stockNuevo: sNuevo.stock,
       unidadAnterior: sAnterior.unidad,
@@ -133,18 +98,7 @@ export function calcularCambiosAsignacion({ receta, asignacionAnterior, asignaci
   return cambios;
 }
 
-/**
- * Guarda los cambios de precio y/o de productos asignados a los ingredientes y
- * deja constancia en el historial de modificaciones de la receta.
- *
- * Reutiliza `guardarAsignacionReceta` (misma validación que el formulario) y,
- * solo si el guardado salió bien, escribe el registro del historial.
- * Si el registro del historial fallara, NO se deshace el guardado (solo se
- * avisa en consola): lo importante es que el cambio quedó aplicado.
- *
- * @returns {Promise<{guardada: object, cambios: object[]}>}
- * @throws el mismo error (con `.errores`) que lance guardarAsignacionReceta
- */
+// ─── Guardar cambios ───
 export async function guardarCambiosAsignacionReceta({
   local, receta, asignacionAnterior, asignacionNueva, productosLocal, usuario,
 }) {
