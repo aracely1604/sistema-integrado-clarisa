@@ -939,7 +939,7 @@ function Admin() {
       </section>
 
       <section data-tour="admin-autoconsumo" className="analytics-panel autoconsumo-dashboard">
-        <div className="analytics-head"><div><p className="eyebrow">Autoconsumo personal</p><h2>Control y trazabilidad del día</h2><p className="muted">Registros identificados por trabajador, credencial y firma digital.</p></div><button type="button" className="btn btn-secondary" onClick={() => generarPDFAutoconsumo(autoconsumosReporte, 'general', descripcionFiltroReporte())}>Descargar autoconsumos PDF</button></div>
+        <div className="analytics-head"><div><p className="eyebrow">Autoconsumo personal</p><h2>Control y trazabilidad del día</h2><p className="muted">Registros identificados por trabajador, credencial y firma digital.</p></div></div>
         <div className="autoconsumo-kpis">
           <div><span>Autoconsumos hoy</span><strong>{autoconsumosHoy.length}</strong></div>
           <div><span>Monto referencial</span><strong>${totalAutoconsumosHoy.toLocaleString('es-CL')}</strong></div>
@@ -968,6 +968,9 @@ function Admin() {
           <div className="analytics-head"><div><p className="eyebrow">Reportes</p><h2>Descargar reporte PDF</h2></div></div>
           {controlesReporteCompartidos()}
         </section>
+        <button type="button" className="btn btn-primary report-download autoconsumo-pdf-download" onClick={() => generarPDFAutoconsumo(autoconsumosReporte, 'general', descripcionFiltroReporte())}>
+          Descargar autoconsumos PDF
+        </button>
       </section>
 
       {trabajadorConsumo && (() => {
