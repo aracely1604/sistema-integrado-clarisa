@@ -60,6 +60,8 @@
 .personal-consumption-panel .muted { margin: 0; }
 .personal-consumption-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .autoconsumo-products { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+.autoconsumo-products .autoconsumo-product-button { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.autoconsumo-products .autoconsumo-product-button .product-stock { grid-column: 1 / -1; max-width: none; color: #64748b; text-align: left; }
 .autoconsumo-modal { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); overflow: hidden; }
 .autoconsumo-modal > .modal-head,
 .autoconsumo-modal > .modal-actions { flex: 0 0 auto; }
