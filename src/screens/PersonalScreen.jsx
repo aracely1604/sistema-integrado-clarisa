@@ -17,7 +17,7 @@ import { obtenerHorarioLocal } from '../controllers/LocalControl'; // TODO: ajus
 import { useAuth, estaRealmenteEnLinea  } from '../controllers/AuthContext';
 import {
   ROLES, TURNOS, LOCALES_LIST, LOCAL_LABELS, LOCAL_COLORS,
-  formatearRut, rutValido, localesAsignados, construirLocalAsignado, rolUsaUnSoloLocal, rolTieneTurno,
+  formatearRut, rutValido, localesAsignados, construirLocalAsignado, rolUsaUnSoloLocal, rolTieneTurno, normalizarRol,
 } from '../models/authModel';
 import AyudaTooltip from '../components/AyudaTooltip';
 import TourGuiado from '../components/TourGuiado';
@@ -52,9 +52,9 @@ function localesDeEmpleado(emp) {
  * @param {'dia'|'noche'} turno
  * @returns {{hora_inicio: string, hora_fin: string}|null}
  */
-function obtenerRangoTurno(horariosLocales, localAsignado, turno) {
+function obtenerRangoTurno(horariosLocales, localAsignado, turno, rol) {
   if (!turno) return null; // administrador no tiene turno asignado
-  const nombreLocal = localesAsignados(localAsignado)[0];
+  const nombreLocal = normalizarRol(rol) === 'delivery' ? 'delivery' : localesAsignados(localAsignado)[0];
   const horarioLocal = horariosLocales?.[nombreLocal];
   if (!horarioLocal) return null;
   const turnoModel = horarioLocal.getTurno(turno === 'noche' ? 'turnoNoche' : 'turnoDia');
@@ -383,8 +383,8 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
 
   if (!visible) return null;
 
-  const rangoTurnoActual = obtenerRangoTurno(horariosLocales, form.localAsignado, form.turno);
-  const rangoTurnoEmpleado = obtenerRangoTurno(horariosLocales, empleado?.localAsignado, empleado?.turno);
+  const rangoTurnoActual = obtenerRangoTurno(horariosLocales, form.localAsignado, form.turno, form.rol);
+  const rangoTurnoEmpleado = obtenerRangoTurno(horariosLocales, empleado?.localAsignado, empleado?.turno, empleado?.rol);
   const TABS_MODAL = [
     { id: 'datos',    label: 'Datos' },
     ...(esAdmin && !esNuevo ? [{ id: 'acceso', label: 'Acceso' }] : []),
@@ -569,7 +569,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                       <label className="ps-form-label" style={{ color: colors.textPrimary }}>Turno</label>
                       <div className="ps-row" style={{ gap: 8, flexWrap: 'wrap' }}>
                         {Object.entries(TURNOS).map(([key, t]) => {
-                          const rango = obtenerRangoTurno(horariosLocales, form.localAsignado, key);
+                          const rango = obtenerRangoTurno(horariosLocales, form.localAsignado, key, form.rol);
                           return (
                             <button key={key} type="button" onClick={() => set('turno', key)}
                               className="ps-toggle-btn"
@@ -726,7 +726,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   <p className="ps-switch-label" style={{ color: colors.textPrimary, margin: 0 }}>Turno</p>
                   <div className="ps-row" style={{ gap: 8, flexWrap: 'wrap' }}>
                     {Object.entries(TURNOS).map(([key, t]) => {
-                      const rango = obtenerRangoTurno(horariosLocales, form.localAsignado, key);
+                      const rango = obtenerRangoTurno(horariosLocales, form.localAsignado, key, form.rol);
                       return (
                         <button key={key} type="button" onClick={() => set('turno', key)}
                           className="ps-toggle-btn"
@@ -836,7 +836,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
 function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
   const rol    = ROLES[emp.rol] ?? { bg: '#F0F3F4', text: '#7F8C8D', label: emp.rol ?? '—' };
   const turno  = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
-  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno);
+  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
   const enLinea = !!emp.sesionActiva;
   const locales  = localesDeEmpleado(emp);
   const localCol = locales[0] ? LOCAL_COLORS[locales[0]] : null;
@@ -921,7 +921,7 @@ function EmpleadoFila({ emp, onPress, colors: colorsProp, isLast, horariosLocale
   const colors  = colorsProp ?? colorsTheme;
   const rol     = ROLES[emp.rol]   ?? { bg: '#F0F3F4', text: '#7F8C8D', label: emp.rol };
   const turno   = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
-  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno);
+  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
   const enLinea = !!emp.sesionActiva;
   const locales  = localesDeEmpleado(emp);
   const localCol = locales[0] ? LOCAL_COLORS[locales[0]] : null;
@@ -1011,7 +1011,7 @@ function EmpleadoFila({ emp, onPress, colors: colorsProp, isLast, horariosLocale
 function EmpleadoFilaMobile({ emp, onPress, colors, isLast, horariosLocales }) {
   const rol    = ROLES[emp.rol]    ?? { bg: '#F0F3F4', text: '#7F8C8D', label: emp.rol };
   const turno  = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
-  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno);
+  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
   const enLinea = !!emp.sesionActiva;
 
   return (
@@ -1436,17 +1436,18 @@ export default function PersonalModal({ visible, onClose }) {
   }, [visible, usuario?.id, usuario?.email]);
 
   // Carga los horarios (turnoDia/turnoNoche) de los 3 locales una sola vez al
-  // abrir el modal. Como son solo 3 nodos, se cargan todos de una y se
+  // abrir el modal. Se cargan los horarios de los tres locales y Delivery.
   // reparten como prop hacia las tarjetas/tablas/formulario — así ninguno de
   // esos componentes necesita hacer su propio fetch.
   useEffect(() => {
     if (!visible) return;
     let activo = true;
-    Promise.all(LOCALES_LIST.map((loc) => obtenerHorarioLocal(loc)))
+    const localesConHorario = [...LOCALES_LIST, 'delivery'];
+    Promise.all(localesConHorario.map((loc) => obtenerHorarioLocal(loc)))
       .then((modelos) => {
         if (!activo) return;
         const mapa = {};
-        LOCALES_LIST.forEach((loc, i) => { mapa[loc] = modelos[i]; });
+        localesConHorario.forEach((loc, i) => { mapa[loc] = modelos[i]; });
         setHorariosLocales(mapa);
       })
       .catch((err) => console.error('Error al cargar horarios de locales:', err));

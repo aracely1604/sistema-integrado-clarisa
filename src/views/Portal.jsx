@@ -19,7 +19,7 @@ import TourGuiado from '../components/TourGuiado';
 const PASOS_TOUR_SOLICITUDES = [
   { target: '[data-tour="sol-lista"]', content: 'Aquí aparecen las cuentas nuevas que esperan aprobación. Si no hay ninguna, verás el aviso "No hay solicitudes pendientes".' },
   { target: '[data-tour="sol-datos"]', content: 'Revisa los datos de quien se registró: nombre, RUT, correo y teléfono.' },
-  { target: '[data-tour="sol-rol"]', content: 'Elige el rol, el local asignado y el turno que tendrá esta persona. Cajero, Cocinero y Delivery tienen un solo local y turno; Administrador y Supervisor pueden tener varios locales y no tienen turno.' },
+  { target: '[data-tour="sol-rol"]', content: 'Elige el rol, el local asignado y el turno que tendrá esta persona. Cajero, Cocinero y Delivery tienen un solo local y turno; Administrador y Supervisor no tienen turno.' },
   { target: '[data-tour="sol-acciones"]', content: '"Aceptar" activa la cuenta con el rol elegido y "No aceptar" rechaza la solicitud.' },
   { target: '[data-tour="sol-botones"]', content: 'Las solicitudes se actualizan solas en tiempo real. "Cerrar" te devuelve al panel principal.' },
 ];
@@ -125,6 +125,7 @@ function Portal({ navigate, notify }) {
   const cambiarRol = (id, rol) => {
     const actual = asignacionDe(id);
     let locales = localesAsignados(actual.localAsignado);
+    if (rol === 'admin') locales = [];
     // Los roles de un solo local conservan como máximo uno.
     if (rolUsaUnSoloLocal(rol) && locales.length > 1) locales = locales.slice(0, 1);
     actualizarAsignacion(id, {
@@ -150,10 +151,6 @@ function Portal({ navigate, notify }) {
 
     if (!infoRol) {
       notify('Selecciona un rol para esta cuenta.', 'error');
-      return;
-    }
-    if (asignacion.rol === 'admin' && !esAdminPortal) {
-      notify('Solo un administrador puede crear otro administrador.', 'error');
       return;
     }
     if (rolUsaUnSoloLocal(asignacion.rol) && locales.length === 0) {
@@ -393,7 +390,7 @@ function Portal({ navigate, notify }) {
                       <div>
                         <strong style={{ fontSize: 13 }}>Rol</strong>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-                          {Object.entries(ROLES).filter(([key]) => key !== 'admin' || esAdminPortal).map(([key, r]) => {
+                          {Object.entries(ROLES).map(([key, r]) => {
                             const sel = asig.rol === key;
                             return (
                               <button key={key} type="button" onClick={() => cambiarRol(solicitud.id, key)}
@@ -408,7 +405,7 @@ function Portal({ navigate, notify }) {
                       </div>
 
                       {/* Local(es) asignado(s) */}
-                      <div>
+                      {asig.rol !== 'admin' && <div>
                         <strong style={{ fontSize: 13 }}>{rolUsaUnSoloLocal(asig.rol) ? 'Local asignado' : 'Locales asignados'}</strong>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                           {LOCALES_LIST.map((loc) => {
@@ -424,7 +421,7 @@ function Portal({ navigate, notify }) {
                             );
                           })}
                         </div>
-                      </div>
+                      </div>}
 
                       {/* Turno (administrador y supervisor no tienen) */}
                       {rolTieneTurno(asig.rol) && (

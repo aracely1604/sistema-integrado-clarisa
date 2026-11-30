@@ -168,6 +168,10 @@ function Login({ navigate, notify }) {
     }
 
     try {
+      // A newly approved account can still be signed in from the account
+      // creation flow. Refresh the Firebase auth event so AuthContext reloads
+      // the approved role and does not keep the earlier role-less profile.
+      if (auth.currentUser) await signOut(auth);
       const credenciales = await signInWithEmailAndPassword(auth, email, p);
       const uid = credenciales.user.uid;
       const docSnap = await getDoc(doc(db, 'usuarios', uid));

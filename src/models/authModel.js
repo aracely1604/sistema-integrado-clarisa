@@ -29,7 +29,9 @@ export const ROLES = {
 /** Datos antiguos: el rol 'administrador' ahora se llama 'supervisor'. */
 export function normalizarRol(rol) {
   const clave = String(rol ?? '').trim().toLowerCase();
-  return clave === 'administrador' ? 'supervisor' : clave;
+  if (clave === 'administrador') return 'supervisor';
+  if (['cajero_almacen', 'cajero_comida_rapida', 'cajero_cafeteria'].includes(clave)) return 'cajero';
+  return clave;
 }
 
 export function rolUsaUnSoloLocal(rol) {
@@ -82,6 +84,12 @@ export function localesDeUsuario(usuario) {
   if (asignados.length > 0) return asignados;
   const legado = normalizarLocal(usuario?.local);
   return legado ? [legado] : [];
+}
+
+/** Delivery has its own configurable shift schedule, separate from its assigned business location. */
+export function localHorarioDeUsuario(usuario) {
+  if (normalizarRol(usuario?.rol) === 'delivery') return 'delivery';
+  return localesDeUsuario(usuario)[0] || 'comidaRapida';
 }
 
 export const rutasPorLocal = {

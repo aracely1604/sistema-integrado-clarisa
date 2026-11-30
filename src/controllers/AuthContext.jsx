@@ -6,7 +6,7 @@ import { collection, doc, getDoc, onSnapshot, query, where, limit, getDocs, upda
 import { auth, db } from '../firebase';
 import { logoutEmpleado, actualizarPresencia } from './AuthControl';
 import { obtenerHorarioLocal, LOCAL_POR_DEFECTO } from '../controllers/LocalControl'; // TODO: ajustar la ruta según donde guardes LocalControl.jsx
-import { normalizarRol, localesDeUsuario, rolTieneTurno } from '../models/authModel';
+import { normalizarRol, localesDeUsuario, localHorarioDeUsuario, rolTieneTurno } from '../models/authModel';
 
 const AuthContext = createContext(null);
 const NODO = 'usuarios';
@@ -94,11 +94,6 @@ export function minutosHastaFinTurno(turno, horarioLocal) {
   return minActual < fin ? fin - minActual : 0;
 }
 
-function getLocalInicial(datosUsuario) {
-  const locales = localesAsignados(datosUsuario?.localAsignado);
-  return locales.length > 0 ? locales[0] : 'comida';
-}
-
 const UMBRAL_PRESENCIA_MS = 90 * 1000; // 90s de margen sobre el intervalo de 30s
 
 export function estaRealmenteEnLinea(usuario) {
@@ -138,6 +133,10 @@ export function AuthProvider({ children }) {
         setCargando(false);
         return;
       }
+
+      // Keep private routes behind the loading screen until this account's
+      // Firestore profile and role have been resolved.
+      setCargando(true);
 
       let usuarioRef = doc(db, NODO, firebaseUser.uid);
       let snap = await getDoc(usuarioRef);
@@ -183,7 +182,7 @@ export function AuthProvider({ children }) {
         const restriccionHorario = datos.restriccionHorario ?? rolTieneTurno(datos.rol);
         const turno = datos.turno || (restriccionHorario ? 'dia' : null);
         if (restriccionHorario && !esAdministrador(datos)) {
-          const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
+          const nombreLocal = localHorarioDeUsuario(datos) || LOCAL_POR_DEFECTO;
           const horario = await obtenerHorarioLocal(nombreLocal);
           if (!estaDentroDelTurno(turno, horario)) {
             await logoutEmpleado(usuarioRef.id);
@@ -208,7 +207,7 @@ export function AuthProvider({ children }) {
             let horarioLocal = null;
 
             if (restriccionHorario && !esAdmin) {
-              const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
+              const nombreLocal = localHorarioDeUsuario(datos) || LOCAL_POR_DEFECTO;
               horarioLocal = await obtenerHorarioLocal(nombreLocal);
               if (!estaDentroDelTurno(turno, horarioLocal)) {
                 await logoutEmpleado(usuarioRef.id);
