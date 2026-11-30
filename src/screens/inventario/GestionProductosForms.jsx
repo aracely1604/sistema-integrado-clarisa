@@ -116,7 +116,7 @@ export function FiltroPickerModal({
   isDesktop, tipo, valorActual, opciones, onSelect, onClose,
 }) {
   if (!tipo) return null;
-  const titulo = tipo === 'categoria' ? 'Filtrar por categoría' : 'Filtrar por proveedor';
+  const titulo = tipo === 'categoria' ? 'Filtrar por categoría' : 'Filtrar por último proveedor';
   return (
     <ModalShell isDesktop={isDesktop} onClose={onClose} title={titulo}>
       <button className={`gp-picker-option${!valorActual ? ' active' : ''}`} onClick={() => onSelect(null)}>
@@ -124,14 +124,17 @@ export function FiltroPickerModal({
         {!valorActual && <span className="gp-picker-check">✓</span>}
       </button>
       {opciones.map((opcion) => {
-        const activo = valorActual === opcion;
+        // Una opción puede ser un string (categoría) o { value, label } (proveedor: filtra por id, muestra el nombre).
+        const value = typeof opcion === 'string' ? opcion : opcion.value;
+        const label = typeof opcion === 'string' ? opcion : opcion.label;
+        const activo = valorActual === value;
         return (
           <button
-            key={opcion}
+            key={value}
             className={`gp-picker-option${activo ? ' active' : ''}`}
-            onClick={() => onSelect(opcion)}
+            onClick={() => onSelect(value)}
           >
-            <span className={`gp-picker-option-text${activo ? ' active' : ''}`}>{opcion}</span>
+            <span className={`gp-picker-option-text${activo ? ' active' : ''}`}>{label}</span>
             {activo && <span className="gp-picker-check">✓</span>}
           </button>
         );

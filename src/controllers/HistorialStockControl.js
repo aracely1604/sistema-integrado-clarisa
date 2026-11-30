@@ -218,6 +218,57 @@ export function suscribirUltimaReposicionProducto(local, idProducto, callback) {
 }
 
 /**
+ * Suscripción en vivo al ÚLTIMO PROVEEDOR de cada producto de UN local: el idProveedor de la
+ * reposición más reciente de cada producto en historialStock. Alimenta el filtro "Último proveedor"
+ * del inventario. Los productos que nunca han tenido una reposición no aparecen en el Map.
+ *
+ * Solo cuentan las 'reposicion' (es el único movimiento que guarda idProveedor).
+ * Usa el mismo índice compuesto que "Por vencer" (local Asc, tipoMovimiento Asc, fecha Desc);
+ * si aún no existe, cae al respaldo sin índice y ordena acá (procesar no depende del orden).
+ *
+ * @param {string} local
+ * @param {(porProducto: Map<string, string>) => void} callback  Map<idProducto, idProveedor>
+ * @returns {function} para cancelar la suscripción
+ */
+export function suscribirUltimoProveedorPorProducto(local, callback) {
+  if (!local) {
+    callback(new Map());
+    return () => {};
+  }
+
+  const col = collection(db, HISTORIAL_STOCK_COLLECTION);
+  // Una reposición recién creada todavía no resolvió su serverTimestamp (null): cuenta como "ahora".
+  const aMillis = (f) => (f && typeof f.toMillis === 'function' ? f.toMillis() : Date.now());
+
+  const procesar = (docs) => {
+    const porProducto = new Map(); // idProducto -> { idProveedor, orden }
+    docs.forEach((d) => {
+      const data = d.data();
+      if (!data.idProveedor || !data.idProducto) return;
+      const orden = aMillis(data.fecha);
+      const actual = porProducto.get(data.idProducto);
+      if (!actual || orden > actual.orden) {
+        porProducto.set(data.idProducto, { idProveedor: data.idProveedor, orden });
+      }
+    });
+    callback(new Map([...porProducto].map(([idProducto, v]) => [idProducto, v.idProveedor])));
+  };
+
+  return suscribirConRespaldo({
+    etiqueta: 'Último proveedor',
+    principal: query(
+      col,
+      where('local', '==', local),
+      where('tipoMovimiento', '==', 'reposicion'),
+      orderBy('fecha', 'desc'),
+    ),
+    respaldo: query(col, where('local', '==', local), where('tipoMovimiento', '==', 'reposicion')),
+    preparar: (docs) => docs,
+    alRecibir: procesar,
+  });
+}
+
+/**
  * Suscripción en vivo al historial de MODIFICACIONES (stock mínimo / precio) de
  * UN producto dentro de UN local, de la más reciente a la más antigua:
  *   locales/{local}/productos/{idProducto}/modificaciones

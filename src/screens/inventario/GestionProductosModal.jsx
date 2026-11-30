@@ -24,13 +24,17 @@ import {
   transferirProductoEntreLocales, registrarMovimientoStock, sincronizarProveedoresDeProducto,
 } from '../../controllers/LocalProductoControl';
 import { suscribirProveedoresPorLocal } from '../../controllers/ProveedorControl';
-import { suscribirUltimaReposicionProducto } from '../../controllers/HistorialStockControl';
+import { suscribirUltimaReposicionProducto, suscribirUltimoProveedorPorProducto } from '../../controllers/HistorialStockControl';
+import { nombreProveedor } from '../../models/ProveedorModel';
 import { diasHastaVencimiento, formatFechaVencimiento } from './VencimientoUtils';
 import { DIAS_VENCIMIENTO_MAX } from './inventarioHelpers';
 import { LOCAL_LABELS, LOCALES_LIST } from './inventarioData';
 import '../../css/GestionProductos.css';
 
 const DESKTOP_BREAKPOINT = 768;
+
+// Valor especial del filtro "Último proveedor": productos que nunca han tenido una reposición.
+const SIN_PROVEEDOR = '__sin_proveedor__';
 
 // Hook simple para saber el ancho de la ventana (equivalente a useWindowDimensions de RN)
 function useWindowWidth() {
@@ -138,6 +142,8 @@ export default function GestionProductosModal({
 
   // Proveedores asignados a ESTE local (para el select de Reposición)
   const [proveedoresLocal, setProveedoresLocal] = useState([]);
+  // Map<idProducto, idProveedor>: proveedor de la última reposición de cada producto en este local
+  const [ultimoProveedorPorProducto, setUltimoProveedorPorProducto] = useState(() => new Map());
 
   // Formulario transferencia (desde el panel de detalle)
   const [transCantidad, setTransCantidad] = useState('');
@@ -173,6 +179,13 @@ export default function GestionProductosModal({
     return () => unsubscribe?.();
   }, [local]);
 
+  // Último proveedor de cada producto (idProveedor de su última reposición en historialStock)
+  useEffect(() => {
+    setUltimoProveedorPorProducto(new Map());
+    const unsubscribe = suscribirUltimoProveedorPorProducto(local, setUltimoProveedorPorProducto);
+    return () => unsubscribe?.();
+  }, [local]);
+
   // Productos de ESTE local, en tiempo real
   useEffect(() => {
     setCargandoProductos(true);
@@ -197,7 +210,7 @@ export default function GestionProductosModal({
       codigo: global?.codigoBarra ?? '',
       categoria: global?.categoria ?? '',
       unidadMedida: global?.unidadMedida ?? 'unidad',
-      proveedor: 'Sin proveedor',
+      idUltimoProveedor: ultimoProveedorPorProducto.get(lp.idProducto) ?? null,
       precio: lp.precioVenta,
       stock: lp.stockActual,
       minimo: lp.stockMinimo,
@@ -211,7 +224,7 @@ export default function GestionProductosModal({
       ultima: lp.actualizadoEn ? new Date(lp.actualizadoEn).toLocaleDateString('es-CL') : '—',
       imagen: null,
     };
-  }), [productosLocalRaw, globalesPorId]);
+  }), [productosLocalRaw, globalesPorId, ultimoProveedorPorProducto]);
 
   // Mantiene el panel de detalle sincronizado si el producto cambia en vivo
   useEffect(() => {
@@ -247,7 +260,15 @@ export default function GestionProductosModal({
   }, [autoAbrirRegistro, autoAbrirStock, codigoInicial]);
 
   // ── Filtrado ────────────────────────────────────────────────────────────────
-  const proveedores = [...new Set(productos.map((p) => p.proveedor))];
+  // Opciones del filtro "Último proveedor": SOLO los proveedores asignados a este local
+  // (se filtra por id, se muestra la empresa) + "Sin proveedor" para los que nunca se han repuesto.
+  const opcionesProveedor = useMemo(() => [
+    ...proveedoresLocal
+      .map((p) => ({ value: p.id, label: nombreProveedor(p) }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'es')),
+    { value: SIN_PROVEEDOR, label: 'Sin proveedor' },
+  ], [proveedoresLocal]);
+  const etiquetaFiltroProveedor = opcionesProveedor.find((o) => o.value === filtroProveedor)?.label ?? null;
 
   // Producto encontrado en modal actualizar (para condicionar campos)
   const productoUpdCodigo = productos.find((p) => p.codigo === updCodigo.trim()) || null;
@@ -299,7 +320,8 @@ export default function GestionProductosModal({
       p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
       p.codigo.includes(busqueda);
     const matchCategoria = !filtroCategoria || p.categoria === filtroCategoria;
-    const matchProveedor = !filtroProveedor || p.proveedor === filtroProveedor;
+    const matchProveedor = !filtroProveedor
+      || (filtroProveedor === SIN_PROVEEDOR ? !p.idUltimoProveedor : p.idUltimoProveedor === filtroProveedor);
     return matchBusqueda && matchCategoria && matchProveedor;
   });
 
@@ -678,7 +700,7 @@ export default function GestionProductosModal({
           onClick={() => setPickerVisible('proveedor')}
         >
           <span className={`gp-filter-dropdown-text${filtroProveedor ? ' active' : ''}`}>
-            {filtroProveedor ?? 'Proveedor'}
+            {etiquetaFiltroProveedor ?? 'Último proveedor'}
           </span>
           <span className={`gp-filter-dropdown-arrow${filtroProveedor ? ' active' : ''}`}>▾</span>
         </button>
@@ -714,7 +736,7 @@ export default function GestionProductosModal({
         isDesktop={isDesktop}
         tipo={pickerVisible}
         valorActual={pickerVisible === 'categoria' ? filtroCategoria : filtroProveedor}
-        opciones={pickerVisible === 'categoria' ? categorias : proveedores}
+        opciones={pickerVisible === 'categoria' ? categorias : opcionesProveedor}
         onSelect={(opcion) => {
           if (pickerVisible === 'categoria') setFiltroCategoria(opcion);
           else setFiltroProveedor(opcion);
