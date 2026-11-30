@@ -7,8 +7,48 @@ import '../styles/views/monitor-pedidos-web.css';
 const normalizar = (valor) => String(valor || '').trim().toLowerCase().replaceAll(' ', '_').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const modalidadPedido = (pedido) => {
   const valor = normalizar(pedido.modalidad || pedido.modalidadEntrega || pedido.tipoEntrega || pedido.entrega?.modalidad || pedido.entrega?.tipo || pedido.metodoEntrega);
-  return valor.includes('retiro') || valor.includes('local') ? 'retiro' : 'delivery';
+  return valor.includes('presencial') || valor.includes('retiro') || valor.includes('local') ? 'presencial' : 'delivery';
 };
+const codigoRetiroPedido = (pedido) => String(
+  pedido.codigoRetiro || pedido.codigoFinal || pedido.codigoVerificacion || pedido.codigoConfirmacion
+  || pedido.codigoEntrega || pedido.codigo || pedido.codigoPedido || '',
+).trim();
+function obtenerDireccionPedido(pedido, ...clientes) {
+  const origenes = [pedido, ...clientes, pedido?.entrega, pedido?.datosEntrega, pedido?.ubicacion, pedido?.cliente]
+    .filter((valor) => valor && typeof valor === 'object' && !Array.isArray(valor));
+  const registros = [...origenes, ...origenes.flatMap((origen) => [
+    origen.direccion, origen.direccionSeleccionada, origen.direccionPrincipal,
+    ...(Array.isArray(origen.direcciones) ? origen.direcciones : []),
+    ...(Array.isArray(origen.addresses) ? origen.addresses : []),
+  ]).filter((valor) => valor && typeof valor === 'object' && !Array.isArray(valor))];
+  const etiquetas = new Set(['casa', 'hogar', 'home', 'trabajo', 'work', 'oficina', 'local']);
+  const esDireccion = (valor) => typeof valor === 'string' && valor.trim() && !etiquetas.has(valor.trim().toLocaleLowerCase('es-CL'));
+  const camposCompletos = ['direccionCompleta', 'direccionEntrega', 'direccionEnvio', 'direccionDespacho', 'direccionCliente', 'direccionReal', 'direccionDetallada', 'direccionTexto', 'direccionFormateada', 'direccionSeleccionada', 'fullAddress', 'formattedAddress', 'formatted_address', 'addressLine', 'streetAddress', 'addressText', 'selectedAddress'];
+
+  for (const registro of registros) {
+    for (const campo of camposCompletos) {
+      if (esDireccion(registro[campo])) return registro[campo].trim();
+    }
+  }
+  for (const registro of registros) {
+    for (const campo of ['direccion', 'domicilio', 'address', 'texto', 'ubicacionTexto']) {
+      if (esDireccion(registro[campo])) return registro[campo].trim();
+    }
+  }
+  for (const registro of registros) {
+    const partes = [
+      registro.calle || registro.street || registro.streetName,
+      registro.numero || registro.numeroCasa || registro.number || registro.streetNumber,
+      registro.depto || registro.departamento || registro.apartment,
+      registro.block || registro.villa || registro.poblacion || registro.neighborhood,
+      registro.comuna || registro.commune || registro.ciudad || registro.city,
+      registro.region,
+      registro.referencia || registro.complemento || registro.reference,
+    ].filter((parte) => typeof parte === 'string' || typeof parte === 'number').map(String).map((parte) => parte.trim()).filter(Boolean);
+    if (partes.length) return [...new Set(partes)].join(', ');
+  }
+  return 'Dirección no registrada';
+}
 const estadoGrupo = (pedido) => {
   const estado = normalizar(pedido.estado || 'recibido');
   if (['entregado', 'finalizado', 'finalizada', 'completado', 'completada', 'retirado'].includes(estado)) return 'entregado';
@@ -30,13 +70,14 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
   const [filtro, setFiltro] = useState('todos');
   const [modalidad, setModalidad] = useState('todas');
   const [pedidoSeleccionado, setPedidoSeleccionado] = useState('');
+  const [codigosRetiro, setCodigosRetiro] = useState({});
 
   useEffect(() => {
     const cancelarClientes = onSnapshot(query(collection(db, 'clientes')), (snapshot) => {
       setClientesMap(Object.fromEntries(snapshot.docs.map((item) => [item.id, item.data()])));
     });
     const cancelarPedidos = onSnapshot(query(collection(db, 'pedidos')), (snapshot) => {
-      setPedidos(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      setPedidos(snapshot.docs.map((item) => ({ ...item.data(), id: item.id })));
     }, (error) => {
       console.error('No se pudieron cargar pedidos online:', error);
       notify('No se pudieron cargar los pedidos online.', 'error');
@@ -45,9 +86,16 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
   }, [notify]);
 
   const obtenerNombreCliente = (pedido) => {
-    const cliente = pedido.entrega || {};
+    const clienteDirecto = pedido.cliente && typeof pedido.cliente === 'object'
+      ? pedido.cliente
+      : pedido.entrega || pedido.datosCliente || pedido.usuario || {};
+    const clienteRef = pedido.clienteId || pedido.uid || pedido.idUsuario || pedido.usuarioId
+      || clienteDirecto.uid || clienteDirecto.id || (typeof pedido.cliente === 'string' ? pedido.cliente : '');
+    const cliente = { ...(clientesMap[clienteRef] || {}), ...clienteDirecto };
     const directo = [cliente.nombre || cliente.nombres || pedido.nombre || pedido.nombres, cliente.apellido || cliente.apellidos || pedido.apellido || pedido.apellidos].filter(Boolean).join(' ').trim();
-    if (directo) return directo;
+    if (directo) return cliente.nombreCompleto || cliente.nombreCliente || pedido.nombreCliente || pedido.clienteNombre || directo;
+    const nombreGuardado = pedido.nombreCliente || pedido.clienteNombre || pedido.nombreCompleto;
+    if (nombreGuardado) return nombreGuardado;
     const ref = pedido.clienteId || pedido.uid || pedido.idUsuario;
     const datos = clientesMap[ref];
     return datos ? [datos.nombre || datos.nombres, datos.apellido || datos.apellidos].filter(Boolean).join(' ') : (typeof pedido.cliente === 'string' ? pedido.cliente : 'Cliente');
@@ -90,6 +138,47 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
     }
   };
 
+  const confirmarRetiroPresencial = async (pedido) => {
+    const ingresado = String(codigosRetiro[pedido.id] || '').trim();
+    const esperado = codigoRetiroPedido(pedido);
+    if (!esperado) {
+      notify('Este pedido no tiene un código de retiro registrado. No se puede confirmar la entrega.', 'error');
+      return;
+    }
+    if (!ingresado || ingresado.toLocaleLowerCase('es-CL') !== esperado.toLocaleLowerCase('es-CL')) {
+      notify('El código ingresado no coincide con el código de retiro del cliente.', 'error');
+      return;
+    }
+
+    try {
+      const actorNombre = [cajero?.nombre, cajero?.apellido].filter(Boolean).join(' ') || cajero?.user || cajero?.email || 'Cajero';
+      await runTransaction(db, async (transaccion) => {
+        const referencia = doc(db, 'pedidos', pedido.id);
+        const captura = await transaccion.get(referencia);
+        if (!captura.exists()) throw new Error('El pedido ya no existe.');
+        const actual = captura.data();
+        if (estadoGrupo(actual) !== 'en_camino' || modalidadPedido(actual) !== 'presencial') {
+          throw new Error('El pedido todavía no está listo para retiro presencial.');
+        }
+        if (codigoRetiroPedido(actual).toLocaleLowerCase('es-CL') !== ingresado.toLocaleLowerCase('es-CL')) {
+          throw new Error('El código de retiro ya no coincide con el pedido.');
+        }
+        const eventos = Array.isArray(actual.historialEstados) ? actual.historialEstados : [];
+        transaccion.update(referencia, {
+          estado: 'retirado',
+          actualizadoEn: serverTimestamp(),
+          entregadoEn: serverTimestamp(),
+          historialEstados: [...eventos, { estado: 'retirado', fecha: new Date().toISOString(), actorNombre, actorRol: 'cajero' }],
+        });
+      });
+      setCodigosRetiro((actuales) => ({ ...actuales, [pedido.id]: '' }));
+      notify('Retiro confirmado correctamente.', 'success');
+    } catch (error) {
+      console.error('No se pudo confirmar el retiro:', error);
+      notify(error.message || 'No se pudo confirmar el retiro.', 'error');
+    }
+  };
+
   const pestañas = [
     ['todos', 'Todos'], ['recibido', 'Pendientes'], ['preparando', 'Preparando'],
     ['en_camino', 'En camino'], ['entregado', 'Finalizados'],
@@ -111,7 +200,7 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
       </nav>
       <div className="online-order-filters" role="group" aria-label="Modalidad de entrega">
         <strong>Entrega</strong>
-        {[['todas', 'Todas'], ['retiro', 'Retiro en el local'], ['delivery', 'Delivery']].map(([id, label]) => <button key={id} className={modalidad === id ? 'active' : ''} onClick={() => setModalidad(id)}>{label}</button>)}
+        {[['todas', 'Todas'], ['presencial', 'Presencial / retiro'], ['delivery', 'Delivery']].map(([id, label]) => <button key={id} className={modalidad === id ? 'active' : ''} onClick={() => setModalidad(id)}>{label}</button>)}
       </div>
       {pedidosFiltrados.length ? <div className="online-order-grid">
         {pedidosFiltrados.map((pedido) => {
@@ -119,7 +208,12 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
           const elegido = pedidoSeleccionado === pedido.id;
           const codigo = pedido.codigo || pedido.codigoPedido || pedido.id.slice(-6).toUpperCase();
           const productos = pedido.productos || pedido.items || [];
-          const entrega = pedido.entrega || {};
+          const entrega = pedido.cliente && typeof pedido.cliente === 'object'
+            ? pedido.cliente
+            : pedido.entrega || pedido.datosCliente || pedido.usuario || {};
+          const idCliente = pedido.clienteId || pedido.uid || pedido.idUsuario || pedido.usuarioId || entrega.uid || entrega.id || (typeof pedido.cliente === 'string' ? pedido.cliente : '');
+          const perfilCliente = clientesMap[idCliente] || {};
+          const datosCliente = { ...perfilCliente, ...entrega };
           const repartidor = pedido.repartidorNombre || pedido.repartidor?.nombre || pedido.repartidor?.user || '';
           const vehiculo = pedido.repartidorAuto || pedido.vehiculoRepartidor || {};
           const historialPedido = Array.isArray(pedido.historialEstados) && pedido.historialEstados.length
@@ -131,22 +225,28 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
           return <article className={`online-order-card ${elegido ? 'selected' : ''}`} key={pedido.id}>
             <div className="online-order-card-top"><span className="online-order-code">#{codigo}</span><span className={`online-order-status ${grupo === 'recibido' ? 'status-pendiente' : `status-${grupo}`}`}>{grupo === 'recibido' ? 'Pendiente' : pedido.estado || 'Pendiente'}</span></div>
             <h3>{obtenerNombreCliente(pedido)}</h3>
-            <p className="online-order-meta">{modalidadPedido(pedido) === 'retiro' ? 'Retiro en el local' : 'Delivery'} · {productos.length} producto(s)</p>
+            <p className="online-order-meta">{modalidadPedido(pedido) === 'presencial' ? 'Pedido presencial / retiro en el local' : 'Delivery'} · {productos.length} producto(s)</p>
             {modalidadPedido(pedido) === 'delivery' && <p className="online-order-driver"><strong>Repartidor:</strong> {repartidor || 'Aún no asignado'}</p>}
             <strong className="online-order-total">${Number(pedido.total || pedido.montoTotal || 0).toLocaleString('es-CL')}</strong>
             <div className="online-order-actions">
               <button className="btn btn-secondary" onClick={() => setPedidoSeleccionado(elegido ? '' : pedido.id)}>{elegido ? 'Ocultar detalle' : 'Ver detalle'}</button>
               {grupo === 'recibido' && <button className="btn btn-primary" onClick={() => actualizarEstado(pedido, 'preparando')}>Preparar</button>}
-              {grupo === 'preparando' && <button className="btn btn-primary" onClick={() => actualizarEstado(pedido, modalidadPedido(pedido) === 'retiro' ? 'listo_para_retiro' : 'listo_despacho')}>Marcar listo</button>}
+              {grupo === 'preparando' && <button className="btn btn-primary" onClick={() => actualizarEstado(pedido, modalidadPedido(pedido) === 'presencial' ? 'listo_para_retiro' : 'listo_despacho')}>Marcar listo</button>}
             </div>
             {elegido && <section className="online-order-detail"><h4>Detalle del pedido</h4>
-              <p><strong>Código:</strong> {codigo}</p><p><strong>Modalidad:</strong> {modalidadPedido(pedido) === 'retiro' ? 'Retiro en el local' : 'Delivery'}</p>
-              {modalidadPedido(pedido) !== 'retiro' && <p><strong>Dirección:</strong> {entrega.direccion || pedido.direccion || pedido.domicilio || 'No registrada'}</p>}
-              <p><strong>Teléfono:</strong> {entrega.telefono || pedido.telefono || 'No registrado'}</p>
+              <p><strong>Código:</strong> {codigo}</p><p><strong>Modalidad:</strong> {modalidadPedido(pedido) === 'presencial' ? 'Pedido presencial / retiro en el local' : 'Delivery'}</p>
+              {modalidadPedido(pedido) !== 'presencial' && <p><strong>Dirección:</strong> {obtenerDireccionPedido(pedido, entrega, perfilCliente)}</p>}
+              <p><strong>Teléfono:</strong> {datosCliente.telefono || pedido.telefono || 'No registrado'}</p>
               {modalidadPedido(pedido) === 'delivery' && <div className="online-order-driver-detail"><h4>Repartidor asignado</h4><p><strong>Nombre:</strong> {repartidor || 'Aún no asignado'}</p><p><strong>Vehículo:</strong> {[vehiculo.marca || vehiculo.marcaAuto, vehiculo.color, vehiculo.patente].filter(Boolean).join(' · ') || 'Sin datos registrados'}</p></div>}
               <h4>Productos</h4><ul>{productos.map((producto, index) => <li key={producto.id || `${producto.nombre}-${index}`}><span>{producto.cantidad || 1} × {producto.nombre || producto.producto}</span><strong>${Number(producto.precio || 0).toLocaleString('es-CL')}</strong></li>)}</ul>
               <p className="online-detail-total"><strong>Total</strong><strong>${Number(pedido.total || pedido.montoTotal || 0).toLocaleString('es-CL')}</strong></p>
               <div className="online-order-history"><h4>Historial del pedido</h4><ol>{historialPedido.map((evento, index) => <li key={`${evento.estado}-${evento.fecha || index}`}><strong>{String(evento.estado || 'estado actualizado').replaceAll('_', ' ')}</strong><span>{evento.actorNombre || evento.actorRol || 'Sistema'} · {formatearFechaHora(evento.fecha || evento.createdAt)}</span></li>)}</ol></div>
+              {modalidadPedido(pedido) === 'presencial' && grupo === 'en_camino' && <div className="online-order-pickup-confirmation">
+                <h4>Confirmar retiro presencial</h4>
+                <p>Ingresa el código que entrega el cliente para confirmar que recibió su pedido.</p>
+                <input className="field" inputMode="numeric" autoComplete="one-time-code" placeholder="Código de retiro" value={codigosRetiro[pedido.id] || ''} onChange={(evento) => setCodigosRetiro((actuales) => ({ ...actuales, [pedido.id]: evento.target.value.trim() }))} />
+                <button className="btn btn-primary" onClick={() => confirmarRetiroPresencial(pedido)}>Confirmar retiro</button>
+              </div>}
             </section>}
           </article>;
         })}
