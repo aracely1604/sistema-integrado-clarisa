@@ -72,7 +72,7 @@ export function FloatingReporte({
         Local: {localLabels?.[activeLocal]}
       </p>
 
-      <p className="inv-fl-section-label">PERIODO</p>
+      <p className="inv-fl-section-label">PERÍODO</p>
 
       <div className="inv-rep-pills">
         {['diario', 'semanal', 'mensual'].map(p => (

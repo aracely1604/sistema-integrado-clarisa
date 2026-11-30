@@ -51,53 +51,9 @@ const obtenerSemanaActual = () => {
   return `${año}-W${String(numeroSemana).padStart(2, '0')}`;
 };
 
-//datos de ejemplo//
-
-const productosIniciales = [
-  {
-    nombre: 'Pollo',
-    costo: 2000,
-    venta: 3500,
-    unidades: 80,
-  },
-  {
-    nombre: 'Bebida',
-    costo: 500,
-    venta: 1000,
-    unidades: 120,
-  },
-  {
-    nombre: 'Papas fritas',
-    costo: 800,
-    venta: 1800,
-    unidades: 95,
-  },
-  {
-    nombre: 'Arroz',
-    costo: 600,
-    venta: 1200,
-    unidades: 70,
-  },
-];
-
-const evolucionInicial = [
-  {
-    periodo: 'Semana 1',
-    rentabilidad: 85000,
-  },
-  {
-    periodo: 'Semana 2',
-    rentabilidad: 105000,
-  },
-  {
-    periodo: 'Semana 3',
-    rentabilidad: 92000,
-  },
-  {
-    periodo: 'Semana 4',
-    rentabilidad: 125000,
-  },
-];
+// El reporte no muestra información de ejemplo: espera datos reales del local.
+const productosDelPeriodo = [];
+const evolucionDelPeriodo = [];
 
 //componente//
 
@@ -189,7 +145,7 @@ export default function ReporteRentabilidad({
   // CÁLCULOS
   // ----------------------------------------------------
 
-  const productos = productosIniciales.map((producto) => {
+  const productos = productosDelPeriodo.map((producto) => {
 
     const margenUnitario =
       producto.venta - producto.costo;
@@ -230,11 +186,11 @@ export default function ReporteRentabilidad({
 
   const productoMasRentable = [...productos].sort(
     (a, b) => b.aporteTotal - a.aporteTotal
-  )[0];
+  )[0] || null;
 
   const productoMayorMargen = [...productos].sort(
     (a, b) => b.margenUnitario - a.margenUnitario
-  )[0];
+  )[0] || null;
 
   // ----------------------------------------------------
   // DATOS GRÁFICO MARGEN
@@ -352,7 +308,13 @@ const descargarReporte = () => {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
 
-  doc.text(`Periodo: ${periodo}`, 14, 54);
+  doc.text(`Período: ${periodo}`, 14, 54);
+
+  if (productos.length === 0) {
+    doc.setTextColor(107, 114, 128);
+    doc.setFontSize(9);
+    doc.text('No hay datos disponibles para el período seleccionado.', 14, 65);
+  }
 
   if (periodo === 'Diario') {
     doc.text(`Fecha: ${fecha}`, 14, 60);
@@ -704,10 +666,12 @@ const descargarReporte = () => {
         onClick={descargarReporte}
       >
         <FiDownload  />
-        Descargar Reporte
+        Descargar reporte
       </button>
 
       </div>
+
+      {productos.length === 0 && <p className="muted">No hay datos reales disponibles para este local y período.</p>}
 
 
       {/* =================================================
@@ -959,6 +923,8 @@ const descargarReporte = () => {
 
           <div className="grafico-contenedor">
 
+            {productos.length === 0 && <p className="muted">Sin datos para mostrar.</p>}
+
             <ResponsiveContainer
               width="100%"
               height={260}
@@ -1040,6 +1006,8 @@ const descargarReporte = () => {
 
           <div className="grafico-contenedor">
 
+            {productos.length === 0 && <p className="muted">Sin datos para mostrar.</p>}
+
             <ResponsiveContainer
               width="100%"
               height={260}
@@ -1120,13 +1088,11 @@ const descargarReporte = () => {
           </span>
 
           <h3>
-            {productoMasRentable.nombre}
+            {productoMasRentable?.nombre || 'Sin datos disponibles'}
           </h3>
 
           <strong>
-            {formatoPesos(
-              productoMasRentable.aporteTotal
-            )}
+            {productoMasRentable ? formatoPesos(productoMasRentable.aporteTotal) : '—'}
           </strong>
 
           <p>
@@ -1143,13 +1109,11 @@ const descargarReporte = () => {
           </span>
 
           <h3>
-            {productoMayorMargen.nombre}
+            {productoMayorMargen?.nombre || 'Sin datos disponibles'}
           </h3>
 
           <strong>
-            {formatoPesos(
-              productoMayorMargen.margenUnitario
-            )}
+            {productoMayorMargen ? formatoPesos(productoMayorMargen.margenUnitario) : '—'}
           </strong>
 
           <p>
@@ -1186,13 +1150,15 @@ const descargarReporte = () => {
 
         <div className="grafico-contenedor">
 
+          {evolucionDelPeriodo.length === 0 && <p className="muted">Sin datos para mostrar.</p>}
+
           <ResponsiveContainer
             width="100%"
             height={260}
           >
 
             <LineChart
-              data={evolucionInicial}
+              data={evolucionDelPeriodo}
               margin={{
                 top: 10,
                 right: 15,
@@ -1311,7 +1277,7 @@ const descargarReporte = () => {
 
             <tbody>
 
-              {productos.map((producto) => (
+              {productos.length === 0 ? <tr><td colSpan="6">No hay datos disponibles para el período seleccionado.</td></tr> : productos.map((producto) => (
 
                 <tr key={producto.nombre}>
 

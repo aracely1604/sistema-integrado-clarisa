@@ -1,9 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../controllers/AuthContext';
 
-import {
-  PROVEEDORES_INIT, RECETAS_DATA_INIT, PRODUCTOS_DATA_INIT, INVENTARIO_RECIENTE_INIT,
-} from './inventario/inventarioData';
 import DesktopLayout from './inventario/DesktopLayout';
 import MobileLayout from './inventario/MobileLayout';
 import TourGuiado from '../components/TourGuiado';
@@ -63,10 +60,10 @@ export default function AlertasScreen() {
   const [modalVenc,      setModalVenc]      = useState(null);
   const [modalProv,      setModalProv]      = useState(null);
   const [modalNuevoProv, setModalNuevoProv] = useState(false);
-  const [proveedores,    setProveedores]    = useState(PROVEEDORES_INIT);
-  const [recetasData,    setRecetasData]    = useState(RECETAS_DATA_INIT);
-  const [productosData,  setProductosData]  = useState(PRODUCTOS_DATA_INIT);
-  const [inventarioReciente] = useState(INVENTARIO_RECIENTE_INIT);
+  const [proveedores,    setProveedores]    = useState([]);
+  const [recetasData,    setRecetasData]    = useState([]);
+  const [productosData,  setProductosData]  = useState([]);
+  const [inventarioReciente] = useState([]);
   const [visitanHoyVisible,        setVisitanHoyVisible]        = useState(false);
   const [visitanHoyDismissedToday, setVisitanHoyDismissedToday] = useState(false);
 

@@ -8,6 +8,7 @@ import { createUserWithEmailAndPassword, sendPasswordResetEmail, getAuth } from 
 import { initializeApp, deleteApp } from 'firebase/app';
 import { auth, db, firebaseConfig } from '../firebase';
 import { EmpleadoModel } from '../models/EmpleadoModel';
+import { normalizarRut } from '../models/authModel';
 
 const NODO = 'usuarios';
 const NODO_HISTORIAL = 'historialPersonal';
@@ -72,16 +73,20 @@ async function buscarDocumentoUsuario(sesion) {
  * @returns {Promise<{rutDuplicado: boolean, emailDuplicado: boolean}>}
  */
 async function buscarDuplicados(rut, email) {
-  const rutNorm   = rut.trim().toLowerCase();
+  const rutNorm   = normalizarRut(rut);
   const emailNorm = email.trim().toLowerCase();
   let rutDuplicado   = false;
   let emailDuplicado = false;
 
-  const snap = await getDocs(empleadosColRef());
-  snap.forEach(docSnap => {
+  const [snap, solicitudes] = await Promise.all([
+    getDocs(empleadosColRef()),
+    getDocs(collection(db, 'solicitudesUsuarios')),
+  ]);
+  [...snap.docs, ...solicitudes.docs].forEach(docSnap => {
     const val = docSnap.data();
-    if ((val.rut   ?? '').trim().toLowerCase() === rutNorm)   rutDuplicado   = true;
-    if ((val.email ?? '').trim().toLowerCase() === emailNorm) emailDuplicado = true;
+    const emailExistente = String(val.email || val.correo || (String(val.user || '').includes('@') ? val.user : '')).trim().toLowerCase();
+    if (normalizarRut(val.rut) === rutNorm) rutDuplicado = true;
+    if (emailExistente === emailNorm) emailDuplicado = true;
   });
 
   return { rutDuplicado, emailDuplicado };
@@ -100,7 +105,7 @@ export async function verificarDuplicadosEmpleado(rut, email) {
     return { rut: rutDuplicado, email: emailDuplicado };
   } catch (err) {
     console.error('Error al verificar duplicados:', err);
-    return { rut: false, email: false };
+    return { rut: false, email: false, error: true };
   }
 }
 
@@ -115,9 +120,9 @@ export async function crearEmpleado(datosFormulario, passwordTemporal) {
   if (rutDuplicado && emailDuplicado) {
     throw new Error('RUT_Y_EMAIL_DUPLICADO');
   } else if (rutDuplicado) {
-    throw new Error('RUT ya está registrado');
+    throw new Error('El RUT ya está registrado.');
   } else if (emailDuplicado) {
-    throw new Error('email ya está registrado');
+    throw new Error('El correo electrónico ya está registrado.');
   }
   const appSecundaria = initializeApp(firebaseConfig, `crear-empleado-${Date.now()}`);
   const authSecundaria = getAuth(appSecundaria);

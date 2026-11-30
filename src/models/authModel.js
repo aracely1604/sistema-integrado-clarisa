@@ -140,6 +140,15 @@ export const obtenerVistaInicial = (usuario) => {
   return rutasPorLocal[localesDeUsuario(usuario)[0]] || 'almacen';
 };
 
+export const normalizarRut = (rut) => String(rut || '').replace(/[^0-9k]/gi, '').toUpperCase();
+
+export const formatearRut = (valor) => {
+  const compacto = String(valor || '').replace(/[^0-9k]/gi, '').slice(0, 9).toUpperCase();
+  if (compacto.length <= 1) return compacto;
+  const cuerpo = compacto.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${cuerpo}-${compacto.slice(-1)}`;
+};
+
 export const rutConFormatoValido = (rut) => {
   return /^\d{1,2}\.\d{3}\.\d{3}-[\dkK]$/.test(rut.trim());
 };

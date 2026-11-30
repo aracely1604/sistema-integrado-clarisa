@@ -17,7 +17,7 @@ import { obtenerHorarioLocal } from '../controllers/LocalControl'; // TODO: ajus
 import { useAuth, estaRealmenteEnLinea  } from '../controllers/AuthContext';
 import {
   ROLES, TURNOS, LOCALES_LIST, LOCAL_LABELS, LOCAL_COLORS,
-  localesAsignados, construirLocalAsignado, rolUsaUnSoloLocal, rolTieneTurno,
+  formatearRut, rutValido, localesAsignados, construirLocalAsignado, rolUsaUnSoloLocal, rolTieneTurno,
 } from '../models/authModel';
 import AyudaTooltip from '../components/AyudaTooltip';
 import TourGuiado from '../components/TourGuiado';
@@ -102,27 +102,6 @@ function usuarioActivo(usuario) {
 function validarNombre(nombre) {
   // Solo letras (incluyendo tildes y ñ), espacios y guiones
   return /^[A-Za-záéíóúÁÉÍÓÚäëïöüÄËÏÖÜñÑ\s\-']+$/.test(nombre.trim()) && nombre.trim().length > 0;
-}
-
-function validarRut(rut) {
-  // Debe tener formato 7-8 dígitos, guión y dígito verificador (número o K)
-  if (!/^\d{7,8}-[\dkK]$/.test(rut)) return false;
-
-  // Validar dígito verificador
-  const [cuerpo, dvIngresado] = rut.split('-');
-  let suma = 0;
-  let multiplo = 2;
-  for (let i = cuerpo.length - 1; i >= 0; i--) {
-    suma += parseInt(cuerpo[i]) * multiplo;
-    multiplo = multiplo < 7 ? multiplo + 1 : 2;
-  }
-  const dvEsperado = 11 - (suma % 11);
-  const dvCalculado =
-    dvEsperado === 11 ? '0' :
-    dvEsperado === 10 ? 'k' :
-    String(dvEsperado);
-
-  return dvIngresado.toLowerCase() === dvCalculado;
 }
 
 function validarTelefono(tel) {
@@ -338,19 +317,19 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
         e.apellido = 'El apellido no debe contener números ni caracteres especiales';
       }
       if (!form.rut.trim()) {
-        e.rut = 'El RUT es requerido';
-      } else if (!validarRut(form.rut)) {
-        e.rut = 'RUT inválido. Usa el formato 12345678-9 con dígito verificador correcto';
+        e.rut = 'El RUT es obligatorio.';
+      } else if (!rutValido(form.rut)) {
+        e.rut = 'RUT no válido. Revisa el formato y el dígito verificador.';
       }
       if (!form.email.trim()) {
-        e.email = 'El email es requerido';
+        e.email = 'El correo electrónico es obligatorio.';
       } else if (!validarEmail(form.email)) {
-        e.email = 'Ingresa un email válido con @ y dominio (ej: nombre@empresa.cl)';
+        e.email = 'Ingresa un correo electrónico válido (por ejemplo: nombre@empresa.cl).';
       }
       if (!form.telefono.trim()) {
-        e.telefono = 'El teléfono es requerido';
+        e.telefono = 'El teléfono es obligatorio.';
       } else if (!validarTelefono(form.telefono)) {
-        e.telefono = 'Debe comenzar con 9 y tener exactamente 9 dígitos (sin letras)';
+        e.telefono = 'Debe comenzar con 9 y tener exactamente 9 dígitos, sin letras.';
       }
 
       if ((form.rol === 'cajero' || form.rol === 'delivery' || form.rol === 'cocinero') && !localesAsignados(form.localAsignado).length) {
@@ -364,8 +343,12 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
       // Verificar duplicados en BD solo si el formato de rut y email es válido
       if (!e.rut && !e.email && verificarDuplicados) {
         const dupes = await verificarDuplicados(form.rut, form.email);
-        if (dupes.rut)   e.rut   = 'Un empleado ya cuenta con este RUT';
-        if (dupes.email) e.email = 'Un empleado ya cuenta con este email';
+        if (dupes.error) {
+          e.rut = 'No se pudo comprobar si el RUT está registrado. Inténtalo nuevamente.';
+        } else {
+          if (dupes.rut)   e.rut   = 'Ya existe una cuenta o solicitud con este RUT.';
+          if (dupes.email) e.email = 'Ya existe una cuenta o solicitud con este correo electrónico.';
+        }
       }
     } else {
       // Al editar solo validar locales si es cajero o delivery
@@ -474,13 +457,13 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   <div className="ps-form-group">
                     <label className="ps-form-label" style={{ color: colors.textPrimary }}>
                       RUT <span style={{ color: '#E24B4A' }}>*</span>
-                      <AyudaTooltip texto="Formato: 12345678-9 (con guion, sin puntos). El último dígito es el verificador." />
+                      <AyudaTooltip texto="Escribe tu RUT; los puntos y el guion se agregan automáticamente." />
                     </label>
                     <input
                       className={`ps-input ${errors.rut ? 'ps-input-error' : ''}`}
-                      placeholder="12345678-9"
+                      placeholder="12.345.678-9"
                       value={form.rut}
-                      onChange={e => set('rut', e.target.value)}
+                      onChange={e => set('rut', formatearRut(e.target.value))}
                     />
                     {errors.rut && <p className="ps-error-text">{errors.rut}</p>}
                   </div>
