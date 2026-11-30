@@ -10,7 +10,7 @@
 // repite por movimiento — la vista ya lo tiene desde el producto seleccionado,
 // porque todo el historial que se pide acá es siempre del MISMO producto.
 
-import { collection, query, where, orderBy, limit, onSnapshot, doc, getDoc } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, onSnapshot, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { HistorialStockModel } from '../models/HistorialStockModel';
 import { proveedorGlobalDocRef, modificacionesProductoColRef } from '../models/LocalModel';
@@ -437,4 +437,45 @@ export function suscribirMovimientosHoy(local, callback) {
     preparar: (docs) => docs.filter((d) => d.data().local === local),
     alRecibir,
   });
+}
+
+// ─── Reporte de inventario (ingresos al sistema) ────────────────────────────
+// Trae los INGRESOS de stock de un local entre dos fechas (inicio inclusivo, fin exclusivo),
+// ya enriquecidos con proveedor y nombre de quien los registró. Se consideran ingresos:
+//  · 'reposicion'   → compra a un proveedor
+//  · 'transferencia' que LLEGA a este local (stockNuevo > stockAnterior)
+//  · 'devolucion'   → suma stock
+// La merma y las transferencias que SALEN del local no son ingresos.
+//
+// ⚠️ Usa local (==) + fecha (rango) + orderBy(fecha): índice compuesto (local Asc, fecha Asc).
+// Si aún no existe, cae a una consulta solo por rango de fecha y filtra el local acá.
+//
+// @param {string} local
+// @param {Date} desde  - inicio (inclusivo)
+// @param {Date} hasta  - fin (exclusivo)
+// @returns {Promise<object[]>} movimientos del más antiguo al más reciente
+export async function obtenerIngresosPorRango(local, desde, hasta) {
+  if (!local || !desde || !hasta) return [];
+
+  const col = collection(db, HISTORIAL_STOCK_COLLECTION);
+  const rango = [where('fecha', '>=', desde), where('fecha', '<', hasta), orderBy('fecha', 'asc')];
+
+  let docs;
+  try {
+    docs = (await getDocs(query(col, where('local', '==', local), ...rango))).docs;
+  } catch (error) {
+    if (error?.code !== 'failed-precondition') throw error;
+    console.warn('[historialStock] Reporte: falta el índice (local Asc, fecha Asc); se usa consulta de respaldo.', error);
+    docs = (await getDocs(query(col, ...rango))).docs.filter((d) => d.data().local === local);
+  }
+
+  const esIngreso = (data) => {
+    if (!esMovimientoDeInventario(data)) return false;
+    if (data.tipoMovimiento === 'reposicion' || data.tipoMovimiento === 'devolucion') return true;
+    if (data.tipoMovimiento === 'transferencia') return (Number(data.stockNuevo) || 0) > (Number(data.stockAnterior) || 0);
+    return false;
+  };
+
+  const base = docs.filter((d) => esIngreso(d.data())).map((d) => HistorialStockModel.fromFirebase(d.id, d.data()));
+  return Promise.all(base.map(enriquecerMovimiento));
 }

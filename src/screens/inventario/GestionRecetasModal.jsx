@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../controllers/AuthContext';
+import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import { FormAsignacionReceta, SelectorRecetaGlobal, DetalleContenido, DetalleModal } from './GestionRecetasForms';
 import {
   obtenerRecetasConEstadoLocal, suscribirProductosLocalEnriquecidos,
@@ -261,6 +262,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
 
   return (
     <div className="rec-overlay" style={themeVars}>
+      <SessionWarningBanner />
 
       {/* Header */}
       <div className="rec-topbar">

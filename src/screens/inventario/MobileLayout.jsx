@@ -1,16 +1,18 @@
 import { useState, useEffect } from 'react';
 import {
   FiMenu, FiBox, FiBookOpen, FiTruck, FiArrowRight,
-  FiCheckCircle, FiUserPlus, FiFileText, FiLogOut,
+  FiCheckCircle, FiUserPlus, FiFileText, FiArrowLeft,
   FiPlusCircle, FiPrinter,
 } from 'react-icons/fi';
 
+import { useNavigate } from 'react-router-dom';
 import { useAuth, localesAsignados } from '../../controllers/AuthContext';
-import { logoutEmpleado } from '../../controllers/AuthControl';
 import { useTheme } from '../../context/ThemeContext';
+import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import GestionProductosModal from './GestionProductosModal';
 import GestionRecetasModal from './GestionRecetasModal';
 import CodigosBarrasGranel from './CodigosBarrasGranel';
+import ReporteRentabilidad from './ReporteRentabilidad';
 
 import { Badge, ToggleSwitch } from './InventarioShared';
 import {
@@ -33,12 +35,17 @@ import {
 } from './inventarioData';
 import { getLevel, getVencLevel, nextVisitOffset, formatearPrecioCorto } from './inventarioHelpers';
 import { useInventarioAlertas } from './useInventarioAlertas';
+import { useProveedoresLocal } from './useProveedoresLocal';
 import { LOCAL_ICON_COMPONENTS } from './localIcons';
 
 import '../../css/MobileLayout.css';
 
+// Ruta del Portal (ajústala si tu router usa otra).
+const RUTA_PORTAL = '/portal';
+
 export default function MobileLayout({ state, actions }) {
   const { usuario } = useAuth();
+  const navigate = useNavigate();
   const { colors, isDark, toggle } = useTheme();
 
   const [drawerOpen,      setDrawerOpen]      = useState(false);
@@ -50,6 +57,8 @@ export default function MobileLayout({ state, actions }) {
   const [proveedoresGlobalVisible, setProveedoresGlobalVisible] = useState(false);
   // Códigos de barras para imprimir (productos a granel)
   const [codigosGranelVisible, setCodigosGranelVisible] = useState(false);
+  // Reporte de rentabilidad (se abre desde el sheet de Reporte)
+  const [reporteRentabilidadVisible, setReporteRentabilidadVisible] = useState(false);
   // Local que disparó el modal de nuevo proveedor o reporte desde el drawer
   const [localDelModal,   setLocalDelModal]   = useState(null);
   // Modal del nodo global de productos (datos base: nombre, categoría, código, unidad)
@@ -62,7 +71,7 @@ export default function MobileLayout({ state, actions }) {
   const [modalRecetasGestion,   setModalRecetasGestion]   = useState(null);
 
   const {
-    activeLocal, activeTab, proveedores, modalStock, modalVenc, modalProv, modalNuevoProv,
+    activeLocal, activeTab, modalStock, modalVenc, modalProv, modalNuevoProv,
     productosData, inventarioReciente,
     visitanHoyVisible, visitanHoyDismissedToday,
   } = state;
@@ -72,8 +81,13 @@ export default function MobileLayout({ state, actions }) {
     setVisitanHoyVisible, setVisitanHoyDismissedToday,
   } = actions;
 
+  // Proveedores del local activo, EN VIVO desde Firestore (igual que en desktop).
+  // Ya no se usa `state.proveedores` (lista de ejemplo de inventarioData.js).
+  const proveedores = useProveedoresLocal(activeLocal);
+
   // ── Permisos según rol ──
   const esCajero        = usuario?.rol === 'cajero';
+  const esSupervisor    = usuario?.rol === 'supervisor';
   const localesUsuario  = localesAsignados(usuario?.localAsignado || usuario?.local);
   const localesVisibles = LOCALES_LIST.filter(l => localesUsuario.includes(l));
 
@@ -81,7 +95,9 @@ export default function MobileLayout({ state, actions }) {
   const inicialesUsuario = (usuario?.nombre ?? '')
     .split(' ').slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase() || '?';
   const rolLabel = {
+    supervisor: 'Supervisor',
     admin:   'Administrador',
+    administrador: 'Administrador',
     cajero:  'Cajero',
     gerente: 'Gerente',
   }[usuario?.rol] ?? (usuario?.rol ?? '');
@@ -152,12 +168,15 @@ export default function MobileLayout({ state, actions }) {
   // Locales del selector de píldoras: solo los asignados al usuario
   const LOCALES_KPI = localesVisibles.map(id => ({ id, label: LOCAL_LABELS[id] }));
 
+  // Recordatorio al entrar en un local (una vez por día)
   useEffect(() => {
     if (provHoy.length > 0 && !visitanHoyDismissedToday) {
       setVisitanHoyVisible(true);
+    } else {
+      setVisitanHoyVisible(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeLocal]);
+  }, [activeLocal, provHoy.length, visitanHoyDismissedToday]);
 
   // Variables CSS de tema para todo el layout
   const themeVars = {
@@ -198,7 +217,7 @@ export default function MobileLayout({ state, actions }) {
         <div className="ml-drawer-scroll">
 
           {/* LOCAL · acciones del local seleccionado (el menú NO se cierra al presionar) */}
-          {!esCajero && (
+          {!esCajero && !esSupervisor && (
             <div className="ml-drawer-section">
               <p className="ml-drawer-section-label">LOCAL · {LOCAL_LABELS[activeLocal].toUpperCase()}</p>
               <button
@@ -266,11 +285,11 @@ export default function MobileLayout({ state, actions }) {
           </div>
           <button
             type="button"
-            className="ml-drawer-btn ml-drawer-logout"
-            onClick={async () => { await logoutEmpleado(); }}
+            className="ml-drawer-btn"
+            onClick={() => navigate(RUTA_PORTAL)}
           >
-            <FiLogOut size={15} color="#E24B4A" />
-            <span style={{ color: '#E24B4A' }}>Cerrar sesión</span>
+            <FiArrowLeft size={15} />
+            <span>Volver al portal</span>
           </button>
         </div>
       </div>
@@ -303,6 +322,7 @@ export default function MobileLayout({ state, actions }) {
         <div className="ml-header-spacer" />
       </div>
 
+      <SessionWarningBanner />
 
       {/* ── Selector de local ── */}
       <div data-tour="inv-m-locales" className="ml-local-bar">
@@ -583,6 +603,13 @@ export default function MobileLayout({ state, actions }) {
       <ModalRegistrarProductoGlobal
         visible={modalProductoGlobal}
         onClose={() => setModalProductoGlobal(false)}
+        onAbrirInventario={({ local, accion, codigo }) => setModalProductosGestion({
+          local,
+          autoAbrirRegistro: accion === 'registrar',
+          autoAbrirStock: accion === 'stock',
+          codigoInicial: codigo,
+          nonce: Date.now(),   // fuerza a remontar el modal si ya había uno abierto
+        })}
       />
 
       <ModalRecetaGlobal
@@ -617,7 +644,24 @@ export default function MobileLayout({ state, actions }) {
         onClose={() => setReporteModal(false)}
         activeLocal={localDelModal ?? activeLocal}
         localLabels={LOCAL_LABELS}
+        onGenerarReporteRentabilidad={() => {
+          setReporteModal(false);               // cierra el sheet de reporte
+          setReporteRentabilidadVisible(true);  // abre rentabilidad
+        }}
       />
+
+      {reporteRentabilidadVisible && (
+        <FloatingSheet
+          visible={reporteRentabilidadVisible}
+          onClose={() => setReporteRentabilidadVisible(false)}
+          title="Reporte de rentabilidad"
+        >
+          <ReporteRentabilidad
+            activeLocal={localDelModal ?? activeLocal}
+            localLabels={LOCAL_LABELS}
+          />
+        </FloatingSheet>
+      )}
 
       <FloatingSheet
         visible={codigosGranelVisible}
@@ -691,10 +735,13 @@ export default function MobileLayout({ state, actions }) {
 
       {modalProductosGestion && (
         <GestionProductosModal
+          key={`${modalProductosGestion.local}-${modalProductosGestion.nonce ?? 0}`}
           onClose={() => setModalProductosGestion(null)}
           local={modalProductosGestion.local}
           localLabel={LOCAL_LABELS[modalProductosGestion.local]}
           autoAbrirRegistro={modalProductosGestion.autoAbrirRegistro}
+          autoAbrirStock={modalProductosGestion.autoAbrirStock}
+          codigoInicial={modalProductosGestion.codigoInicial}
         />
       )}
 

@@ -26,13 +26,50 @@ export const ROLES = {
   delivery:   { label: 'Delivery',      bg: '#FAEEDA', text: '#633806', unSoloLocal: true,  tieneTurno: true  },
 };
 
-/** Datos antiguos: el rol 'administrador' ahora se llama 'supervisor'. */
+// Jerarquía actual:
+//   admin      (se muestra como "Administrador") → asigna todos los roles, EXCEPTO administrador.
+//   supervisor (antes llamado "administrador")   → asigna todos, excepto supervisor y administrador.
+// El rol administrador no se puede asignar a nadie desde Solicitudes ni desde Personal.
+export const ROL_ADMIN = 'admin';
+export const ROL_SUPERVISOR = 'supervisor';
+
+/**
+ * Devuelve la clave canónica del rol (la que se usa como clave de ROLES).
+ * "administrador" y "admin" son el mismo rol: el administrador.
+ * ATENCIÓN: antes 'administrador' se convertía en 'supervisor' (nombre antiguo). Las cuentas
+ * antiguas que tengan guardado rol: 'administrador' con el significado viejo deben migrarse
+ * a 'supervisor' en Firestore.
+ */
 export function normalizarRol(rol) {
   const clave = String(rol ?? '').trim().toLowerCase();
-  if (clave === 'administrador') return 'supervisor';
-  if (['cajero_almacen', 'cajero_comida_rapida', 'cajero_cafeteria'].includes(clave)) return 'cajero';
-  return clave;
+  return clave === 'administrador' ? ROL_ADMIN : clave;
 }
+
+export const esAdministrador = (rol) => normalizarRol(rol) === ROL_ADMIN;
+export const esSupervisor = (rol) => normalizarRol(rol) === ROL_SUPERVISOR;
+/** Administrador y supervisor gestionan cuentas (solicitudes y personal). */
+export const puedeGestionarCuentas = (rol) => esAdministrador(rol) || esSupervisor(rol);
+
+/** Nombre del rol para mostrar en pantalla (siempre con la nomenclatura actual). */
+export function etiquetaRol(rol) {
+  const clave = normalizarRol(rol);
+  return ROLES[clave]?.label || (clave ? clave.charAt(0).toUpperCase() + clave.slice(1) : 'Sin rol');
+}
+
+/** ¿Quien tiene `rolQuienAsigna` puede asignar `rolAAsignar` a otra cuenta? */
+export function puedeAsignarRol(rolQuienAsigna, rolAAsignar) {
+  const quien = normalizarRol(rolQuienAsigna);
+  const aAsignar = normalizarRol(rolAAsignar);
+  if (!ROLES[aAsignar]) return false;
+  if (aAsignar === ROL_ADMIN) return false; // el rol administrador no se asigna a nadie
+  if (quien === ROL_ADMIN) return true;
+  if (quien === ROL_SUPERVISOR) return aAsignar !== ROL_SUPERVISOR;
+  return false;
+}
+
+/** Claves de ROLES que `rolQuienAsigna` puede asignar. */
+export const rolesAsignables = (rolQuienAsigna) =>
+  Object.keys(ROLES).filter((clave) => puedeAsignarRol(rolQuienAsigna, clave));
 
 export function rolUsaUnSoloLocal(rol) {
   return ROLES[normalizarRol(rol)]?.unSoloLocal ?? true;
@@ -86,10 +123,14 @@ export function localesDeUsuario(usuario) {
   return legado ? [legado] : [];
 }
 
-/** Delivery has its own configurable shift schedule, separate from its assigned business location. */
+/**
+ * Local cuyo horario (turnoDia / turnoNoche) se usa para validar el acceso de un usuario.
+ * Delivery usa su propio horario ('delivery'); el resto, su primer local asignado.
+ * Devuelve null si no tiene ninguno (quien llama usa LOCAL_POR_DEFECTO).
+ */
 export function localHorarioDeUsuario(usuario) {
   if (normalizarRol(usuario?.rol) === 'delivery') return 'delivery';
-  return localesDeUsuario(usuario)[0] || 'comidaRapida';
+  return localesDeUsuario(usuario)[0] ?? null;
 }
 
 export const rutasPorLocal = {
@@ -110,6 +151,13 @@ export const opcionesRol = [
   { value: 'delivery', label: 'delivery', rol: 'delivery', local: 'delivery' },
   { value: 'supervisor', label: 'supervisor', rol: 'supervisor', local: null },
 ];
+
+/**
+ * Opciones del selector de rol (por ejemplo en Personal) que puede asignar `rolQuienAsigna`.
+ * `valorActual` conserva la opción que ya tiene la cuenta que se edita, para que se siga viendo.
+ */
+export const opcionesRolAsignables = (rolQuienAsigna, valorActual = null) =>
+  opcionesRol.filter((opcion) => opcion.value === valorActual || puedeAsignarRol(rolQuienAsigna, opcion.rol));
 
 export const obtenerOpcionRol = (value) => {
   return opcionesRol.find((opcion) => opcion.value === value) || opcionesRol.find((opcion) => opcion.value === 'cajero_almacen');

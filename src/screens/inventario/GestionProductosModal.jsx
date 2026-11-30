@@ -4,6 +4,7 @@ import BarcodeScanner from '../../components/BarcodeScanner';
 import { normalizarCodigo } from './codigoBarraUtils';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../controllers/AuthContext';
+import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import {
   CATEGORIAS,
   getStockStatus, formatStock, unidadBaseDesdeUnidadMedida,
@@ -622,6 +623,7 @@ export default function GestionProductosModal({
 
   return (
     <div className="gp-overlay" style={themeVars}>
+      <SessionWarningBanner />
 
       <BarcodeScanner onScan={manejarEscaneo} enabled={!aviso} minLength={6} bloquearEnter />
 

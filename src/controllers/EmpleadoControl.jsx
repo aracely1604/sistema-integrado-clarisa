@@ -8,7 +8,7 @@ import { createUserWithEmailAndPassword, sendPasswordResetEmail, getAuth } from 
 import { initializeApp, deleteApp } from 'firebase/app';
 import { auth, db, firebaseConfig } from '../firebase';
 import { EmpleadoModel } from '../models/EmpleadoModel';
-import { normalizarRut } from '../models/authModel';
+import { normalizarRol, puedeAsignarRol, normalizarRut } from '../models/authModel';
 
 const NODO = 'usuarios';
 const NODO_HISTORIAL = 'historialPersonal';
@@ -112,9 +112,13 @@ export async function verificarDuplicadosEmpleado(rut, email) {
 /**
  * @param {object} datosFormulario
  * @param {string} passwordTemporal - Contraseña provisional generada en la pantalla
+ * @param {string} [rolSesion] - rol de quien crea la cuenta; si se pasa, se valida la jerarquía de roles
  * @returns {Promise<string>} UID del nuevo empleado
  */
-export async function crearEmpleado(datosFormulario, passwordTemporal) {
+export async function crearEmpleado(datosFormulario, passwordTemporal, rolSesion) {
+  if (rolSesion !== undefined && !puedeAsignarRol(rolSesion, datosFormulario.rol)) {
+    throw new Error('ROL_NO_PERMITIDO');
+  }
   // 0. Verificar que el RUT y el email no estén ya registrados en /usuarios
   const { rutDuplicado, emailDuplicado } = await buscarDuplicados(datosFormulario.rut, datosFormulario.email);
   if (rutDuplicado && emailDuplicado) {
@@ -146,10 +150,30 @@ export async function crearEmpleado(datosFormulario, passwordTemporal) {
 /**
  * @param {string} firebaseKey
  * @param {object} datosFormulario
+ * @param {string} [rolSesion] - rol de quien edita; si se pasa y el rol de la cuenta cambia,
+ *                               se valida la jerarquía de roles (no se asigna administrador, etc.)
+ * @param {string[]} [soloCampos] - si se pasa, solo se escriben esos campos (más `actualizadoEn`).
+ *                               Evita pisar datos que la propia persona cambió mientras el modal
+ *                               estaba abierto (teléfono, foto, etc.).
+ *
+ * Nunca se escriben `sesionActiva` ni `ultimaConexion`: las maneja el login/logout y la presencia,
+ * y una copia vieja del formulario las dejaría en un estado falso (por ejemplo "Desconectado").
  */
-export async function actualizarEmpleado(firebaseKey, datosFormulario) {
+export async function actualizarEmpleado(firebaseKey, datosFormulario, rolSesion, soloCampos = null) {
+  if (rolSesion !== undefined) {
+    const actual = await getDoc(empleadoDocRef(firebaseKey));
+    const rolActual = normalizarRol(actual.data()?.rol);
+    if (normalizarRol(datosFormulario.rol) !== rolActual && !puedeAsignarRol(rolSesion, datosFormulario.rol)) {
+      throw new Error('ROL_NO_PERMITIDO');
+    }
+  }
   const empleado = new EmpleadoModel(datosFormulario);
-  const payload  = empleado.toFirebase();
+  const { sesionActiva, ultimaConexion, ...completo } = empleado.toFirebase();
+  const payload = soloCampos
+    ? Object.fromEntries(
+        [...soloCampos, 'actualizadoEn'].filter((campo) => campo in completo).map((campo) => [campo, completo[campo]]),
+      )
+    : completo;
 
   await updateDoc(empleadoDocRef(firebaseKey), payload);
 }

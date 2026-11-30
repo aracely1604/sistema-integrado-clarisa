@@ -1647,7 +1647,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
   // Locales sobre los que este usuario puede actuar: el administrador tiene los 3; el resto, los asignados
   // (cajero: uno; supervisor: uno o más).
   const { usuario } = useAuth();
-  const localesUsuario = usuario?.rol === 'admi'
+  const localesUsuario = usuario?.rol === 'admin'
     ? LOCALES_LIST
     : LOCALES_LIST.filter((l) => localesAsignados(usuario?.localAsignado || usuario?.local).includes(l));
 

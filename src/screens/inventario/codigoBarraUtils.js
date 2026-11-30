@@ -17,9 +17,15 @@ export function esCodigoGranel(codigo) {
 // Lo que llega de la pistola o del teclado:
 //  · empieza con G → formato granel: mayúsculas, solo G, R, guion y dígitos
 //  · cualquier otro → solo dígitos
+//  · red de seguridad: con teclado en español, un lector puede mandar "'" en vez de "-"
+//    (GR'0001); se interpreta como guion y se deja siempre en el formato guardado GR-0001.
 export function normalizarCodigo(valor) {
-  const crudo = String(valor ?? '').trim().toUpperCase();
-  if (/^G/.test(crudo)) return crudo.replace(/[^GR\d-]/g, '');
+  const crudo = String(valor ?? '').trim().toUpperCase().replace(/['´`’‘]/g, '-');
+  if (/^G/.test(crudo)) {
+    const limpio = crudo.replace(/[^GR\d-]/g, '');
+    const m = limpio.match(/^GR-*(\d+)$/);   // GR0001, GR-0001, GR--0001 → GR-0001
+    return m ? `GR-${m[1]}` : limpio;
+  }
   return crudo.replace(/\D/g, '');
 }
 

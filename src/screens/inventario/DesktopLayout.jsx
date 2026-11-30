@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import {
   FiChevronDown, FiBox, FiBookOpen, FiTruck, FiFileText,
-  FiUserPlus, FiLogOut, FiAlertTriangle, FiCheckCircle, FiPlusCircle, FiPrinter,
+  FiUserPlus, FiArrowLeft, FiAlertTriangle, FiCheckCircle, FiPlusCircle, FiPrinter,
 } from 'react-icons/fi';
 
+import { useNavigate } from 'react-router-dom';
 import { useAuth, localesAsignados } from '../../controllers/AuthContext';
-import { logoutEmpleado } from '../../controllers/AuthControl';
 import { useTheme } from '../../context/ThemeContext';
+import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import {
   ModalGestionProveedores, ModalRegistrarProductoGlobal, ModalRecetaGlobal, AvisosFlotantes,
 } from './DetalleModals';
@@ -28,8 +29,12 @@ import CodigosBarrasGranel from './CodigosBarrasGranel';
 
 import '../../css/DesktopLayout.css';
 
+// Ruta del Portal (ajústala si tu router usa otra).
+const RUTA_PORTAL = '/portal';
+
 export default function DesktopLayout({ state, actions }) {
   const { usuario } = useAuth();
+  const navigate = useNavigate();
   const { colors, isDark, toggle } = useTheme();
 
   const [reporteModal,    setReporteModal]    = useState(false);
@@ -268,11 +273,11 @@ export default function DesktopLayout({ state, actions }) {
 
           <button
             type="button"
-            className="dl-sb-bottom-btn dl-sb-logout-btn"
-            onClick={async () => { await logoutEmpleado(); }}
+            className="dl-sb-bottom-btn"
+            onClick={() => navigate(RUTA_PORTAL)}
           >
-            <FiLogOut size={13} color="#E24B4A" />
-            <span className="dl-sb-logout-text">Cerrar sesión</span>
+            <FiArrowLeft size={13} />
+            <span>Volver al portal</span>
           </button>
 
           <ModalRegistrarProductoGlobal
@@ -322,6 +327,7 @@ export default function DesktopLayout({ state, actions }) {
           </div>
         </div>
 
+        <SessionWarningBanner />
 
         {/* ── Contenido: delega a la vista correspondiente ── */}
         <DesktopInventarioView
