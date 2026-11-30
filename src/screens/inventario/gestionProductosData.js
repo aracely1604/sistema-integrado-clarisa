@@ -1,5 +1,4 @@
-// Conversión de unidades: vive en un solo lugar y se re-exporta acá para no romper los imports existentes.
-// ⚠️ Ajusta la ruta si este archivo no está dos niveles bajo src (igual que '../../models/RecetaLocalModel').
+// ─── Conversión de unidades ───
 export {
   unidadBaseDesdeUnidadMedida,
   convertirACantidadBase,
@@ -8,14 +7,12 @@ export {
   convertirValorUnitarioAIngreso,
 } from '../../models/UnidadesMedidaModel';
 
-// Estado inicial vacío; la vista usa los datos cargados desde Firebase.
-
-
+// ─── Datos iniciales ───
 export const PRODUCTOS_INICIALES = [];
 
 export const HISTORIALES = {};
 
-// Pensadas para cubrir los 3 tipos de locales (comida rápida, cafetería y almacén)
+// ─── Categorías y tipos de movimiento ───
 export const CATEGORIAS = [
   'Abarrotes',
   'Lácteos',
@@ -31,18 +28,16 @@ export const CATEGORIAS = [
   'Otros',
 ];
 export const TIPOS_MOVIMIENTO = ['Ingreso de mercadería', 'Devolución de cliente'];
-// Categorías que NO requieren fecha de vencimiento
 export const CATEGORIAS_SIN_VENC = ['Limpieza', 'Desechables y envases', 'Otros'];
 
-// Unidad de medida por la que se puede llegar a vender el producto
+// ─── Unidades de medida ───
 export const UNIDADES_MEDIDA = [
   { value: 'unidad',      label: 'Unidad' },
   { value: 'litros',      label: 'Litros' },
   { value: 'kilogramos',  label: 'Kilogramos' },
 ];
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
+// ─── Helpers ───
 export function getStockStatus(stock, minimo) {
   if (stock === 0) return 'out';
   if (stock <= minimo) return 'low';
@@ -53,8 +48,6 @@ function formatNumeroConvertido(valor) {
   return Number(valor).toLocaleString('es-CL', { maximumFractionDigits: 2 });
 }
 
-// Muestra siempre en la unidad "de compra" (kg / L), nunca en la unidad
-// base interna (g / ml) — así se lea 142 kg y no 142000 g.
 export function formatStock(stock, unidadBase) {
   const num = Number(stock) || 0;
   if (unidadBase === 'g') return formatNumeroConvertido(num / 1000) + ' kg';
@@ -69,8 +62,6 @@ export function formatPrecio(precio, unidadBase) {
   return base;
 }
 
-// Texto de la unidad "de compra", para etiquetas de formulario dinámicas
-// (ej. "Cantidad (kg)", "Stock mínimo (lt)").
 export function etiquetaUnidadIngreso(unidadBase) {
   if (unidadBase === 'g') return 'kg';
   if (unidadBase === 'ml') return 'lt';

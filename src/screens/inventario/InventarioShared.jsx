@@ -3,7 +3,7 @@ import { FiShoppingBag, FiBox } from 'react-icons/fi';
 import { LOCAL_LABELS, LOCAL_COLORS } from './inventarioData';
 import '../../css/InventarioShared.css';
 
-// ─── Badge ────────────────────────────────────────────────────────────────────
+// ─── Badge ───
 const BADGE_MAP = {
   critical: { bg: '#FCEBEB', text: '#791F1F' },
   out:      { bg: '#FCEBEB', text: '#791F1F' },
@@ -23,7 +23,7 @@ export function Badge({ label, level }) {
   );
 }
 
-// ─── LocalChip ────────────────────────────────────────────────────────────────
+// ─── LocalChip ───
 export function LocalChip({ local }) {
   const col = LOCAL_COLORS[local] || { bg: '#F8F9FA', text: '#7F8C8D' };
   return (
@@ -33,7 +33,7 @@ export function LocalChip({ local }) {
   );
 }
 
-// ─── StockBar ─────────────────────────────────────────────────────────────────
+// ─── StockBar ───
 export function StockBar({ pct, level, compact = false }) {
   const color = level === 'ok'
     ? '#639922'
@@ -50,7 +50,7 @@ export function StockBar({ pct, level, compact = false }) {
   );
 }
 
-// ─── ToggleSwitch ─────────────────────────────────────────────────────────────
+// ─── ToggleSwitch ───
 export function ToggleSwitch({ value, onToggle }) {
   return (
     <button
@@ -65,7 +65,7 @@ export function ToggleSwitch({ value, onToggle }) {
   );
 }
 
-// ─── ModoToggleDesktop (Ventas / Inventario) ─────────────────────────────────
+// ─── ModoToggleDesktop ───
 export function ModoToggleDesktop({ modo, setModo }) {
   return (
     <div className="inv-modo-wrap">

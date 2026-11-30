@@ -1,4 +1,4 @@
-// ─── Tablas de codificación ───────────────────────────────────────────────────
+// ─── Tablas de codificación ───
 const PATRONES = [
   '212222', '222122', '222221', '121223', '121322', '131222', '122213', '122312', '132212', '221213',
   '221312', '231212', '112232', '122132', '122231', '113222', '123122', '123221', '223211', '221132',
@@ -15,12 +15,12 @@ const PATRONES = [
 const START_B = 104;
 const STOP = '2331112';
 
-// ─── Validación ───────────────────────────────────────────────────────────────
+// ─── Validación ───
 export function esCode128B(texto) {
   return /^[\x20-\x7e]+$/.test(String(texto ?? ''));
 }
 
-// ─── Módulos ──────────────────────────────────────────────────────────────────
+// ─── Módulos ───
 export function modulosCode128(texto) {
   const t = String(texto ?? '');
   if (!esCode128B(t)) throw new Error('Code 128: el texto tiene caracteres no soportados');
@@ -33,7 +33,7 @@ export function modulosCode128(texto) {
   return bits;
 }
 
-// ─── Dibujo SVG ───────────────────────────────────────────────────────────────
+// ─── Dibujo SVG ───
 export function svgCode128(texto, { conTexto = true } = {}) {
   const bits = modulosCode128(texto);
   const X0 = 10;

@@ -43,7 +43,7 @@ import { useAuth, localesAsignados } from '../../controllers/AuthContext';
 import '../../css/DetalleModals.css';
 import '../../css/GestionProductos.css';
 
-// ─── Mensaje de éxito reutilizable (banner verde con auto-ocultado) ─────────
+// ─── Mensaje de éxito ───
 function useMensajeExito(duracion = 4000) {
   const [mensaje, setMensaje] = useState('');
   const timerRef = useRef(null);
@@ -82,7 +82,7 @@ function MensajeExito({ texto }) {
   );
 }
 
-// ─── Selector de imagen reutilizable (productos y recetas) ─────────────────
+// ─── Selector de imagen ───
 function SelectorImagen({ archivo, urlActual = '', onChange, error = '', disabled = false }) {
   const inputRef = useRef(null);
   const [preview, setPreview]       = useState('');
@@ -165,7 +165,7 @@ function SelectorImagen({ archivo, urlActual = '', onChange, error = '', disable
   );
 }
 
-// ─── Modal detalle de stock ───────────────────────────────────────────────────
+// ─── Modal detalle de stock ───
 export function ModalDetalleStock({ item, onClose, onVerVencimiento }) {
   if (!item) return null;
   const level      = getLevel(item);
@@ -276,7 +276,7 @@ export function ModalDetalleStock({ item, onClose, onVerVencimiento }) {
   );
 }
 
-// ─── Piezas flotantes reutilizables (se pintan en <body>, sobre cualquier modal) ──
+// ─── Piezas flotantes reutilizables ───
 const ESTILO_BOTON = {
   base: {
     flex: 1, padding: '10px 14px', borderRadius: 10, fontSize: 14, fontWeight: 600,
@@ -386,7 +386,7 @@ export function AvisosFlotantes({ avisos, onDescartar }) {
   );
 }
 
-// ─── Modal detalle de vencimiento ────────────────────────────────────────────
+// ─── Modal detalle de vencimiento ───
 const textoDias = (n) => `${n} ${n === 1 ? 'día' : 'días'}`;
 
 export function ModalDetalleVencimiento({ item, onClose, onAviso }) {
@@ -502,7 +502,7 @@ export function ModalDetalleVencimiento({ item, onClose, onAviso }) {
           <span style={{ color: boxColors.text }}>{mensaje}</span>
         </div>
 
-        {/* ── Oferta (solo si aún no venció) ── */}
+        {/* ─── Oferta (solo si aún no venció) ─── */}
         {!vencido && item.ofertaActiva && (
           <div className="inv-modal-infobox" style={{ marginTop: 12 }}>
             <p className="inv-modal-infotitle">Oferta activa</p>
@@ -533,7 +533,7 @@ export function ModalDetalleVencimiento({ item, onClose, onAviso }) {
           </button>
         )}
 
-        {/* ── Vencido: eliminar el stock ── */}
+        {/* ─── Vencido: eliminar el stock ─── */}
         {vencido && (
           <button
             type="button"
@@ -594,7 +594,7 @@ export function ModalDetalleVencimiento({ item, onClose, onAviso }) {
   );
 }
 
-// ─── Modal detalle de proveedor ──────────────────────────────────────────────
+// ─── Modal detalle de proveedor ───
 export function ModalDetalleProveedor({ proveedor, onClose, stockSugerido, localActivo }) {
   if (!proveedor) return null;
   const visitaHoy = proveedor.dias.includes(HOY_IDX);
@@ -701,19 +701,19 @@ export function ModalDetalleProveedor({ proveedor, onClose, stockSugerido, local
     </div>
   );
 }
-// ─── Modal gestión de proveedores (nodo global) ──────────────────────────────
+// ─── Modal gestión de proveedores (nodo global) ───
 export function ModalGestionProveedores({ visible, onClose }) {
   const FORM_INIT = { nombre: '', empresa: '', telefono: '' };
 
   const [tab, setTab] = useState('nuevo');
   const [mensajeExito, mostrarExito, ocultarExito] = useMensajeExito();
 
-  // ── Pestaña "Nuevo" ──
+  // ─── Pestaña "Nuevo" ───
   const [form, setForm]           = useState(FORM_INIT);
   const [errors, setErrors]       = useState({});
   const [guardando, setGuardando] = useState(false);
 
-  // ── Pestaña "Editar" ──
+  // ─── Pestaña "Editar" ───
   const [listaGlobal, setListaGlobal]     = useState([]);
   const [proveedorEditId, setProveedorEditId] = useState(null);
   const [editForm, setEditForm]           = useState({ nombre: '', telefono: '' });
@@ -814,7 +814,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
 
         <MensajeExito texto={mensajeExito} />
 
-        {/* Selector de pestaña */}
+        {/* ─── Selector de pestaña ─── */}
         <div className="inv-modal-row" style={{ gap: 8, marginBottom: 16 }}>
           <button
             type="button"
@@ -846,7 +846,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
           </button>
         </div>
 
-        {/* ── Pestaña Nuevo ── */}
+        {/* ─── Pestaña Nuevo ─── */}
         {tab === 'nuevo' && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarNuevo}>
             {errors.general && <p className="inv-modal-errortext" style={{ marginBottom: 10 }}>{errors.general}</p>}
@@ -908,7 +908,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
           </form>
         )}
 
-        {/* ── Pestaña Editar: lista ── */}
+        {/* ─── Pestaña Editar: lista ─── */}
         {tab === 'editar' && !proveedorSeleccionado && (
           <div className="inv-modal-scroll">
             {listaGlobal.length === 0 ? (
@@ -944,7 +944,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
           </div>
         )}
 
-        {/* ── Pestaña Editar: formulario del proveedor seleccionado ── */}
+        {/* ─── Pestaña Editar: formulario del proveedor seleccionado ─── */}
         {tab === 'editar' && proveedorSeleccionado && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarEdicion}>
             <button
@@ -1007,12 +1007,12 @@ export function ModalGestionProveedores({ visible, onClose }) {
   );
 }
 
-// ─── Modal proveedores de un local (asignar existente + editar asignación) ──
+// ─── Modal proveedores de un local ───
 export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pantallaCompleta = false }) {
   const { colors } = useTheme();
   const [tab, setTab] = useState('asignar');
 
-  // ── Pestaña "Asignar" ──
+  // ─── Pestaña "Asignar" ───
   const [disponibles, setDisponibles]           = useState([]);
   const [cargandoDisponibles, setCargandoDisponibles] = useState(false);
   const [proveedorAsignarId, setProveedorAsignarId]   = useState(null);
@@ -1020,7 +1020,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
   const [erroresAsignar, setErroresAsignar]     = useState({});
   const [guardandoAsignar, setGuardandoAsignar] = useState(false);
 
-  // ── Pestaña "Editar" ──
+  // ─── Pestaña "Editar" ───
   const [listaProveedores, setListaProveedores] = useState([]);
   const [proveedorEditId, setProveedorEditId]   = useState(null);
   const [editForm, setEditForm]     = useState({ dias: [] });
@@ -1152,7 +1152,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
 
   const cuerpo = (
     <>
-        {/* Selector de pestaña */}
+        {/* ─── Selector de pestaña ─── */}
         <div className="inv-modal-row" style={{ gap: 8, marginBottom: 16 }}>
           <button
             type="button"
@@ -1184,7 +1184,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
           </button>
         </div>
 
-        {/* ── Pestaña Asignar: elegir proveedor ── */}
+        {/* ─── Pestaña Asignar: elegir proveedor ─── */}
         {tab === 'asignar' && !proveedorParaAsignar && (
           <div className="inv-modal-scroll">
             {cargandoDisponibles ? (
@@ -1224,7 +1224,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
           </div>
         )}
 
-        {/* ── Pestaña Asignar: días de visita del proveedor elegido ── */}
+        {/* ─── Pestaña Asignar: días de visita ─── */}
         {tab === 'asignar' && proveedorParaAsignar && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarAsignacion}>
             <button
@@ -1275,7 +1275,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
           </form>
         )}
 
-        {/* ── Pestaña Editar: lista ── */}
+        {/* ─── Pestaña Editar: lista ─── */}
         {tab === 'editar' && !proveedorSeleccionado && (
           <div className="inv-modal-scroll">
             {listaProveedores.length === 0 ? (
@@ -1314,7 +1314,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
           </div>
         )}
 
-        {/* ── Pestaña Editar: formulario del proveedor seleccionado ── */}
+        {/* ─── Pestaña Editar: formulario del proveedor seleccionado ─── */}
         {tab === 'editar' && proveedorSeleccionado && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarEdicion}>
             <button
@@ -1444,8 +1444,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
   );
 }
 
-// ─── Modal: Registrar producto (nodo global) ────────────────────────────────
-// ─── "Otra categoría": crea una categoría nueva (sin números) y la selecciona ──
+// ─── Nueva categoría ───
 function NuevaCategoria({ onCreada, disabled = false, sugerencia = null }) {
   const [abierto, setAbierto]     = useState(false);
   const [desdeSugerencia, setDesdeSugerencia] = useState(false);
@@ -1544,6 +1543,7 @@ function NuevaCategoria({ onCreada, disabled = false, sugerencia = null }) {
   );
 }
 
+// ─── Modal: Registrar producto (nodo global) ───
 export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onAbrirInventario }) {
   const FORM_INIT = { nombre: '', categoria: '', codigoBarra: '', unidadMedida: '' };
   const categorias = useCategorias(CATEGORIAS);
@@ -1574,7 +1574,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     ? LOCALES_LIST
     : LOCALES_LIST.filter((l) => localesAsignados(usuario?.localAsignado || usuario?.local).includes(l));
 
-  // ── Pestaña "Editar" ──
+  // ─── Pestaña "Editar" ───
   const [listaGlobal, setListaGlobal]         = useState([]);
   const [productoEditId, setProductoEditId]   = useState(null);
   const [editForm, setEditForm]               = useState({ nombre: '', categoria: CATEGORIAS[0] });
@@ -1797,7 +1797,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     }
   }
 
-  // ───────────────────────── Editar ─────────────────────────
+  // ─── Editar ───
   function handleSeleccionarProducto(p) {
     setProductoEditId(p.id);
     setEditForm({ nombre: p.nombre, categoria: p.categoria || CATEGORIAS[0] });
@@ -1877,7 +1877,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
 
         <MensajeExito texto={mensajeExito} />
 
-        {/* Selector de pestaña */}
+        {/* ─── Selector de pestaña ─── */}
         <div className="inv-modal-row" style={{ gap: 8, marginBottom: 16 }}>
           <button type="button" onClick={() => handleCambiarTab('nuevo')} className="inv-modal-btn" style={estiloTab(tab === 'nuevo')}>
             <FiPlusCircle size={14} /> Nuevo
@@ -1887,7 +1887,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
           </button>
         </div>
 
-        {/* ── Paso 1: verificar código de barras ── */}
+        {/* ─── Paso 1: verificar código de barras ─── */}
         {tab === 'nuevo' && paso === 'codigo' && (
           <form className="inv-modal-scroll" onSubmit={handleVerificar}>
             <button
@@ -1971,7 +1971,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                   </p>
                 )}
 
-                {/* Un solo local */}
+                {/* ─── Un solo local ─── */}
                 {onAbrirInventario && localesUsuario.length === 1 && estadosLocales
                   && localesUsuario[0] in estadosLocales && (() => {
                   const local = localesUsuario[0];
@@ -1996,7 +1996,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                   );
                 })()}
 
-                {/* Varios locales */}
+                {/* ─── Varios locales ─── */}
                 {onAbrirInventario && localesUsuario.length > 1 && estadosLocales
                   && Object.keys(estadosLocales).length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -2042,7 +2042,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
           </form>
         )}
 
-        {/* ── Paso 2: formulario de datos del producto ── */}
+        {/* ─── Paso 2: formulario de datos del producto ─── */}
         {tab === 'nuevo' && paso === 'formulario' && (
           <form className="inv-modal-scroll" onSubmit={handleGuardar}>
             <button
@@ -2220,7 +2220,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
           </form>
         )}
 
-        {/* ── Pestaña Editar: lista ── */}
+        {/* ─── Pestaña Editar: lista ─── */}
         {tab === 'editar' && !productoSeleccionado && (
           <div className="inv-modal-scroll">
             {productosOrdenados.length > 0 && (
@@ -2298,7 +2298,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
           </div>
         )}
 
-        {/* ── Pestaña Editar: formulario del producto seleccionado ── */}
+        {/* ─── Pestaña Editar: formulario del producto seleccionado ─── */}
         {tab === 'editar' && productoSeleccionado && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarEdicion}>
             <button
@@ -2392,7 +2392,6 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
       </div>
     </div>
 
-    {/* Producto creado → selección de locales → un formulario por local */}
     {productoCreado && (
       <RegistroEnLocalesFlujo producto={productoCreado} onTerminar={() => setProductoCreado(null)} />
     )}
@@ -2400,8 +2399,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
   );
 }
 
-// ─── Modal: Gestión de recetas globales (nodo global) ───────────────────────
-
+// ─── Modal: Gestión de recetas globales (nodo global) ───
 function limpiarCantidad(valor) {
   const soloNumeros = valor.replace(',', '.').replace(/[^0-9.]/g, '');
   const [entero, ...resto] = soloNumeros.split('.');
@@ -2417,13 +2415,13 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
   const [mensajeExito, mostrarExito, ocultarExito] = useMensajeExito();
   const [recetasExistentes, setRecetasExistentes] = useState([]);
 
-  // ── Pestaña "Nueva" ──
+  // ─── Pestaña "Nueva" ───
   const [form, setForm]           = useState(FORM_INIT);
   const [errors, setErrors]       = useState({});
   const [guardando, setGuardando] = useState(false);
   const [confirmarCreacion, setConfirmarCreacion] = useState(false);
 
-  // ── Pestaña "Editar" ──
+  // ─── Pestaña "Editar" ───
   const [recetaEditId, setRecetaEditId]   = useState(null);
   const [editForm, setEditForm]           = useState(EDIT_FORM_INIT);
   const [editErrors, setEditErrors]       = useState({});
@@ -2453,7 +2451,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
     : recetasOrdenadas;
   const recetaSeleccionada = recetasExistentes.find(r => r.id === recetaEditId) ?? null;
 
-  // ───────────────────────── Nueva ─────────────────────────
+  // ─── Nueva ───
   function handleNombreChange(valor) {
     setForm(prev => ({ ...prev, nombre: valor }));
     setErrors(prev => ({ ...prev, nombre: undefined }));
@@ -2514,7 +2512,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
     }
   }
 
-  // ───────────────────────── Editar ─────────────────────────
+  // ─── Editar ───
   function handleSeleccionarReceta(receta) {
     setRecetaEditId(receta.id);
     setEditForm({
@@ -2576,7 +2574,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
     }
   }
 
-  // ───────────────────────── Navegación ─────────────────────────
+  // ─── Navegación ───
   function handleClose() {
     setTab('nuevo');
     setForm(FORM_INIT);
@@ -2632,7 +2630,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
 
         <MensajeExito texto={mensajeExito} />
 
-        {/* Selector de pestaña */}
+        {/* ─── Selector de pestaña ─── */}
         <div className="inv-modal-row" style={{ gap: 8, marginBottom: 16 }}>
           <button
             type="button"
@@ -2652,7 +2650,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
           </button>
         </div>
 
-        {/* ── Pestaña Nueva ── */}
+        {/* ─── Pestaña Nueva ─── */}
         {tab === 'nuevo' && (
           <form className="inv-modal-scroll" onSubmit={handleGuardar}>
             {errors.general && <p className="inv-modal-errortext" style={{ marginBottom: 10 }}>{errors.general}</p>}
@@ -2796,7 +2794,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
           </form>
         )}
 
-        {/* ── Pestaña Editar: lista ── */}
+        {/* ─── Pestaña Editar: lista ─── */}
         {tab === 'editar' && !recetaSeleccionada && (
           <div className="inv-modal-scroll">
             {recetasOrdenadas.length > 0 && (
@@ -2856,7 +2854,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
           </div>
         )}
 
-        {/* ── Pestaña Editar: formulario de la receta seleccionada ── */}
+        {/* ─── Pestaña Editar: formulario de la receta seleccionada ─── */}
         {tab === 'editar' && recetaSeleccionada && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarEdicion}>
             <button
@@ -2972,7 +2970,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
         )}
       </div>
 
-      {/* ── Confirmación antes de crear la receta ── */}
+      {/* ─── Confirmación antes de crear la receta ─── */}
       {confirmarCreacion && (
         <div
           onClick={(e) => { e.stopPropagation(); setConfirmarCreacion(false); }}

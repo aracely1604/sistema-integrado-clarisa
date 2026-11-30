@@ -20,6 +20,7 @@ import {
 
 import '../../css/DesktopInventarioView.css';
 
+// ─── Línea de sugerencia de compra ───
 function LineaSugerenciaCompra({ sugerencia }) {
   const { mejor, proveedores } = sugerencia;
   const base = {
@@ -46,9 +47,7 @@ function LineaSugerenciaCompra({ sugerencia }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// VISTA DESKTOP · MODO INVENTARIO
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── VISTA DESKTOP · MODO INVENTARIO ───
 export default function DesktopInventarioView({
   activeLocal,
   alertas,
@@ -64,13 +63,15 @@ export default function DesktopInventarioView({
   visitanHoyVisible,        setVisitanHoyVisible,
   visitanHoyDismissedToday, setVisitanHoyDismissedToday,
 }) {
+
+  // ─── Estado ───
   const [kpiMetricas,    setKpiMetricas]    = useState(false);
   const [kpiRecetas,     setKpiRecetas]     = useState(false);
   const [kpiProveedores, setKpiProveedores] = useState(false);
   const [agendaHoyModal, setAgendaHoyModal] = useState(false);
   const [reporteModal,   setReporteModal]   = useState(false);
 
-  // ── Stock / vencimiento / ingresados hoy: EN VIVO desde Firestore ──
+  // ─── Datos en vivo del local ───
   const {
     stockData: stockLocal, vencimientosData: vencLocal, inventarioReciente: recienteLocal,
     ofertasActivas, productosLocal, agregarAviso,
@@ -83,7 +84,7 @@ export default function DesktopInventarioView({
     if (modalVenc && !itemVencimiento) setModalVenc(null);
   }, [modalVenc, itemVencimiento, setModalVenc]);
 
-  // ── Derivados ──
+  // ─── Derivados ───
   const criticos       = stockLocal.filter(i => ['critical', 'out'].includes(getLevel(i)));
   const bajos          = stockLocal.filter(i => getLevel(i) === 'low');
   const metricas       = resumenMetricasLocal(vencLocal, ofertasActivas);
@@ -105,7 +106,7 @@ export default function DesktopInventarioView({
   const provHoyVista = provHoy.map(paraMostrar);
   const vencPorId = new Map(vencLocal.map(i => [i.id, i]));
 
-  // ── Sugerencia de compra ──
+  // ─── Sugerencia de compra ───
   const alertasStock = [...criticos, ...bajos]
     .filter((i) => {
       const venc = vencPorId.get(i.id);
@@ -138,15 +139,14 @@ export default function DesktopInventarioView({
     );
   };
 
-
   return (
     <>
       <div className="div-scroll">
 
-        {/* ── Fila KPIs + agenda ── */}
+        {/* ─── Fila KPIs + agenda ─── */}
         <div className="div-kpi-row">
 
-          {/* KPI Métricas */}
+          {/* ─── KPI Métricas ─── */}
           <button data-tour="inv-metricas" type="button" onClick={() => setKpiMetricas(true)} className="div-kpi-card">
             <span className="div-section-label">MÉTRICAS</span>
             <div className="div-metric-grid">
@@ -176,7 +176,7 @@ export default function DesktopInventarioView({
             </div>
           </button>
 
-          {/* KPI Recetas */}
+          {/* ─── KPI Recetas ─── */}
           <button data-tour="inv-recetas" type="button" onClick={() => setKpiRecetas(true)} className="div-kpi-card">
             <span className="div-section-label">RECETAS</span>
             <div className="div-metric-grid">
@@ -207,7 +207,7 @@ export default function DesktopInventarioView({
             </div>
           </button>
 
-          {/* KPI Proveedores */}
+          {/* ─── KPI Proveedores ─── */}
           <button data-tour="inv-proveedores" type="button" onClick={() => setKpiProveedores(true)} className="div-kpi-card">
             <span className="div-section-label">PROVEEDORES</span>
             <div className="div-metric-grid">
@@ -227,7 +227,7 @@ export default function DesktopInventarioView({
             </div>
           </button>
 
-          {/* Agenda semanal */}
+          {/* ─── Agenda semanal ─── */}
           <div data-tour="inv-agenda" className="div-kpi-card div-kpi-agenda">
             <span className="div-section-label" style={{ marginBottom: 8, display: 'block' }}>AGENDA SEMANAL</span>
             <CalendarioSemanal
@@ -242,10 +242,10 @@ export default function DesktopInventarioView({
 
         </div>
 
-        {/* ── 3 columnas inferiores ── */}
+        {/* ─── 3 columnas inferiores ─── */}
         <div className="div-content-area">
 
-          {/* Col 1: Stock a reponer */}
+          {/* ─── Col 1: Stock a reponer ─── */}
           <div data-tour="inv-stock-critico" className="div-col3">
             <div className="div-card">
               <div className="div-card-header">
@@ -270,7 +270,7 @@ export default function DesktopInventarioView({
             </div>
           </div>
 
-          {/* Col 2: Control de vencimientos */}
+          {/* ─── Col 2: Control de vencimientos ─── */}
           <div data-tour="inv-por-vencer" className="div-col3">
             <div className="div-card">
               <div className="div-card-header">
@@ -302,7 +302,7 @@ export default function DesktopInventarioView({
             </div>
           </div>
 
-          {/* Col 3: Productos recientes */}
+          {/* ─── Col 3: Productos recientes ─── */}
           <div data-tour="inv-ingresados" className="div-col3">
             <div className="div-card">
               <div className="div-card-header">
@@ -325,7 +325,7 @@ export default function DesktopInventarioView({
         <div style={{ height: 24 }} />
       </div>
 
-      {/* ── Modales de detalle ── */}
+      {/* ─── Modales de detalle ─── */}
       <ModalDetalleStock
         item={itemStockModal}
         onClose={() => setModalStock(null)}
@@ -334,7 +334,7 @@ export default function DesktopInventarioView({
       <ModalDetalleVencimiento item={itemVencimiento} onClose={() => setModalVenc(null)} onAviso={agregarAviso} />
       <ModalNuevoProveedor     visible={modalNuevoProv} onClose={() => setModalNuevoProv(false)} onGuardar={handleGuardarProveedor} localFijo={activeLocal} />
 
-      {/* ── KPI Flotantes ── */}
+      {/* ─── KPI Flotantes ─── */}
       <FloatingSheet
         visible={kpiMetricas}
         onClose={() => setKpiMetricas(false)}
@@ -368,7 +368,7 @@ export default function DesktopInventarioView({
         )}
       />
 
-      {/* Flotante Agenda HOY */}
+      {/* ─── Flotante Agenda HOY ─── */}
       <FloatingSheet
         visible={agendaHoyModal}
         onClose={() => setAgendaHoyModal(false)}
@@ -391,7 +391,7 @@ export default function DesktopInventarioView({
         }
       </FloatingSheet>
 
-      {/* Reporte flotante */}
+      {/* ─── Reporte flotante ─── */}
       <FloatingReporte
         visible={reporteModal}
         onClose={() => setReporteModal(false)}
@@ -399,7 +399,7 @@ export default function DesktopInventarioView({
         localLabels={LOCAL_LABELS}
       />
 
-      {/* Recordatorio de proveedores al entrar */}
+      {/* ─── Recordatorio de proveedores al entrar ─── */}
       <FloatingVisitanHoy
         visible={visitanHoyVisible}
         onClose={() => setVisitanHoyVisible(false)}
@@ -410,7 +410,7 @@ export default function DesktopInventarioView({
         provHoy={provHoyVista}
       />
 
-      {/* Modal de detalle de proveedor */}
+      {/* ─── Modal de detalle de proveedor ─── */}
       <ModalDetalleProveedor
         proveedor={modalProv}
         onClose={() => setModalProv(null)}

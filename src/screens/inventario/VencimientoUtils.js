@@ -1,7 +1,7 @@
-// ─── Constantes ───────────────────────────────────────────────────────────────
+// ─── Constantes ───
 const DIA_MS = 24 * 60 * 60 * 1000;
 
-// ─── Lectura de fechas ────────────────────────────────────────────────────────
+// ─── Lectura de fechas ───
 export function parsearFechaVencimiento(valor) {
   if (!valor) return null;
   if (typeof valor.toDate === 'function') valor = valor.toDate();
@@ -27,7 +27,7 @@ export function parsearFechaVencimiento(valor) {
   return fecha;
 }
 
-// ─── Días restantes ───────────────────────────────────────────────────────────
+// ─── Días restantes ───
 export function diasHastaVencimiento(fechaVencimiento) {
   const fin = parsearFechaVencimiento(fechaVencimiento);
   if (!fin) return null;
@@ -36,7 +36,7 @@ export function diasHastaVencimiento(fechaVencimiento) {
   return Math.round((fin.getTime() - inicioHoy.getTime()) / DIA_MS);
 }
 
-// ─── Formato ──────────────────────────────────────────────────────────────────
+// ─── Formato ───
 export function formatFechaVencimiento(fechaVencimiento) {
   const fecha = parsearFechaVencimiento(fechaVencimiento);
   if (!fecha) return String(fechaVencimiento ?? 'fecha desconocida');

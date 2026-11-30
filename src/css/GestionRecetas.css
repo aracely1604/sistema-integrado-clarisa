@@ -248,8 +248,7 @@
 
 /* ═══════════════════════════════════════════════════════════════════════════
    REDISEÑO — alineado con Gestión de productos
-   (este bloque va al final: sobrescribe lo anterior sin tocar las reglas base)
-   ═══════════════════════════════════════════════════════════════════════════ */
+═══════════════════════════════════════════════════════════════════════════ */
 
 .rec-overlay {
   --rec-selected: #EDEDEE;
@@ -494,7 +493,7 @@
 .rec-stat-edit-btn:hover { background: var(--rec-btn-bg); color: var(--rec-btn-text); border-color: transparent; }
 .rec-stat-edit-btn.cancel:hover { background: #FCEBEB; color: #791F1F; border-color: #F5C6C6; }
 
-/* Botones de guardar: gris = sin cambios, verde = hay cambios */
+/* Botones de guardar */
 .rec-save-changes-btn {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   margin: 0 12px 10px; width: calc(100% - 24px); padding: 10px; border-radius: 10px;
@@ -510,7 +509,7 @@
 .rec-save-changes-btn.active:hover { filter: brightness(0.95); }
 .rec-save-assign { margin-top: 4px; }
 
-/* Ingrediente: producto asignado como selector desplegable */
+/* Ingrediente */
 .rec-ing-item.changed { border-color: #BA7517; }
 .rec-ing-tag.pending { background: #BA7517; }
 .rec-ing-select {

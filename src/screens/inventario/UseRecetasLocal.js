@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { suscribirRecetasConEstadoLocal } from '../../controllers/RecetaLocalControl';
 import { resumirRecetasLocal } from '../../models/RecetaLocalModel';
 
-// ─── Constantes ───────────────────────────────────────────────────────────────
+// ─── Constantes ───
 const SIN_RECETAS = [];
 const SIN_PRODUCTOS = [];
 
-// ─── Hook ─────────────────────────────────────────────────────────────────────
+// ─── Hook ───
 export function useRecetasLocal(local, productosLocal = SIN_PRODUCTOS) {
   const [estado, setEstado] = useState({ local: null, lista: SIN_RECETAS });
 

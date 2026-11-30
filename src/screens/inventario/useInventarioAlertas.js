@@ -10,7 +10,7 @@ import {
 import { DIAS_VENCIMIENTO_MAX, getLevel, getVencLevel, formatearPrecio } from './inventarioHelpers';
 import { diasHastaVencimiento, formatFechaVencimiento } from './VencimientoUtils';
 
-// ─── Constantes ───────────────────────────────────────────────────────────────
+// ─── Constantes ───
 const DURACION_AVISO_MS = 8000;
 
 const SIN_PRODUCTOS = [];
@@ -18,7 +18,7 @@ const SIN_MOVIMIENTOS = [];
 const SIN_VENCIMIENTOS = new Map();
 const SIN_DATOS_LOCAL = new Map();
 
-// ─── Cambio de día ────────────────────────────────────────────────────────────
+// ─── Cambio de día ───
 function useCambioDeDia() {
   const [dia, setDia] = useState(0);
 
@@ -55,7 +55,7 @@ function useCambioDeDia() {
   return dia;
 }
 
-// ─── Formato de fechas ────────────────────────────────────────────────────────
+// ─── Formato de fechas ───
 function formatHora(fecha) {
   if (!fecha || typeof fecha.toDate !== 'function') return '--:--';
   return fecha.toDate().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
@@ -66,7 +66,7 @@ function formatFechaCorta(fecha) {
   return fecha.toDate().toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-// ─── Hook principal ───────────────────────────────────────────────────────────
+// ─── Hook principal ───
 export function useInventarioAlertas(local) {
   const [productosEst, setProductosEst] = useState({ local: null, lista: SIN_PRODUCTOS });
   const [datosLocalEst, setDatosLocalEst] = useState({ local: null, mapa: SIN_DATOS_LOCAL });
@@ -91,7 +91,7 @@ export function useInventarioAlertas(local) {
   const vencimientosPorProducto = vencEst.local === local ? vencEst.mapa : SIN_VENCIMIENTOS;
   const movimientosHoy = movEst.local === local ? movEst.lista : SIN_MOVIMIENTOS;
 
-  // ─── Avisos flotantes ─────────────────────────────────────────────────────
+  // ─── Avisos flotantes ───
   const descartarAviso = useCallback((id) => {
     setAvisos((prev) => prev.filter((a) => a.id !== id));
   }, []);
@@ -102,7 +102,7 @@ export function useInventarioAlertas(local) {
     setTimeout(() => descartarAviso(id), DURACION_AVISO_MS);
   }, [descartarAviso]);
 
-  // ─── Suscripciones ────────────────────────────────────────────────────────
+  // ─── Suscripciones ───
   useEffect(() => {
     const unsubscribe = suscribirProductosLocalEnriquecidos(local, (lista) => setProductosEst({ local, lista }));
     return () => unsubscribe?.();
@@ -125,7 +125,7 @@ export function useInventarioAlertas(local) {
     return () => unsubscribe?.();
   }, [local, dia]);
 
-  // ─── STOCK_DATA-shaped ──────────────────────────────────────────────────
+  // ─── Datos de stock ───
   const stockData = useMemo(() => productos.map((p) => {
     const unidadBase = unidadBaseDesdeUnidadMedida(p.unidadMedida);
     const min = convertirBaseAIngreso(p.stockMinimo, unidadBase);
@@ -141,7 +141,7 @@ export function useInventarioAlertas(local) {
     };
   }), [productos, local]);
 
-  // ─── Proveedores de productos antiguos ──────────────────────────────────
+  // ─── Proveedores de productos antiguos ───
   const proveedoresSincronizados = useRef(new Set());
   useEffect(() => {
     stockData.forEach((item) => {
@@ -155,7 +155,7 @@ export function useInventarioAlertas(local) {
     });
   }, [stockData, local]);
 
-  // ─── VENCIMIENTOS_DATA-shaped ───────────────────────────────────────────
+  // ─── Datos de vencimientos ───
   const vencimientosData = useMemo(() => {
     const productosPorId = new Map(productos.map((p) => [p.id, p]));
     const lista = [];
@@ -188,7 +188,7 @@ export function useInventarioAlertas(local) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vencimientosPorProducto, productos, local, dia]);
 
-  // ─── Ofertas activas ────────────────────────────────────────────────────
+  // ─── Ofertas activas ───
   const ofertasActivas = useMemo(() => productos
     .filter((p) => p.ofertaActiva && Number(p.oferta) > 0 && Number(p.stockActual) > 0)
     .map((p) => {
@@ -204,7 +204,7 @@ export function useInventarioAlertas(local) {
       };
     }), [productos, local]);
 
-  // ─── Oferta automática para productos críticos ──────────────────────────
+  // ─── Oferta automática para productos críticos ───
   const ofertasIntentadas = useRef(new Set());
   useEffect(() => {
     vencimientosData.forEach((item) => {
@@ -224,7 +224,7 @@ export function useInventarioAlertas(local) {
     });
   }, [vencimientosData, agregarAviso]);
 
-  // ─── inventarioReciente-shaped ("ingresados hoy") ───────────────────────
+  // ─── Ingresados hoy ───
   const inventarioReciente = useMemo(() => {
     const productosPorId = new Map(productos.map((p) => [p.id, p]));
     const ahora = new Date();

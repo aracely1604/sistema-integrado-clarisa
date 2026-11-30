@@ -1,8 +1,8 @@
-// ─── Días ─────────────────────────────────────────────────────────────────────
+// ─── Días ───
 export const DIAS    = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 export const HOY_IDX = new Date().getDay();
 
-// ─── Datos iniciales vacíos ───────────────────────────────────────────────────
+// ─── Datos iniciales vacíos ───
 export const STOCK_DATA = [];
 
 export const VENCIMIENTOS_DATA = [];
@@ -16,7 +16,7 @@ export const PROVEEDORES_INIT = [];
 export const TODAY_KEY = new Date().toISOString().split('T')[0];
 export const INVENTARIO_RECIENTE_INIT = [];
 
-// ─── Locales ──────────────────────────────────────────────────────────────────
+// ─── Locales ───
 export const LOCAL_LABELS = { comidaRapida: 'Comida Rápida', almacen: 'Almacén', cafeteria: 'Cafetería' };
 
 export const LOCAL_COLORS = {
@@ -33,7 +33,7 @@ export const LOCAL_ICONS = {
   cafeteria: { icon: 'coffee',                  lib: 'mci' },
 };
 
-// ─── Días de la semana ────────────────────────────────────────────────────────
+// ─── Días de la semana ───
 export const DIAS_SEMANA = [
   { idx: 1, label: 'Lun' },
   { idx: 2, label: 'Mar' },

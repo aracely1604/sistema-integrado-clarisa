@@ -8,9 +8,7 @@ import {
 } from './gestionProductosData';
 import '../../css/FloatingSheet.css';
 
-
-
-// ─── Overlay borroso (fondo oscuro que cierra al hacer click) ────────────────
+// ─── Overlay borroso ───
 export function BlurOverlay({ onPress, children }) {
   return (
     <div className="inv-blur-overlay" onClick={onPress}>
@@ -19,7 +17,7 @@ export function BlurOverlay({ onPress, children }) {
   );
 }
 
-// ─── Hook simple para saber si estamos en mobile ─────────────────────────────
+// ─── Detección de móvil ───
 function useIsMobile() {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   useEffect(() => {
@@ -30,8 +28,7 @@ function useIsMobile() {
   return isMobile;
 }
 
-// ─── Pantalla flotante genérica centrada ─────────────────────────────────────
-// `ancho` (opcional) reemplaza el ancho de escritorio, para contenido ancho como tablas.
+// ─── Pantalla flotante genérica centrada ───
 export function FloatingSheet({ visible, onClose, title, children, ancho }) {
   const isMobile = useIsMobile();
   if (!visible) return null;
@@ -56,10 +53,7 @@ export function FloatingSheet({ visible, onClose, title, children, ancho }) {
   );
 }
 
-// ─── Reporte de inventario (ingresos al sistema) ─────────────────────────────
-// Muestra los ingresos de stock del local (compras a proveedores, transferencias recibidas y
-// devoluciones) leídos desde historialStock, para un día, una semana (7 días) o un mes.
-
+// ─── Reporte de inventario (ingresos al sistema) ───
 const ZONA_HORARIA = 'America/Santiago';
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const TIPOS_LABEL = { reposicion: 'Compra', transferencia: 'Transferencia', devolucion: 'Devolución' };
@@ -73,7 +67,6 @@ const dinero = (n) => (n === null || n === undefined || Number.isNaN(Number(n))
   ? '—'
   : `$${Math.round(Number(n)).toLocaleString('es-CL')}`);
 
-// Devuelve { desde, hasta (exclusivo), etiqueta } según el periodo elegido.
 function calcularRango(periodo, { dia, semanaInicio, mes, anio }) {
   if (periodo === 'diario') {
     const d = deISO(dia);
@@ -122,9 +115,7 @@ const CSS_REPORTE = `
 .inv-rep2-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 `;
 
-// ─── PDF del reporte ─────────────────────────────────────────────────────────
-// Sin librerías: se arma un documento HTML con diseño propio (A4 horizontal) y se manda a
-// imprimir desde un iframe oculto; en el diálogo del navegador se elige "Guardar como PDF".
+// ─── PDF del reporte ───
 const esc = (v) => String(v ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -134,7 +125,6 @@ function construirHtmlReporte({ reporte, labelLocal, periodo }) {
     hour: '2-digit', minute: '2-digit', hour12: false,
   });
 
-  // Costo agrupado por proveedor (compras) u origen (transferencias recibidas)
   const porProveedor = new Map();
   reporte.filas.filter((f) => f.costoTotal !== null && f.costoTotal !== undefined).forEach((f) => {
     const a = porProveedor.get(f.origen) ?? { n: 0, total: 0 };
@@ -237,19 +227,17 @@ function imprimirComoPDF(html) {
   let impreso = false;
 
   iframe.onload = () => {
-    // Al insertarse, el iframe dispara un primer "load" con la página en blanco: se ignora.
-    // Solo se imprime cuando el informe ya está dentro, y una única vez.
     if (impreso || !iframe.contentDocument?.querySelector('header')) return;
     impreso = true;
     const w = iframe.contentWindow;
     w.onafterprint = quitar;
     w.focus();
     w.print();
-    setTimeout(() => iframe.remove(), 120000);   // respaldo si el navegador no avisa el cierre
+    setTimeout(() => iframe.remove(), 120000);
   };
 
-  iframe.srcdoc = html;            // primero el contenido…
-  document.body.appendChild(iframe); // …y recién después se inserta
+  iframe.srcdoc = html;
+  document.body.appendChild(iframe);
 }
 
 export function FloatingReporte({
@@ -260,16 +248,15 @@ export function FloatingReporte({
   onGenerarReporteRentabilidad,
 }) {
   const hoy = new Date();
-  const [periodo, setPeriodo] = useState('diario');   // ← hooks SIEMPRE antes del return
+  const [periodo, setPeriodo] = useState('diario');
   const [dia, setDia] = useState(aISO(hoy));
   const [semanaInicio, setSemanaInicio] = useState(aISO(sumarDias(hoy, -6)));
   const [mes, setMes] = useState(hoy.getMonth());
   const [anio, setAnio] = useState(hoy.getFullYear());
-  const [estado, setEstado] = useState('idle');       // idle | cargando | listo | error
-  const [reporte, setReporte] = useState(null);       // { etiqueta, filas, resumen }
+  const [estado, setEstado] = useState('idle');
+  const [reporte, setReporte] = useState(null);
   const peticionRef = useRef(0);
 
-  // Cualquier cambio de parámetros invalida el reporte que se estaba mostrando.
   useEffect(() => {
     peticionRef.current += 1;
     setEstado('idle');
@@ -290,14 +277,12 @@ export function FloatingReporte({
         obtenerIngresosPorRango(activeLocal, desde, hasta),
         obtenerProductosGlobales(),
       ]);
-      if (id !== peticionRef.current) return;   // llegó tarde: el usuario ya cambió algo
+      if (id !== peticionRef.current) return;
 
       const porId = new Map(productos.map((p) => [p.id, p]));
       const filas = movimientos.map((m) => {
         const prod = porId.get(m.idProducto);
         const unidadBase = unidadBaseDesdeUnidadMedida(prod?.unidadMedida);
-        // valorUnitario se guarda por unidad BASE (g / ml); se muestra por la unidad en que se
-        // ingresa (kg / lt), igual que el formulario de reposición.
         const unitarioIngreso = m.valorUnitario === null
           ? null
           : (Number(convertirValorUnitarioAIngreso(m.valorUnitario, unidadBase)) || m.valorUnitario);
@@ -315,7 +300,7 @@ export function FloatingReporte({
             : (m.tipoMovimiento === 'transferencia' ? `Desde ${localLabels?.[m.localRelacionado] ?? m.localRelacionado ?? '—'}` : '—'),
           contacto: esCompra ? (m.proveedorNombre ?? '') : '',
           costoUnitario: unitarioIngreso,
-          unidadCosto: etiquetaUnidadIngreso(unidadBase),   // 'kg' | 'lt' | 'uds'
+          unidadCosto: etiquetaUnidadIngreso(unidadBase),
           costoTotal: m.valorTotal,
           vence: m.fechaVencimiento ?? '',
           usuario: m.usuarioNombre ?? '—',
@@ -329,7 +314,6 @@ export function FloatingReporte({
         resumen: {
           ingresos: filas.length,
           productos: new Set(filas.map((f) => f.idProducto)).size,
-          // Compras + transferencias recibidas (las devoluciones no traen costo y suman 0).
           totalCompras: filas.reduce((acc, f) => acc + (Number(f.costoTotal) || 0), 0),
         },
       });
@@ -395,7 +379,7 @@ export function FloatingReporte({
         ))}
       </div>
 
-      {/* Selector de fecha según el periodo */}
+      {/* ─── Selector de fecha según el periodo ─── */}
       <div className="inv-rep2-row">
         {periodo === 'diario' && (
           <label className="inv-rep2-field">
@@ -547,7 +531,7 @@ function isMobileViewport() {
   return window.innerWidth < 768;
 }
 
-// ─── Floating KPI: lista de items con toggle activo/inactivo ─────────────────
+// ─── Lista KPI flotante ───
 export function FloatingKPIList({ visible, onClose, title, items, renderItem }) {
   if (!visible) return null;
   return (
@@ -560,7 +544,7 @@ export function FloatingKPIList({ visible, onClose, title, items, renderItem }) 
   );
 }
 
-// ─── Floating: visitan hoy (recordatorio de entrada) ─────────────────────────
+// ─── Proveedores que visitan hoy ───
 export function FloatingVisitanHoy({ visible, onClose, onNoMostrarHoy, provHoy }) {
   const isMobile = useIsMobile();
   if (!visible || provHoy.length === 0) return null;

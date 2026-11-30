@@ -1,18 +1,18 @@
-// ─── Tablas de codificación ───────────────────────────────────────────────────
+// ─── Tablas de codificación ───
 const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
 const G = ['0100111', '0110011', '0011011', '0100001', '0011101', '0111001', '0000101', '0010001', '0001001', '0010111'];
 const R = ['1110010', '1100110', '1101100', '1000010', '1011100', '1001110', '1010000', '1000100', '1001000', '1110100'];
 
 const PARIDAD = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
 
-// ─── Dígito verificador ───────────────────────────────────────────────────────
+// ─── Dígito verificador ───
 export function digitoVerificadorEan13(doce) {
   let suma = 0;
   for (let i = 0; i < 12; i += 1) suma += Number(doce[i]) * (i % 2 === 0 ? 1 : 3);
   return (10 - (suma % 10)) % 10;
 }
 
-// ─── Normalización ────────────────────────────────────────────────────────────
+// ─── Normalización ───
 export function normalizarEan13(entrada) {
   const codigo = String(entrada ?? '').trim();
   if (!/^\d+$/.test(codigo)) {
@@ -30,7 +30,7 @@ export function normalizarEan13(entrada) {
   return { ok: false, codigo, completado: false, motivo: `Tiene ${codigo.length} dígitos; un EAN-13 tiene 13` };
 }
 
-// ─── Módulos ──────────────────────────────────────────────────────────────────
+// ─── Módulos ───
 export function modulosEan13(codigo13) {
   const d = codigo13.split('').map(Number);
   const paridad = PARIDAD[d[0]];
@@ -41,7 +41,7 @@ export function modulosEan13(codigo13) {
   return `${bits}101`;
 }
 
-// ─── Dibujo SVG ───────────────────────────────────────────────────────────────
+// ─── Dibujo SVG ───
 export function svgEan13(codigo13, { conTexto = true } = {}) {
   const bits = modulosEan13(codigo13);
   const X0 = 11;

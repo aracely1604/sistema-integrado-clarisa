@@ -1,4 +1,4 @@
-// ─── Utilidades de fecha ──────────────────────────────────────────────────────
+// ─── Utilidades de fecha ───
 const pad = (n) => String(n).padStart(2, '0');
 
 function aISO(fecha) {
@@ -31,7 +31,7 @@ function isoAFecha(iso) {
   return new Date(a, m - 1, d);
 }
 
-// ─── Componente ───────────────────────────────────────────────────────────────
+// ─── Componente ───
 export default function CampoFechaVencimiento({
   value,
   onChange,
@@ -76,7 +76,7 @@ export default function CampoFechaVencimiento({
         max={max}
         disabled={disabled}
         onChange={(e) => onChange(isoADMY(e.target.value))}
-        onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* ya está abierto */ } }}
+        onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch {  } }}
       />
       {mensaje ? (
         <p role="alert" style={{ color: '#E24B4A', fontSize: 12, margin: '4px 0 0' }}>{mensaje}</p>

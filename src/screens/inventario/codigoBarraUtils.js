@@ -1,13 +1,13 @@
 import { normalizarEan13 } from './ean13';
 
-// ─── Código granel ────────────────────────────────────────────────────────────
+// ─── Código granel ───
 const REGEX_GRANEL = /^GR-\d{4,}$/;
 
 export function esCodigoGranel(codigo) {
   return REGEX_GRANEL.test(String(codigo ?? '').trim().toUpperCase());
 }
 
-// ─── Normalización ────────────────────────────────────────────────────────────
+// ─── Normalización ───
 export function normalizarCodigo(valor) {
   const crudo = String(valor ?? '').trim().toUpperCase().replace(/['´`’‘]/g, '-');
   if (/^G/.test(crudo)) {
@@ -18,7 +18,7 @@ export function normalizarCodigo(valor) {
   return crudo.replace(/\D/g, '');
 }
 
-// ─── Verificador GS1 ──────────────────────────────────────────────────────────
+// ─── Verificador GS1 ───
 function verificadorGS1Valido(digitos) {
   const nums = digitos.split('').map(Number);
   const verificador = nums.pop();
@@ -27,7 +27,7 @@ function verificadorGS1Valido(digitos) {
   return (10 - (suma % 10)) % 10 === verificador;
 }
 
-// ─── Validación ───────────────────────────────────────────────────────────────
+// ─── Validación ───
 export function validarCodigoBarra(codigo) {
   const c = String(codigo ?? '').trim();
   if (!c) return { valido: false, motivo: 'Ingresa o escanea un código de barras' };

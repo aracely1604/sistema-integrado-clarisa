@@ -11,8 +11,7 @@ import {
   suscribirHistorialProductoLocal, suscribirModificacionesProducto, suscribirUltimaReposicionProducto,
 } from '../../controllers/HistorialStockControl';
 
-// ─── Campo de formulario reutilizable ────────────────────────────────────────
-
+// ─── Campo de formulario reutilizable ───
 export function FormField({ label, value, onChangeText, placeholder, type = 'text', maxLength }) {
   return (
     <div className="gp-form-group">
@@ -30,8 +29,7 @@ export function FormField({ label, value, onChangeText, placeholder, type = 'tex
   );
 }
 
-// ─── Envoltorio genérico de modal (overlay + sheet, responsive) ─────────────
-
+// ─── Envoltorio genérico de modal ───
 function ModalShell({ isDesktop, onClose, title, children, showHandle = true }) {
   return (
     <div
@@ -53,9 +51,7 @@ function ModalShell({ isDesktop, onClose, title, children, showHandle = true }) 
   );
 }
 
-// ─── Aviso flotante centrado (reemplaza a window.alert) ─────────────────────
-// aviso: { tipo: 'exito' | 'error', titulo?: string, texto: string } o null.
-// Usa las variables --gp-* del contenedor de Gestión de productos (con respaldo).
+// ─── Aviso flotante centrado ───
 export function AvisoFlotante({ aviso, onAceptar }) {
   if (!aviso) return null;
   const esError = aviso.tipo === 'error';
@@ -110,8 +106,7 @@ export function AvisoFlotante({ aviso, onAceptar }) {
   );
 }
 
-// ─── Picker de filtros (categoría / proveedor) ───────────────────────────────
-
+// ─── Picker de filtros (categoría / proveedor) ───
 export function FiltroPickerModal({
   isDesktop, tipo, valorActual, opciones, onSelect, onClose,
 }) {
@@ -124,7 +119,6 @@ export function FiltroPickerModal({
         {!valorActual && <span className="gp-picker-check">✓</span>}
       </button>
       {opciones.map((opcion) => {
-        // Una opción puede ser un string (categoría) o { value, label } (proveedor: filtra por id, muestra el nombre).
         const value = typeof opcion === 'string' ? opcion : opcion.value;
         const label = typeof opcion === 'string' ? opcion : opcion.label;
         const activo = valorActual === value;
@@ -144,8 +138,7 @@ export function FiltroPickerModal({
   );
 }
 
-// ─── Tarjeta de dato editable (stock mínimo / precio) ───────────────────────
-
+// ─── Tarjeta de dato editable (stock mínimo / precio) ───
 function StatEditable({ label, value, editando, cambiado, draft, setDraft, onToggle, step = '1' }) {
   return (
     <div className={`gp-stat-card gp-stat-editable${editando ? ' editing' : ''}${cambiado ? ' changed' : ''}`}>
@@ -178,11 +171,8 @@ function StatEditable({ label, value, editando, cambiado, draft, setDraft, onTog
   );
 }
 
-// ─── Contenido de detalle (compartido entre panel desktop y modal móvil) ────
-
+// ─── Contenido de detalle ───
 export function DetalleContenido({ producto, onActualizar, onTransferir, onToggleActivo, onToggleOferta, onToggleUsoReceta, onToggleVenta, local }) {
-  // Estado de edición rápida (stock mínimo y precio). Los hooks van antes de
-  // cualquier return para respetar las reglas de React.
   const [editMinimo, setEditMinimo] = useState(false);
   const [editPrecio, setEditPrecio] = useState(false);
   const [draftMinimo, setDraftMinimo] = useState('');
@@ -197,7 +187,6 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
   const precioActual = producto ? String(producto.precio) : '';
   const ofertaActual = producto ? String(producto.oferta ?? 0) : '';
 
-  // Al cambiar de producto (o cuando el valor real cambia en vivo) se descartan los borradores
   useEffect(() => {
     setEditMinimo(false);
     setEditPrecio(false);
@@ -209,8 +198,6 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
     setErrorGuardado('');
   }, [producto?.id, minimoActual, precioActual, ofertaActual]);
 
-  // Última reposición (proveedor, fecha, vencimiento): 2 lecturas de 1 documento,
-  // sin necesidad de cargar todo el historial.
   const [ultimaRepo, setUltimaRepo] = useState(null);
   const [cargandoUltimaRepo, setCargandoUltimaRepo] = useState(true);
 
@@ -231,7 +218,6 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
   const stockLabel = formatStock(producto.stock, unidad);
   const minimoLabel = formatStock(producto.minimo, unidad);
 
-  // ¿Qué cambió realmente?
   const minimoCambio = editMinimo && draftMinimo.trim() !== '' && Number(draftMinimo) !== Number(minimoActual);
   const precioCambio = editPrecio && draftPrecio.trim() !== '' && Number(draftPrecio) !== Number(precioActual);
   const ofertaCambio = editOferta && draftOferta.trim() !== '' && Number(draftOferta) !== Number(ofertaActual);
@@ -287,7 +273,6 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
     ? 'Cargando...'
     : ultimaRepo?.vencimiento || 'Sin fecha de vencimiento';
 
-  // "Datos adicionales": ya no repite el stock mínimo (vive arriba, editable)
   const datos = [
     { k: 'Código', v: producto.codigo },
     { k: 'Tipo de stock', v: etiqueta },
@@ -299,7 +284,7 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
 
   return (
     <>
-      {/* Stats: izquierda = solo lectura, derecha = editable */}
+      {/* ─── Stats ─── */}
       <div className="gp-stats-grid">
         <div className="gp-stat-card">
           <div className="gp-stat-label">{`Stock actual (${etiqueta})`}</div>
@@ -348,7 +333,7 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
         />
       </div>
 
-      {/* Botón de guardar: se colorea cuando hay cambios */}
+      {/* ─── Botón de guardar ─── */}
       <button
         type="button"
         className={`gp-save-changes-btn${hayCambios ? ' active' : ''}`}
@@ -358,7 +343,7 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
         {hayCambios ? '✓  Guardar cambios' : 'Sin cambios por guardar'}
       </button>
 
-      {/* Datos adicionales */}
+      {/* ─── Datos adicionales ─── */}
       <div className="gp-info-block">
         <div className="gp-block-title">Datos adicionales</div>
         {datos.map((row, i) => (
@@ -369,7 +354,7 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
         ))}
       </div>
 
-      {/* Switch estado activo */}
+      {/* ─── Switch estado activo ─── */}
       <div className="gp-info-block">
         <div className="gp-info-row">
           <div style={{ flex: 1 }}>
@@ -388,7 +373,6 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
         </div>
       </div>
 
-      {/* Switch de oferta: solo se puede activar si ya hay un precio de oferta */}
       <div className="gp-info-block">
         <div className="gp-info-row">
           <div style={{ flex: 1 }}>
@@ -412,7 +396,6 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
         </div>
       </div>
 
-      {/* Switch de uso para receta: ingrediente de recetas (no se muestra en caja) */}
       <div className="gp-info-block">
         <div className="gp-info-row">
           <div style={{ flex: 1 }}>
@@ -434,7 +417,6 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
         </div>
       </div>
 
-      {/* Switch de venta: solo para ingredientes; permite volver a mostrarlos en caja */}
       {producto.usoReceta && (
         <div className="gp-info-block">
           <div className="gp-info-row">
@@ -458,15 +440,14 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
         </div>
       )}
 
-      {/* Historial — datos reales de historialStock, filtrados a este producto en este local */}
       <HistorialProducto key={producto.id} local={local} producto={producto} />
 
-      {/* Botón de acción */}
+      {/* ─── Botón de acción ─── */}
       <button className="gp-edit-btn gp-edit-btn-transfer" onClick={onTransferir}>⇄  Transferir a otro local</button>
 
       <div style={{ height: 20 }} />
 
-      {/* Mensaje flotante de confirmación */}
+      {/* ─── Mensaje flotante de confirmación ─── */}
       {confirmando && (
         <div
           className="gp-modal-overlay desktop gp-confirm-overlay"
@@ -526,7 +507,7 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
   );
 }
 
-// ─── Historial de movimientos: fila simple, click para ver todo el detalle ──
+// ─── Historial de movimientos ───
 const ETIQUETAS_TIPO_MOVIMIENTO = {
   reposicion: 'Reposición',
   transferencia: 'Transferencia',
@@ -535,8 +516,6 @@ const ETIQUETAS_TIPO_MOVIMIENTO = {
 };
 
 function formatFechaHistorial(fecha) {
-  // fecha llega como Firestore Timestamp (o null mientras el serverTimestamp
-  // todavía no se resuelve, justo después de crear el movimiento).
   if (!fecha || typeof fecha.toDate !== 'function') return 'Justo ahora';
   return fecha.toDate().toLocaleString('es-CL', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -548,12 +527,9 @@ function formatMonto(valor) {
   return '$' + Number(valor).toLocaleString('es-CL');
 }
 
-// Cuántos registros se muestran de entrada en cada historial
 const LIMITE_HISTORIAL = 5;
 
 function BotonVerTodos({ total, verTodos, onToggle }) {
-  // Con límite activo solo se leen LIMITE+1 registros: si llegan más de LIMITE
-  // es que hay más; el total exacto no se conoce hasta que se piden todos.
   if (total <= LIMITE_HISTORIAL) return null;
   return (
     <button type="button" className="gp-hist-more" onClick={onToggle}>
@@ -630,7 +606,7 @@ function ListaMovimientos({ producto, historial, cargando, verTodos, onToggleVer
   );
 }
 
-// ─── Historial de modificaciones (stock mínimo / precio) ────────────────────
+// ─── Historial de modificaciones (stock mínimo / precio) ───
 const ETIQUETAS_CAMPO_MODIFICACION = {
   stockMinimo: 'Stock mínimo',
   precioVenta: 'Precio',
@@ -705,15 +681,14 @@ function ListaModificaciones({ producto, modificaciones, cargando, verTodos, onT
   );
 }
 
-// ─── Historial con switch: movimientos | modificaciones ─────────────────────
+// ─── Historial con switch: movimientos | modificaciones ───
 function HistorialProducto({ local, producto }) {
   const [vista, setVista] = useState('movimientos');
 
-  // Movimientos: se suscribe al abrir el producto, pero solo a los LIMITE+1 más recientes
   const [movimientos, setMovimientos] = useState([]);
   const [cargandoMov, setCargandoMov] = useState(true);
-  const [cargarTodosMov, setCargarTodosMov] = useState(false); // ¿ya se pidió el historial completo?
-  const [expandidoMov, setExpandidoMov] = useState(false);     // ¿se muestra completo o solo los últimos?
+  const [cargarTodosMov, setCargarTodosMov] = useState(false);
+  const [expandidoMov, setExpandidoMov] = useState(false);
 
   useEffect(() => {
     const unsubscribe = suscribirHistorialProductoLocal(
@@ -724,7 +699,6 @@ function HistorialProducto({ local, producto }) {
     return () => unsubscribe?.();
   }, [local, producto.id, cargarTodosMov]);
 
-  // Modificaciones: no se consulta nada hasta que se abre esa pestaña por primera vez
   const [modVisitada, setModVisitada] = useState(false);
   const [modificaciones, setModificaciones] = useState([]);
   const [cargandoMod, setCargandoMod] = useState(true);
@@ -742,7 +716,7 @@ function HistorialProducto({ local, producto }) {
   }, [local, producto.id, modVisitada, cargarTodasMod]);
 
   function alternarVerTodosMov() {
-    setCargarTodosMov(true);            // la primera vez dispara la lectura completa
+    setCargarTodosMov(true);
     setExpandidoMov((v) => !v);
   }
   function alternarVerTodasMod() {
@@ -799,8 +773,7 @@ function DetalleRow({ k, v }) {
   );
 }
 
-// ─── Modal: Detalle (solo se usa en layout móvil, en desktop va en el panel) ─
-
+// ─── Modal: Detalle (móvil) ───
 export function DetalleModal({ isDesktop, visible, producto, onClose, onActualizar, onTransferir, onToggleActivo, onToggleOferta, onToggleUsoReceta, onToggleVenta, local }) {
   if (isDesktop || !visible) return null;
   return (
@@ -819,16 +792,7 @@ export function DetalleModal({ isDesktop, visible, producto, onClose, onActualiz
   );
 }
 
-// ─── Modal: Actualizar stock ──────────────────────────────────────────────────
-
-// ─── Modal: Actualizar stock (movimientos: reposición / transferencia / devolución) ──
-// El scanner y el input manual de código de barras se mantienen igual que
-// siempre. Lo que cambia es que, según el tipo de movimiento elegido, se
-// muestran solo los campos que corresponden. Ya NO existe número de lote.
-// Qué aviso corresponde (o null si el movimiento no está bloqueado) según el estado de
-// vencimiento del producto en este local y el tipo de movimiento elegido.
-//  'reposicion' / 'transferencia': vencido con stock · 'devolucion': vencido (con o sin stock)
-// Un producto POR VENCER no bloquea nada: solo genera una recomendación (ver hayRecomendacion).
+// ─── Modal: Actualizar stock ───
 function motivoBloqueo(bloqueo, tipoMovimiento) {
   if (!bloqueo || bloqueo.tipo !== 'vencido') return null;
   if (tipoMovimiento === 'devolucion') return 'devolucion';
@@ -841,9 +805,6 @@ const ESTILO_AVISO = {
   ambar: { background: '#FAEEDA', border: '1px solid #FAC775', color: '#633806' },
 };
 
-// Producto de "Uso para receta": si viene en paquetes, la Cantidad a ingresar es lo que trae
-// cada paquete × los paquetes que se ingresan. Se avisa que se puede ignorar cuando no aplica
-// (ej.: un producto que ya se compra por kilo o litro suelto).
 function AvisoStockReceta({ esFraccionable, etiqueta }) {
   return (
     <div
@@ -869,7 +830,6 @@ function AvisoStockReceta({ esFraccionable, etiqueta }) {
   );
 }
 
-// Recomendación (no bloquea) al reponer un producto que va a vencer y aún tiene stock.
 function AvisoRecomendacion({ bloqueo, producto }) {
   return (
     <div
@@ -887,7 +847,6 @@ function AvisoRecomendacion({ bloqueo, producto }) {
   );
 }
 
-// Recuadro que explica por qué el movimiento no se puede hacer (ver motivoBloqueo).
 function AvisoProductoVencido({ bloqueo, producto, motivo }) {
   const box = {
     ...ESTILO_AVISO.rojo,
@@ -931,11 +890,8 @@ export function ActualizarStockModal({
   const etiqueta = etiquetaUnidadIngreso(productoEncontrado?.unidad);
   const esFraccionable = productoEncontrado?.unidad === 'g' || productoEncontrado?.unidad === 'ml';
 
-  // Vencido con stock: no se puede reponer ni transferir hasta eliminar ese stock.
-  // Vencido (con o sin stock): no se puede devolver.
   const motivoBloqueado = motivoBloqueo(bloqueoVencido, tipoMovimiento);
   const bloqueado = Boolean(motivoBloqueado);
-  // Por vencer con stock: solo se recomienda priorizar su venta al reponer (no bloquea).
   const hayRecomendacion = tipoMovimiento === 'reposicion'
     && bloqueoVencido?.tipo === 'porVencer' && bloqueoVencido.conStock;
 
@@ -956,8 +912,6 @@ export function ActualizarStockModal({
 
         <div className="gp-or-divider">— o ingresa manualmente —</div>
 
-        {/* Mismas restricciones que el código de barras de "Registrar producto": máx. 16 caracteres,
-            solo dígitos o el formato interno GR-#### (normalizarCodigo) */}
         <FormField
           label="Código de barras"
           value={codigo}
@@ -1024,7 +978,7 @@ export function ActualizarStockModal({
           <p style={{ color: '#E24B4A', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.cantidad}</p>
         )}
 
-        {/* ── Reposición: proveedor + fecha de vencimiento ── */}
+        {/* ─── Reposición: proveedor + fecha de vencimiento ─── */}
         {tipoMovimiento === 'reposicion' && (
           <>
             <div className="gp-form-group">
@@ -1032,7 +986,6 @@ export function ActualizarStockModal({
               <select className="gp-form-input" value={proveedorId} onChange={(e) => setProveedorId(e.target.value)}>
                 <option value="">Selecciona un proveedor...</option>
                 {(() => {
-                  // Arriba, los proveedores que ya repusieron ESTE producto en este local; abajo, el resto.
                   const idsSugeridos = new Set(productoEncontrado?.idsProveedores ?? []);
                   const porNombre = (a, b) => nombreProveedor(a).localeCompare(nombreProveedor(b), 'es');
                   const sugeridos = proveedores.filter((p) => idsSugeridos.has(p.id)).sort(porNombre);
@@ -1076,7 +1029,7 @@ export function ActualizarStockModal({
           </>
         )}
 
-        {/* ── Transferencia: local destino ── */}
+        {/* ─── Transferencia: local destino ─── */}
         {tipoMovimiento === 'transferencia' && (
           <div className="gp-form-group">
             <label className="gp-form-label">Local destino *</label>
@@ -1116,14 +1069,7 @@ export function ActualizarStockModal({
   );
 }
 
-// ─── Modal: Registrar producto (en este local) ──────────────────────────────
-// Ya NO crea un producto nuevo "desde cero": el nombre, categoría, código de
-// barras y unidad de medida viven en el nodo GLOBAL de productos (ver
-// DetalleModals > ModalRegistrarProductoGlobal). Acá solo se busca/selecciona
-// ese producto global y se completa la info que es propia de ESTE local:
-// stock mínimo y precio de venta. El stock actual siempre parte en 0.
-
-// Fila "título + descripción a la izquierda, interruptor on/off a la derecha", centrada en vertical.
+// ─── Modal: Registrar producto (en este local) ───
 function FilaSwitch({ titulo, descripcion, checked, onChange, disabled = false }) {
   return (
     <div
@@ -1181,7 +1127,6 @@ export function RegistrarModal({
               type="text"
               value={codigo}
               onChange={(e) => {
-                // dígitos (comerciales) o formato GR-0000 (a granel)
                 const v = e.target.value.toUpperCase();
                 setCodigo(v.startsWith('G') ? v.replace(/[^GR\d-]/g, '') : v.replace(/\D/g, ''));
               }}
@@ -1328,8 +1273,7 @@ export function RegistrarModal({
   );
 }
 
-// ─── Modal: Transferir a otro local ───────────────────────────────────────────
-
+// ─── Modal: Transferir a otro local ───
 export function TransferirModal({
   isDesktop, visible, onClose, onConfirmar,
   producto, cantidad, setCantidad, local, setLocal,

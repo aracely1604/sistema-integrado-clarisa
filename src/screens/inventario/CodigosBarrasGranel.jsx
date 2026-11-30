@@ -8,13 +8,13 @@ import { svgCode128 } from './code128';
 import { esCodigoGranel } from './codigoBarraUtils';
 import '../../css/CodigosBarrasGranel.css';
 
-// ─── Constantes ───────────────────────────────────────────────────────────────
+// ─── Constantes ───
 const COPIAS_MAX = 50;
 
 const NOMBRE_UNIDAD = { g: 'Kilogramos', ml: 'Litros' };
 const VENTA_POR     = { g: 'Venta por kg', ml: 'Venta por lt' };
 
-// ─── Preparación del código ───────────────────────────────────────────────────
+// ─── Preparación del código ───
 function prepararCodigo(codigo) {
   const c = String(codigo ?? '').trim();
   if (esCodigoGranel(c)) {
@@ -32,7 +32,7 @@ const escaparHtml = (texto) =>
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
 
-// ─── Documento de impresión ───────────────────────────────────────────────────
+// ─── Documento de impresión ───
 function construirDocumentoImpresion(items, formato) {
   const etiquetas = items.map((p) => `
     <div class="etiqueta">
@@ -67,7 +67,7 @@ function construirDocumentoImpresion(items, formato) {
 <body><div class="hoja">${etiquetas}</div></body></html>`;
 }
 
-// ─── Componente ───────────────────────────────────────────────────────────────
+// ─── Componente ───
 export default function CodigosBarrasGranel() {
   const [productos, setProductos] = useState([]);
   const [cargando, setCargando]   = useState(true);
@@ -153,7 +153,7 @@ export default function CodigosBarrasGranel() {
         imprime la etiqueta y pégala en el producto o en su estante para escanearlo en caja.
       </p>
 
-      {/* Opciones de impresión */}
+      {/* ─── Opciones de impresión ─── */}
       <div className="cbg-opciones">
         <div className="cbg-campo">
           <label htmlFor="cbg-formato">Formato</label>
@@ -176,7 +176,7 @@ export default function CodigosBarrasGranel() {
         </div>
       </div>
 
-      {/* Búsqueda */}
+      {/* ─── Búsqueda ─── */}
       <div className="cbg-busqueda">
         <FiSearch size={14} />
         <input

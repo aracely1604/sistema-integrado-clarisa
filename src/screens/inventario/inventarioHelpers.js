@@ -1,7 +1,7 @@
 import { HOY_IDX } from './inventarioData';
 import { DIAS_VENCIMIENTO_MAX, DIAS_CRITICO } from '../../models/VencimientoConfig';
 
-// ─── Stock ────────────────────────────────────────────────────────────────────
+// ─── Stock ───
 export function getLevel(item) {
   if (item.qty <= 0)          return 'out';
   if (item.qty <= item.min)   return 'critical';
@@ -13,7 +13,7 @@ export function getPct(item) {
   return Math.min(100, Math.round((item.qty / item.max) * 100));
 }
 
-// ─── Vencimiento ──────────────────────────────────────────────────────────────
+// ─── Vencimiento ───
 export { DIAS_VENCIMIENTO_MAX, DIAS_CRITICO };
 
 export function getVencLevel(dias) {
@@ -22,7 +22,7 @@ export function getVencLevel(dias) {
   return 'warning';
 }
 
-// ─── Precios ──────────────────────────────────────────────────────────────────
+// ─── Precios ───
 export function formatearPrecio(valor) {
   return `$${Math.round(Number(valor) || 0).toLocaleString('es-CL')}`;
 }
@@ -33,7 +33,7 @@ export function formatearPrecioCorto(valor) {
   return formatearPrecio(n);
 }
 
-// ─── Proveedores y fechas ─────────────────────────────────────────────────────
+// ─── Proveedores y fechas ───
 export function getInitials(nombre) {
   return nombre.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }

@@ -5,7 +5,7 @@ import { DIAS, HOY_IDX } from './inventarioData';
 import { getLevel, getPct, getVencLevel } from './inventarioHelpers';
 import '../../css/AlertCards.css';
 
-// ─── Stock Alert Card ─────────────────────────────────────────────────────────
+// ─── Stock Alert Card ───
 export function StockAlertCard({ item, onVerDetalle, compact = false }) {
   const level       = getLevel(item);
   const pct         = getPct(item);
@@ -54,7 +54,7 @@ export function StockAlertCard({ item, onVerDetalle, compact = false }) {
   );
 }
 
-// ─── Vencimiento Card ──────────────────────────────────────────────────────────
+// ─── Vencimiento Card ───
 export function VencimientoCard({ item, onVerDetalle, compact = false }) {
   const level      = getVencLevel(item.vence);
   const isCritical = level === 'critical';
@@ -105,7 +105,7 @@ export function VencimientoCard({ item, onVerDetalle, compact = false }) {
   );
 }
 
-// ─── Proveedor Card ────────────────────────────────────────────────────────────
+// ─── Proveedor Card ───
 export function ProveedorCard({ proveedor, onVerDetalle, compact = false }) {
   const visitaHoy = proveedor.dias.includes(HOY_IDX);
 
@@ -156,7 +156,7 @@ export function ProveedorCard({ proveedor, onVerDetalle, compact = false }) {
   );
 }
 
-// ─── Calendario semanal ────────────────────────────────────────────────────────
+// ─── Calendario semanal ───
 const DIAS_SEMANA_CAL = [
   { idx: 1, label: 'Lun' }, { idx: 2, label: 'Mar' }, { idx: 3, label: 'Mié' },
   { idx: 4, label: 'Jue' }, { idx: 5, label: 'Vie' }, { idx: 6, label: 'Sáb' }, { idx: 0, label: 'Dom' },
@@ -196,7 +196,7 @@ export function CalendarioSemanal({ proveedores, onDiaPress, compact = false }) 
   );
 }
 
-// ─── Producto reciente card ───────────────────────────────────────────────────
+// ─── Producto reciente card ───
 export function ProductoRecienteCard({ item }) {
   return (
     <div className="inv-prc-card">

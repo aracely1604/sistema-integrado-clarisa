@@ -1,7 +1,7 @@
 import { FiSlash, FiInfo, FiChevronRight, FiAlertTriangle, FiCheckCircle } from 'react-icons/fi';
 import { getLevel, getVencLevel, formatearPrecio } from './inventarioHelpers';
 
-// ─── Subsección ───────────────────────────────────────────────────────────────
+// ─── Subsección ───
 export function Subseccion({ titulo, cantidad, color, textoVacio, claseLista = 'div-list-gap', children }) {
   return (
     <div style={{ marginTop: 14 }}>
@@ -22,7 +22,7 @@ export function Subseccion({ titulo, cantidad, color, textoVacio, claseLista = '
   );
 }
 
-// ─── Fila de stock con vencimiento ────────────────────────────────────────────
+// ─── Fila de stock con vencimiento ───
 export function FilaStockConVencimiento({ vencido, onAbrir, children }) {
   const c = vencido
     ? { bg: '#FCEBEB', border: '#F5A6A6', text: '#791F1F', Icono: FiSlash, label: 'Reposición no disponible' }
@@ -49,7 +49,7 @@ export function FilaStockConVencimiento({ vencido, onAbrir, children }) {
   );
 }
 
-// ─── Título con ayuda ─────────────────────────────────────────────────────────
+// ─── Título con ayuda ───
 export function TituloConAyuda({ titulo, className = 'div-section-label' }) {
   return (
     <div>
@@ -61,7 +61,7 @@ export function TituloConAyuda({ titulo, className = 'div-section-label' }) {
   );
 }
 
-// ─── Resumen de estado del local ──────────────────────────────────────────────
+// ─── Resumen de estado del local ───
 export function resumenEstadoLocal(stockLocal, vencLocal) {
   const nCriticos  = stockLocal.filter(i => ['critical', 'out'].includes(getLevel(i))).length;
   const nBajos     = stockLocal.filter(i => getLevel(i) === 'low').length;
@@ -88,9 +88,7 @@ export function resumenEstadoLocal(stockLocal, vencLocal) {
   return { ...base, detalle };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Métricas: valor en riesgo y ofertas activas
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── Métricas: valor en riesgo y ofertas activas ───
 export function resumenMetricasLocal(vencLocal, ofertasActivas) {
   const valorDe = (i) => (Number(i.precioVenta) || 0) * (Number(i.qty) || 0);
   const suma = (lista) => lista.reduce((acc, i) => acc + valorDe(i), 0);
@@ -192,9 +190,7 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Recetas: cuántas se pueden preparar, ingrediente limitante e ingrediente clave
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── Recetas: preparables, ingrediente limitante e ingrediente clave ───
 export const textoUnidades = (n) => `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
 
 export function colorPreparables(n) {

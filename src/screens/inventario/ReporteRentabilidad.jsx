@@ -32,10 +32,7 @@ import {
   formatStock,
 } from './gestionProductosData';
 
-// ----------------------------------------------------
-// FECHAS
-// ----------------------------------------------------
-
+// ─── Fechas ───
 const obtenerFechaLocal = () => {
   const fecha = new Date();
   const año = fecha.getFullYear();
@@ -69,10 +66,7 @@ const MESES = [
   { numero: '12', nombre: 'Diciembre' },
 ];
 
-// ----------------------------------------------------
-// FORMATOS
-// ----------------------------------------------------
-
+// ─── Formatos ───
 const formatoPesos = (valor) =>
   new Intl.NumberFormat('es-CL', {
     style: 'currency',
@@ -98,10 +92,7 @@ const recortar = (texto, max = 10) =>
 
 const claseValor = (valor) => (valor < 0 ? 'valor-negativo' : 'valor-positivo');
 
-// ----------------------------------------------------
-// TOOLTIP
-// ----------------------------------------------------
-
+// ─── Tooltip ───
 function TooltipReporte({ active, payload, label, formato = formatoPesos }) {
   if (!active || !payload || !payload.length) return null;
 
@@ -117,19 +108,16 @@ function TooltipReporte({ active, payload, label, formato = formatoPesos }) {
   );
 }
 
-// ====================================================
-// COMPONENTE
-// ====================================================
-
+// ─── Componente ───
 export default function ReporteRentabilidad({ activeLocal, localLabels }) {
-  // ---------------- estados de filtros ----------------
+  // ─── Estados de filtros ───
   const [periodo, setPeriodo] = useState('Diario');
   const [fecha, setFecha] = useState(obtenerFechaLocal());
   const [semana, setSemana] = useState(obtenerSemanaActual());
   const [mesSeleccionado, setMesSeleccionado] = useState(String(new Date().getMonth() + 1));
   const [añoSeleccionado, setAñoSeleccionado] = useState(String(new Date().getFullYear()));
 
-  // ---------------- datos ----------------
+  // ─── Datos ───
   const [productosGlobales, setProductosGlobales] = useState([]);
   const [productosLocal, setProductosLocal] = useState([]);
   const [movimientos, setMovimientos] = useState([]);
@@ -153,10 +141,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
     }
   };
 
-  // ----------------------------------------------------
-  // CARGA DE DATOS
-  // ----------------------------------------------------
-
+  // ─── Carga de datos ───
   useEffect(() => {
     const cancelar = suscribirProductosGlobales(setProductosGlobales);
     return () => cancelar?.();
@@ -200,10 +185,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
     return () => { cancelado = true; };
   }, [activeLocal, rango, rangoValido]);
 
-  // ----------------------------------------------------
-  // CÁLCULOS
-  // ----------------------------------------------------
-
+  // ─── Cálculos ───
   const infoProductos = useMemo(() => {
     const globalesPorId = new Map(productosGlobales.map((p) => [p.id, p]));
     return new Map(productosLocal.map((lp) => {
@@ -250,10 +232,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
       venta: f.precioVenta,
     }));
 
-  // ----------------------------------------------------
-  // DESCARGA PDF
-  // ----------------------------------------------------
-
+  // ─── Descarga PDF ───
   const descargarReporte = () => {
     const doc = new jsPDF();
     const nombreLocal = local;
@@ -263,7 +242,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
     const grisTexto = [75, 85, 99];
     const grisBorde = [229, 231, 235];
 
-    // Encabezado
     doc.setTextColor(31, 41, 55);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(21);
@@ -274,7 +252,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
     doc.setTextColor(107, 114, 128);
     doc.text('Estimación a partir de costos de reposición, transferencias y mermas', 14, 24);
 
-    // Local y período
     doc.setTextColor(...grisTexto);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
@@ -287,7 +264,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
     if (periodo === 'Semanal') doc.text(`Semana: ${semana}`, 14, 60);
     if (periodo === 'Mensual') doc.text(`Mes: ${mesSeleccionado}/${añoSeleccionado}`, 14, 60);
 
-    // Tarjetas
     const dibujarTarjetas = (items, y, alto) => {
       const ancho = 43;
       const espacio = 5;
@@ -317,7 +293,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
       { titulo: 'MARGEN', valor: `${totales.margen.toFixed(1)}%` },
     ], 70, 27);
 
-    // Desglose de costos
     doc.setTextColor(31, 41, 55);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
@@ -330,7 +305,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
       { titulo: 'MERMAS', valor: formatoPesos(totales.costoMerma) },
     ], 112, 22);
 
-    // Tabla
     doc.setTextColor(31, 41, 55);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
@@ -379,7 +353,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
       },
     });
 
-    // Resumen final
     const alturaPagina = doc.internal.pageSize.height;
     let resumenY = (doc.lastAutoTable?.finalY || 160) + 14;
     if (resumenY + 50 > alturaPagina - 20) {
@@ -405,7 +378,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
     doc.text(`Margen: ${totales.margen.toFixed(1)}%`, 120, resumenY + 14);
     doc.text(`Retorno sobre el gasto: ${totales.roi.toFixed(1)}%`, 120, resumenY + 21);
 
-    // Notas
     doc.setTextColor(107, 114, 128);
     doc.setFontSize(7.5);
     const nota = doc.splitTextToSize(
@@ -424,7 +396,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
       );
     }
 
-    // Pie de página
     doc.setDrawColor(...grisBorde);
     doc.line(14, alturaPagina - 18, 196, alturaPagina - 18);
     doc.setTextColor(107, 114, 128);
@@ -432,7 +403,6 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
     doc.text(`Reporte generado el ${new Date().toLocaleDateString('es-CL')}`, 14, alturaPagina - 10);
     doc.text(local, 196, alturaPagina - 10, { align: 'right' });
 
-    // Nombre del archivo
     const nombreLocalArchivo = local
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -447,14 +417,11 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
     doc.save(`Rentabilidad_${nombreLocalArchivo}_${periodoArchivo}.pdf`);
   };
 
-  // ====================================================
-  // RENDER
-  // ====================================================
-
+  // ─── Render ───
   return (
     <div className="reporte-rentabilidad">
 
-      {/* ENCABEZADO */}
+      {/* ─── Encabezado ─── */}
       <div className="reporte-header">
         <div>
           <span className="reporte-subtitulo">Reporte de inventario</span>
@@ -472,7 +439,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
         </button>
       </div>
 
-      {/* FILTROS */}
+      {/* ─── Filtros ─── */}
       <div className="reporte-filtros">
 
         <div className="filtro-grupo">
@@ -522,7 +489,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
 
       </div>
 
-      {/* AVISOS */}
+      {/* ─── Avisos ─── */}
       {error && <div className="reporte-aviso reporte-aviso-error">{error}</div>}
 
       {totales.productosIncompletos > 0 && (
@@ -535,7 +502,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
         </div>
       )}
 
-      {/* KPIs */}
+      {/* ─── KPIs ─── */}
       <div className="kpi-grid">
 
         <div className="kpi-card kpi-ventas">
@@ -564,7 +531,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
 
       </div>
 
-      {/* DESGLOSE DE COSTOS */}
+      {/* ─── Desglose de costos ─── */}
       <div className="kpi-grid kpi-grid-desglose">
 
         <div className="kpi-card">
@@ -608,7 +575,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
 
       {!cargando && validas.length > 0 && (
         <>
-          {/* GRÁFICOS */}
+          {/* ─── Gráficos ─── */}
           <div className="reportes-graficos">
 
             <div className="grafico-card">
@@ -657,7 +624,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
 
           </div>
 
-          {/* PRODUCTOS DESTACADOS */}
+          {/* ─── Productos destacados ─── */}
           <div className="destacados-grid">
 
             {productoMasRentable && (
@@ -682,7 +649,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
 
           </div>
 
-          {/* EVOLUCIÓN */}
+          {/* ─── Evolución ─── */}
           <div className="grafico-card grafico-evolucion">
             <div className="grafico-header">
               <div>
@@ -714,7 +681,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
         </>
       )}
 
-      {/* TABLA */}
+      {/* ─── Tabla ─── */}
       {!cargando && filas.length > 0 && (
         <div className="tabla-reporte tabla-ancha">
 

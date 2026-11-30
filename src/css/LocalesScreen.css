@@ -1,8 +1,5 @@
 /* ==========================
    MODAL DE HORARIOS DE LOCALES
-   (usa .modal-backdrop, .modal-card, .modal-head, .modal-actions,
-   .icon-btn, .btn, .hint, .eyebrow, .form-grid, .field
-   definidos en Portal.css)
 ========================== */
 
 .locales-modal {
@@ -76,8 +73,6 @@
   color: white;
 }
 
-/* El form-grid (hora de inicio / duración) reutiliza el estilo de Portal.css,
-   pero acá lo alineamos a la izquierda ya que el modal es de texto centrado. */
 .locales-modal .form-grid {
   text-align: left;
 }

@@ -1,4 +1,4 @@
-// ─── Catálogo de ingredientes ─────────────────────────────────────────────────
+// ─── Catálogo de ingredientes ───
 export const INGREDIENTES_DB = [
   { nombre: 'Papa', tipo: 'peso' },
   { nombre: 'Pollo', tipo: 'peso' },
@@ -26,7 +26,7 @@ export const INGREDIENTES_DB = [
   { nombre: 'Agua', tipo: 'volumen' },
 ];
 
-// ─── Unidades por tipo ────────────────────────────────────────────────────────
+// ─── Unidades por tipo ───
 export const UNIDADES_POR_TIPO = {
   peso: ['g', 'kg'],
   volumen: ['ml', 'L'],
@@ -39,7 +39,7 @@ export const UNIDAD_DEFAULT_POR_TIPO = {
   unidad: 'un',
 };
 
-// ─── Equivalencias ────────────────────────────────────────────────────────────
+// ─── Equivalencias ───
 export const EQUIVALENCIAS = {
   Papa: 150,
   Tomate: 180,
@@ -48,7 +48,7 @@ export const EQUIVALENCIAS = {
   Lechuga: 300,
 };
 
-// ─── Categorías de recetas ────────────────────────────────────────────────────
+// ─── Categorías de recetas ───
 export const CATEGORIAS_RECETAS = [
   { nombre: 'Papas y frituras', items: ['Papas fritas', 'Papas con pollo', 'Salchipapas', 'Nuggets con papas'] },
   { nombre: 'Pollo', items: ['Pollo frito', 'Pollo al plato', 'Pollo con papas', 'Pollo con arroz'] },
@@ -60,11 +60,10 @@ export const CATEGORIAS_RECETAS = [
   { nombre: 'Bebidas frías', items: ['Jugos', 'Batidos', 'Café frío'] },
 ];
 
-// ─── Recetas iniciales ────────────────────────────────────────────────────────
+// ─── Recetas iniciales ───
 export const RECETAS_INICIALES = [];
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
+// ─── Helpers ───
 export function getIngredienteMeta(nombre) {
   return INGREDIENTES_DB.find((i) => i.nombre === nombre) || { tipo: 'peso' };
 }

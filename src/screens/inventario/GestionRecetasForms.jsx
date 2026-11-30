@@ -3,13 +3,11 @@ import { productosDisponiblesParaIngrediente, calcularProduccionEstimada } from 
 import { suscribirModificacionesReceta, leerStockBase } from '../../controllers/HistorialRecetaControl';
 import { formatStock } from './gestionProductosData';
 
-// ─── Helpers de presentación ─────────────────────────────────────────────────
-
+// ─── Helpers de presentación ───
 const unidadesTxt = (n) => `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
 const inicial = (nombre) => (nombre || '?').trim().charAt(0).toUpperCase();
 
-// ─── Campo de formulario reutilizable ────────────────────────────────────────
-
+// ─── Campo de formulario reutilizable ───
 export function FormField({ label, value, onChangeText, placeholder, type = 'text', min }) {
   return (
     <div className="rec-form-group">
@@ -27,8 +25,7 @@ export function FormField({ label, value, onChangeText, placeholder, type = 'tex
   );
 }
 
-// ─── Envoltorio genérico de modal (overlay + sheet, responsive) ─────────────
-
+// ─── Envoltorio genérico de modal ───
 function ModalShell({ isDesktop, onClose, title, children, showHandle = true }) {
   return (
     <div className={`rec-modal-overlay${isDesktop ? ' desktop' : ''}`} onClick={onClose}>
@@ -44,8 +41,7 @@ function ModalShell({ isDesktop, onClose, title, children, showHandle = true }) 
   );
 }
 
-// ─── Dropdown genérico ───────────────────────────────────────────────────────
-
+// ─── Dropdown genérico ───
 export function DropdownPicker({ label, titulo, valor, opciones, onSeleccionar, placeholder }) {
   const [visible, setVisible] = useState(false);
   return (
@@ -92,7 +88,7 @@ export function DropdownPicker({ label, titulo, valor, opciones, onSeleccionar, 
   );
 }
 
-// ─── Selector de receta global (paso 1 del flujo "Nueva receta") ───────────
+// ─── Selector de receta global ───
 export function SelectorRecetaGlobal({ visible, isDesktop, recetas, busqueda, setBusqueda, onSeleccionar, onCerrar }) {
   if (!visible) return null;
 
@@ -134,7 +130,7 @@ export function SelectorRecetaGlobal({ visible, isDesktop, recetas, busqueda, se
   );
 }
 
-// ─── Formulario de asignación: producto local por ingrediente + precio ──────
+// ─── Formulario de asignación ───
 export function FormAsignacionReceta({
   visible, isDesktop, recetaGlobal, productosLocal,
   asignacion, setAsignacion, errores, onGuardar, onCerrar, guardando,
@@ -254,8 +250,7 @@ export function FormAsignacionReceta({
   );
 }
 
-// ─── Helpers del detalle ─────────────────────────────────────────────────────
-
+// ─── Helpers del detalle ───
 const money = (v) => '$' + Number(v).toLocaleString('es-CL');
 
 function stockTexto(producto) {
@@ -270,8 +265,7 @@ function formatFechaHistorial(fecha) {
   });
 }
 
-// ─── Tarjeta numérica editable con botón ✎ al lado (igual que en productos) ───
-
+// ─── Tarjeta numérica editable ───
 function StatEditable({ label, value, sub, editando, cambiado, draft, setDraft, onToggle }) {
   return (
     <div className={`rec-stat-card rec-stat-editable${editando ? ' editing' : ''}${cambiado ? ' changed' : ''}`}>
@@ -307,8 +301,7 @@ function StatEditable({ label, value, sub, editando, cambiado, draft, setDraft, 
   );
 }
 
-// ─── Tarjeta de un ingrediente en el detalle ────────────────────────────────
-
+// ─── Tarjeta de un ingrediente en el detalle ───
 function IngredienteItem({
   ing, nombreProducto, stockTxt, sinAsignar, posibles, maxPosibles, esLimitante,
   cambiado, puedeEditar, abierto, opciones, onToggle, onElegir,
@@ -336,7 +329,7 @@ function IngredienteItem({
         </div>
       </div>
 
-      {/* Producto asignado = selector desplegable */}
+      {/* ─── Producto asignado ─── */}
       <button
         type="button"
         className={`rec-ing-select${abierto ? ' open' : ''}${sinAsignar ? ' missing' : ''}`}
@@ -407,8 +400,7 @@ function IngredienteItem({
   );
 }
 
-// ─── Mensaje flotante de confirmación (mismo patrón que productos) ───────────
-
+// ─── Mensaje flotante de confirmación ───
 function ConfirmarCambios({ titulo, sub, filas, error, guardando, onCancelar, onConfirmar }) {
   return (
     <div
@@ -448,8 +440,7 @@ function ConfirmarCambios({ titulo, sub, filas, error, guardando, onCancelar, on
   );
 }
 
-// ─── Historial de modificaciones (precio / productos de los ingredientes) ────
-
+// ─── Historial de modificaciones ───
 const LIMITE_HISTORIAL = 5;
 
 function DetalleRow({ k, v }) {
@@ -562,8 +553,7 @@ function HistorialReceta({ local, receta }) {
   );
 }
 
-// ─── Contenido de detalle (compartido entre panel desktop y modal móvil) ────
-
+// ─── Contenido de detalle ───
 export function DetalleContenido({
   receta, asignacion, productosLocal, local,
   onGuardarCambios, onEditar, onToggleActiva,
@@ -726,7 +716,7 @@ export function DetalleContenido({
 
   return (
     <>
-      {/* Hero: cuántas unidades se pueden preparar */}
+      {/* ─── Unidades preparables ─── */}
       <div className={`rec-hero ${heroNivel}`}>
         <div className="rec-hero-label">Se pueden preparar</div>
         {asignacion ? (
@@ -753,7 +743,7 @@ export function DetalleContenido({
         )}
       </div>
 
-      {/* Stats: precio editable (✎) + asignados */}
+      {/* ─── Stats ─── */}
       <div className="rec-stats-grid two">
         {asignacion ? (
           <StatEditable
@@ -779,7 +769,7 @@ export function DetalleContenido({
         </div>
       </div>
 
-      {/* Guardar cambios de precio */}
+      {/* ─── Guardar cambios de precio ─── */}
       {asignacion && (
         <button
           type="button"
@@ -791,7 +781,7 @@ export function DetalleContenido({
         </button>
       )}
 
-      {/* Ingredientes */}
+      {/* ─── Ingredientes ─── */}
       <div className="rec-section-head">
         <span>Ingredientes</span>
         <span>por 1 unidad</span>
@@ -826,7 +816,7 @@ export function DetalleContenido({
         ))}
       </div>
 
-      {/* Confirmar cambios en la asignación */}
+      {/* ─── Confirmar cambios en la asignación ─── */}
       {asignacion ? (
         <button
           type="button"
@@ -844,7 +834,7 @@ export function DetalleContenido({
 
       <div style={{ height: 8 }} />
 
-      {/* Switch activa / desactivada */}
+      {/* ─── Switch activa / desactivada ─── */}
       {asignacion && (
         <div className="rec-info-block">
           <div className="rec-info-row">
@@ -865,7 +855,7 @@ export function DetalleContenido({
         </div>
       )}
 
-      {/* Historial de modificaciones */}
+      {/* ─── Historial de modificaciones ─── */}
       {asignacion && <HistorialReceta key={receta.id} local={local} receta={receta} />}
 
       <div style={{ height: 20 }} />
@@ -885,8 +875,7 @@ export function DetalleContenido({
   );
 }
 
-// ─── Modal: Detalle (solo se usa en layout móvil) ───────────────────────────
-
+// ─── Modal: Detalle (móvil) ───
 export function DetalleModal({
   isDesktop, visible, receta, asignacion, productosLocal, local,
   onClose, onGuardarCambios, onEditar, onToggleActiva,

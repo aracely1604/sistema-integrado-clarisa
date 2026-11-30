@@ -1,9 +1,7 @@
 import { FiShoppingBag } from 'react-icons/fi';
 import '../../css/DesktopVentasView.css';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// VISTA DESKTOP · MODO VENTAS
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── VISTA DESKTOP · MODO VENTAS ───
 export default function DesktopVentasView() {
   return (
     <div className="dvv-wrap">

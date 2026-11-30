@@ -11,21 +11,7 @@ import {
   unidadBaseDesdeUnidadMedida, convertirACantidadBase, etiquetaUnidadIngreso,
 } from './gestionProductosData';
 
-// Flujo que se abre justo después de crear un producto global:
-// Si el usuario tiene UN solo local (cajero, o supervisor con un local) se salta el selector:
-// tras "Aceptar" va directo al formulario de ese local.
-//  1) "creado":      confirma que el producto fue creado (y con qué código) → Aceptar
-//  2) "selector":    elige en qué locales registrarlo (o "Ahora no")
-//  3) "formularios": un formulario por local elegido, todos visibles a la vez
-//                    (stock mínimo, precio y uso en receta propios de cada local)
-//  3b) "reposicion": tras registrar, una card por local con el formulario de reposición
-//                    (proveedor, cantidad, vencimiento y costo total); se puede omitir
-//  4) "listo":       mensaje "se asignó a ..." con botón Aceptar
-// Al terminar (o cancelar en cualquier paso) llama a onTerminar() y el modal
-// "Registrar producto" queda otra vez disponible.
-
-// Estilos propios: este flujo vive fuera del contenedor de Gestión de productos, así que no
-// puede depender de las variables --gp-*. Usa las --c-* del tema del layout (con respaldo).
+// ─── Estilos ───
 const CSS = `
 .rel-overlay { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center;
   padding: 20px; background: rgba(0, 0, 0, 0.5); }
@@ -72,23 +58,22 @@ const CSS = `
 .rel-chip-on { background: var(--c-btnBg, #1B1B1B); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, #1B1B1B); }
 `;
 
+// ─── Estado inicial ───
 const ESTADO_INICIAL = {
   stockMinimo: '', precioVenta: '', precioOferta: '', usoReceta: false, venta: false, errors: {}, estado: 'pendiente',
-  // Reposición (paso posterior al registro)
   reposProveedor: '', reposCantidad: '', reposVence: '', reposCosto: '', reposErrors: {}, reposEstado: 'pendiente',
 };
 
-// Fecha local (no UTC) en formato AAAA-MM-DD, para el min/max del <input type="date">.
+// ─── Fechas ───
 const aISOLocal = (f) =>
   `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
 const hoyISO = () => aISOLocal(new Date());
 const maxVencISO = () => { const f = new Date(); f.setFullYear(f.getFullYear() + 10); return aISOLocal(f); };
 
-// Una card de reposición está "vacía" (se omite) si no se tocó ningún campo.
+// ─── Utilidades de reposición ───
 const reposVacia = (d) =>
   [d.reposProveedor, d.reposCantidad, d.reposVence, d.reposCosto].every((v) => String(v).trim() === '');
 
-// El controller devuelve errores con sus propios nombres de campo; se traducen a los de la card.
 const ERRORES_REPOS = { cantidad: 'cantidad', proveedorId: 'proveedor', fechaVencimiento: 'vence', valorUnitario: 'costo', general: 'general' };
 function traducirErroresRepos(errores) {
   const salida = {};
@@ -96,6 +81,7 @@ function traducirErroresRepos(errores) {
   return salida;
 }
 
+// ─── Componente ───
 export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
   const { usuario } = useAuth();
   const localesUsuario = localesAsignados(usuario?.localAsignado || usuario?.local);
@@ -103,11 +89,11 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
 
   const [paso, setPaso]           = useState('creado');
   const [elegidos, setElegidos]   = useState([]);
-  const [porLocal, setPorLocal]   = useState({});   // { [local]: { stockMinimo, precioVenta, usoReceta, errors, estado } }
+  const [porLocal, setPorLocal]   = useState({});
   const [guardando, setGuardando] = useState(false);
-  const [proveedoresPorLocal, setProveedoresPorLocal] = useState({});  // { [local]: ProveedorModel[] activos }
+  const [proveedoresPorLocal, setProveedoresPorLocal] = useState({});
 
-  // En el paso de reposición se cargan (en vivo) los proveedores activos de cada local elegido.
+  // ─── Proveedores por local ───
   useEffect(() => {
     if (paso !== 'reposicion') return undefined;
     const cancelar = elegidos.map((local) =>
@@ -120,7 +106,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
 
   if (!producto) return null;
 
-  // Un solo local (cajero, o supervisor con uno): no hay nada que elegir.
+  // ─── Datos del producto y del local ───
   const unSoloLocal = localesDisponibles.length === 1;
 
   const unidadBase     = unidadBaseDesdeUnidadMedida(producto.unidadMedida);
@@ -131,6 +117,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
   const actualizarLocal = (local, cambios) =>
     setPorLocal((prev) => ({ ...prev, [local]: { ...(prev[local] ?? ESTADO_INICIAL), ...cambios } }));
 
+  // ─── Navegación entre pasos ───
   function continuarDesdeCreado() {
     if (unSoloLocal) {
       setElegidos([localesDisponibles[0]]);
@@ -144,20 +131,21 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
     setElegidos((prev) => (prev.includes(local) ? prev.filter((l) => l !== local) : [...prev, local]));
   }
 
+  // ─── Registro en locales ───
   async function guardarTodos() {
     setGuardando(true);
     let fallo = false;
     for (const local of elegidos) {
       const d = datosLocal(local);
-      if (d.estado === 'ok') continue;               // ya guardado en un intento anterior
+      if (d.estado === 'ok') continue;
       actualizarLocal(local, { estado: 'guardando', errors: {} });
       try {
         await crearProductoEnLocal(local, producto.id, {
           stockMinimo: convertirACantidadBase(d.stockMinimo, unidadBase),
           precioVenta: d.precioVenta,
-          oferta: d.precioOferta,     // opcional; la oferta nace desactivada
+          oferta: d.precioOferta,
           usoReceta: d.usoReceta,
-          venta: d.venta,             // solo cuenta si es de uso para receta
+          venta: d.venta,
         });
         actualizarLocal(local, { estado: 'ok' });
       } catch (err) {
@@ -169,10 +157,10 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
       }
     }
     setGuardando(false);
-    if (!fallo) setPaso('reposicion');   // todos los locales quedaron registrados → reposición
+    if (!fallo) setPaso('reposicion');
   }
 
-  // Reposición: las cards sin ningún campo tocado se omiten; las demás se validan completas.
+  // ─── Registro de reposiciones ───
   const hayReposicion = elegidos.some((l) => !reposVacia(datosLocal(l)));
 
   async function guardarReposiciones() {
@@ -206,8 +194,8 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
           tipoMovimiento: 'reposicion',
           cantidad: cantidadBase,
           proveedorId: d.reposProveedor,
-          fechaVencimiento: d.reposVence,                       // AAAA-MM-DD; el controller la normaliza
-          valorUnitario: Number(d.reposCosto) / cantidadBase,   // costo total ÷ cantidad (unidad base)
+          fechaVencimiento: d.reposVence,
+          valorUnitario: Number(d.reposCosto) / cantidadBase,
           usuario,
         });
         actualizarLocal(local, { reposEstado: 'ok' });
@@ -225,7 +213,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
     if (!fallo) setPaso('listo');
   }
 
-  // "Comida Rápida", "Comida Rápida y Almacén", "Comida Rápida, Almacén y Cafetería"
+  // ─── Utilidades de presentación ───
   function listarLocales(locales) {
     const nombres = locales.map((l) => LOCAL_LABELS[l] ?? l);
     if (nombres.length <= 1) return nombres.join('');
@@ -241,10 +229,8 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
     </div>
   );
 
-  // ── 1) Producto creado ──
+  // ─── Paso 1: producto creado ───
   if (paso === 'creado') {
-    // Código de barras dibujado: los internos (GR-####) en Code 128; los comerciales con su propia
-    // simbología (EAN-13, UPC-A o EAN-8); cualquier otro código cae a Code 128 si es posible.
     const codigo = producto.codigoBarra;
     let svgBarras = null;
     try {
@@ -266,7 +252,6 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
             {producto.codigoBarra}
           </p>
           {svgBarras && (
-            // Ambos SVG se generan solo a partir del código ya validado: seguros como HTML
             <div
               style={{ width: 240, maxWidth: '100%', margin: '10px auto 0', background: '#fff', borderRadius: 6, overflow: 'hidden' }}
               dangerouslySetInnerHTML={{ __html: svgBarras }}
@@ -287,7 +272,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
     );
   }
 
-  // ── 2) Selección de locales ──
+  // ─── Paso 2: selección de locales ───
   if (paso === 'selector') {
     return overlay(
       <>
@@ -326,7 +311,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
     );
   }
 
-  // ── 4) Confirmación ──
+  // ─── Paso 4: confirmación ───
   if (paso === 'listo') {
     const atodos = elegidos.length === LOCALES_LIST.length;
     return overlay(
@@ -354,7 +339,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
     );
   }
 
-  // ── 3b) Reposición: una card por local ──
+  // ─── Paso 3b: reposición por local ───
   if (paso === 'reposicion') {
     return overlay(
       <>
@@ -373,7 +358,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
           {elegidos.map((local) => {
             const d = datosLocal(local);
             const bloqueado = d.reposEstado === 'ok' || guardando;
-            const proveedores = proveedoresPorLocal[local];   // undefined = cargando
+            const proveedores = proveedoresPorLocal[local];
             const sinProveedores = Array.isArray(proveedores) && proveedores.length === 0;
             return (
               <div key={local} className={`rel-local ${d.reposEstado === 'ok' ? 'rel-local-ok' : ''}`}>
@@ -483,7 +468,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
     );
   }
 
-  // ── 3) Un formulario por local, todos a la vez ──
+  // ─── Paso 3: formulario por local ───
   return overlay(
     <>
       <div className="rel-row">
