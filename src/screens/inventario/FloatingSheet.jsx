@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { FiX, FiInfo, FiDownload, FiTruck } from 'react-icons/fi';
+import { FiX, FiInfo, FiDownload, FiTruck, FiChevronRight } from 'react-icons/fi';
 import { obtenerIngresosPorRango } from '../../controllers/HistorialStockControl';
 import { obtenerProductosGlobales } from '../../controllers/ProductoControl';
 import { nombreProveedor } from '../../models/ProveedorModel';
@@ -545,7 +545,7 @@ export function FloatingKPIList({ visible, onClose, title, items, renderItem }) 
 }
 
 // ─── Proveedores que visitan hoy ───
-export function FloatingVisitanHoy({ visible, onClose, onNoMostrarHoy, provHoy }) {
+export function FloatingVisitanHoy({ visible, onClose, onNoMostrarHoy, provHoy, onVerProveedor }) {
   const isMobile = useIsMobile();
   if (!visible || provHoy.length === 0) return null;
 
@@ -561,15 +561,33 @@ export function FloatingVisitanHoy({ visible, onClose, onNoMostrarHoy, provHoy }
         </div>
 
         <div className="inv-vhf-list" style={{ maxHeight: isMobile ? '55vh' : 240, padding: isMobile ? 12 : 14 }}>
-          {provHoy.map((p) => (
-            <div key={p.id} className="inv-vhf-row">
-              <div className="inv-vhf-avatar">{p.initials}</div>
-              <div className="inv-vhf-info">
-                <p className="inv-vhf-nombre">{p.nombre}</p>
-                <p className="inv-vhf-empresa">{p.empresa}</p>
+          {provHoy.map((p) => {
+            const abrir = onVerProveedor ? () => onVerProveedor(p) : undefined;
+            return (
+              <div
+                key={p.id}
+                className="inv-vhf-row"
+                role={abrir ? 'button' : undefined}
+                tabIndex={abrir ? 0 : undefined}
+                onClick={abrir}
+                onKeyDown={abrir ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } } : undefined}
+                style={abrir ? { cursor: 'pointer' } : undefined}
+                aria-label={abrir ? `Ver información de compra de ${p.nombre}` : undefined}
+              >
+                <div className="inv-vhf-avatar">{p.initials}</div>
+                <div className="inv-vhf-info">
+                  <p className="inv-vhf-nombre">{p.nombre}</p>
+                  <p className="inv-vhf-empresa">{p.empresa}</p>
+                  {abrir && (
+                    <p className="inv-vhf-empresa" style={{ fontSize: 10, marginTop: 2 }}>
+                      Presiona para ver qué pedirle
+                    </p>
+                  )}
+                </div>
+                {abrir && <FiChevronRight size={16} style={{ flexShrink: 0, opacity: 0.6 }} />}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="inv-vhf-footer" style={{ flexDirection: isMobile ? 'column' : 'row' }}>

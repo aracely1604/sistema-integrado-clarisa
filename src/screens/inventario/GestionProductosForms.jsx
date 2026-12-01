@@ -111,7 +111,9 @@ export function FiltroPickerModal({
   isDesktop, tipo, valorActual, opciones, onSelect, onClose,
 }) {
   if (!tipo) return null;
-  const titulo = tipo === 'categoria' ? 'Filtrar por categoría' : 'Filtrar por último proveedor';
+  const titulo = tipo === 'categoria' ? 'Filtrar por categoría'
+    : tipo === 'estado' ? 'Filtrar por estado'
+    : 'Filtrar por último proveedor';
   return (
     <ModalShell isDesktop={isDesktop} onClose={onClose} title={titulo}>
       <button className={`gp-picker-option${!valorActual ? ' active' : ''}`} onClick={() => onSelect(null)}>

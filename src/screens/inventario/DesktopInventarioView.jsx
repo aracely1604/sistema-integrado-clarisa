@@ -9,6 +9,7 @@ import { nombreProveedor, getInitials } from '../../models/ProveedorModel';
 import { Badge } from './InventarioShared';
 import {
   Subseccion, FilaStockConVencimiento, TituloConAyuda, DetalleMetricas, DetalleRecetas, resumenMetricasLocal,
+  crearFiltroInactivos,
 } from './AlertasInventarioShared';
 import { useRecetasLocal } from './UseRecetasLocal';
 import { StockAlertCard, VencimientoCard, ProductoRecienteCard, CalendarioSemanal } from './AlertCards';
@@ -79,16 +80,25 @@ export default function DesktopInventarioView({
 
   const { resumen: resumenRecetas, cargando: cargandoRecetas } = useRecetasLocal(activeLocal, productosLocal);
 
-  const itemVencimiento = modalVenc ? (vencLocal.find(i => i.id === modalVenc.id) ?? null) : null;
+  // ─── Productos desactivados (activo:false) ───
+  // Las alertas los ignoran; proveedores, métricas y recetas los muestran con etiqueta.
+  const { estaInactivo, marcarInactivos } = crearFiltroInactivos(productosLocal);
+
+  const stockActivo = stockLocal.filter(i => !estaInactivo(i));
+  const vencActivo  = vencLocal.filter(i => !estaInactivo(i));
+
+  const itemVencimiento = modalVenc ? (vencActivo.find(i => i.id === modalVenc.id) ?? null) : null;
   useEffect(() => {
     if (modalVenc && !itemVencimiento) setModalVenc(null);
   }, [modalVenc, itemVencimiento, setModalVenc]);
 
   // ─── Derivados ───
-  const criticos       = stockLocal.filter(i => ['critical', 'out'].includes(getLevel(i)));
-  const bajos          = stockLocal.filter(i => getLevel(i) === 'low');
+  const criticos       = stockActivo.filter(i => ['critical', 'out'].includes(getLevel(i)));
+  const bajos          = stockActivo.filter(i => getLevel(i) === 'low');
+  const vencLocalMarcado      = marcarInactivos(vencLocal);
+  const ofertasMarcadas       = marcarInactivos(ofertasActivas);
   const metricas       = resumenMetricasLocal(vencLocal, ofertasActivas);
-  const vencimientosOrdenados = [...vencLocal].sort((a, b) => a.vence - b.vence);
+  const vencimientosOrdenados = [...vencActivo].sort((a, b) => a.vence - b.vence);
   const vencidos       = vencimientosOrdenados.filter(i => getVencLevel(i.vence) === 'expired');
   const porVencer      = vencimientosOrdenados.filter(i => getVencLevel(i.vence) !== 'expired');
   const provLocal      = proveedores.filter(p => p.locales.includes(activeLocal));
@@ -104,16 +114,24 @@ export default function DesktopInventarioView({
   });
   const provLocalVista = provLocal.map(paraMostrar);
   const provHoyVista = provHoy.map(paraMostrar);
-  const vencPorId = new Map(vencLocal.map(i => [i.id, i]));
+  const vencPorId = new Map(vencActivo.map(i => [i.id, i]));
+  const vencPorIdTodos = new Map(vencLocal.map(i => [i.id, i]));
 
   // ─── Sugerencia de compra ───
-  const alertasStock = [...criticos, ...bajos]
+  // Incluye productos desactivados (marcados con inactivo:true) para mostrarlos con etiqueta
+  // en la agenda / detalle de proveedores. Las tarjetas de alerta solo usan los activos.
+  const alertasStock = [
+    ...stockLocal.filter(i => ['critical', 'out'].includes(getLevel(i))),
+    ...stockLocal.filter(i => getLevel(i) === 'low'),
+  ]
     .filter((i) => {
-      const venc = vencPorId.get(i.id);
+      const venc = vencPorIdTodos.get(i.id);
       return !(venc && getVencLevel(venc.vence) === 'expired');
     })
-    .map((i) => ({ ...i, nivel: getLevel(i) }));
+    .map((i) => ({ ...i, nivel: getLevel(i), inactivo: estaInactivo(i) }));
   const sugerencias = calcularSugerenciasCompra({ alertas: alertasStock, proveedores: provLocal, hoyIdx: HOY_IDX });
+  // Solo cuentan los productos activos: los desactivados no se piden.
+  const cantPorPedir = (idProveedor) => (sugerencias.porProveedor.get(idProveedor) ?? []).filter(x => !x.inactivo).length;
 
   const itemStockModal = modalStock
     ? { ...(stockLocal.find(i => i.id === modalStock.id) ?? modalStock), venc: vencPorId.get(modalStock.id) ?? null }
@@ -184,8 +202,8 @@ export default function DesktopInventarioView({
                 { label: 'Total', value: cargandoRecetas ? '…' : resumenRecetas.total, color: 'var(--c-textPrimary)' },
                 { label: 'Preparables', value: cargandoRecetas ? '…' : `${resumenRecetas.preparables}/${resumenRecetas.activas}`,
                   color: resumenRecetas.activas > resumenRecetas.preparables ? '#E24B4A' : '#639922' },
-                { label: 'Más usado', value: cargandoRecetas ? '…' : (resumenRecetas.ingredienteClave?.nombre ?? '—'),
-                  color: 'var(--c-textPrimary)' },
+                { label: 'Incompletas', value: cargandoRecetas ? '…' : resumenRecetas.incompletas,
+                  color: resumenRecetas.incompletas > 0 ? '#BA7517' : 'var(--c-textPrimary)' },
               ].map((m, i) => (
                 <div key={i} className="div-metric-card">
                   <span className="div-metric-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{m.label}</span>
@@ -276,11 +294,11 @@ export default function DesktopInventarioView({
               <div className="div-card-header">
                 <TituloConAyuda titulo="CONTROL DE VENCIMIENTOS" />
                 <Badge
-                  label={`${vencLocal.length} productos`}
+                  label={`${vencActivo.length} productos`}
                   level={vencidos.length > 0 ? 'critical' : porVencer.length > 0 ? 'warning' : 'ok'}
                 />
               </div>
-              {vencLocal.length === 0 ? (
+              {vencActivo.length === 0 ? (
                 <div className="div-empty-card">
                   <FiCheckCircle size={18} color="#639922" />
                   <span>Sin vencimientos próximos</span>
@@ -340,7 +358,7 @@ export default function DesktopInventarioView({
         onClose={() => setKpiMetricas(false)}
         title={`Valor en riesgo y ofertas · ${LOCAL_LABELS[activeLocal]}`}
       >
-        <DetalleMetricas vencLocal={vencLocal} ofertasActivas={ofertasActivas} />
+        <DetalleMetricas vencLocal={vencLocalMarcado} ofertasActivas={ofertasMarcadas} />
       </FloatingSheet>
 
       <FloatingSheet
@@ -383,8 +401,8 @@ export default function DesktopInventarioView({
                   <span className="div-kpi-prov-nombre">{nombreProveedor(p)}</span>
                   <span className="div-kpi-prov-hint">Presiona para mas información</span>
                 </span>
-                {(sugerencias.porProveedor.get(p.id)?.length ?? 0) > 0 && (
-                  <Badge label={`${sugerencias.porProveedor.get(p.id).length} por pedir`} level="low" />
+                {cantPorPedir(p.id) > 0 && (
+                  <Badge label={`${cantPorPedir(p.id)} por pedir`} level="low" />
                 )}
               </button>
             ))
@@ -408,6 +426,11 @@ export default function DesktopInventarioView({
           setVisitanHoyDismissedToday(true);
         }}
         provHoy={provHoyVista}
+        onVerProveedor={(vista) => {
+          // Abre el mismo detalle que la agenda (con la sugerencia de compra) y cierra el recordatorio.
+          setVisitanHoyVisible(false);
+          setModalProv(provHoy.find(p => p.id === vista.id) ?? vista);
+        }}
       />
 
       {/* ─── Modal de detalle de proveedor ─── */}

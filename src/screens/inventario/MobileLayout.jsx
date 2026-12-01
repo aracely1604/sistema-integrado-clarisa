@@ -28,6 +28,7 @@ import {
 import {
   Subseccion, FilaStockConVencimiento, TituloConAyuda, resumenEstadoLocal,
   DetalleMetricas, DetalleRecetas, resumenMetricasLocal, colorPreparables, textoUnidades, textoLimitante,
+  crearFiltroInactivos,
 } from './AlertasInventarioShared';
 import { useRecetasLocal } from './UseRecetasLocal';
 import {
@@ -97,9 +98,14 @@ export default function MobileLayout({ state, actions }) {
 
   // ─── Alertas del local ───
   const {
-    stockData: stockLocal, vencimientosData: vencLocal, inventarioReciente: recienteLocal,
+    stockData: stockTodo, vencimientosData: vencTodo, inventarioReciente: recienteLocal,
     ofertasActivas, productosLocal, avisos, agregarAviso, descartarAviso,
   } = useInventarioAlertas(activeLocal);
+
+  // Productos desactivados (activo:false): fuera de las alertas; en métricas y recetas van con etiqueta.
+  const { estaInactivo, marcarInactivos } = crearFiltroInactivos(productosLocal);
+  const stockLocal = stockTodo.filter(i => !estaInactivo(i));
+  const vencLocal  = vencTodo.filter(i => !estaInactivo(i));
 
   const { resumen: resumenRecetas, cargando: cargandoRecetas } = useRecetasLocal(activeLocal, productosLocal);
 
@@ -110,7 +116,7 @@ export default function MobileLayout({ state, actions }) {
   const vencidos       = vencimientosOrdenados.filter(i => getVencLevel(i.vence) === 'expired');
   const porVencer      = vencimientosOrdenados.filter(i => getVencLevel(i.vence) !== 'expired');
   const estadoLocal    = resumenEstadoLocal(stockLocal, vencLocal);
-  const metricas       = resumenMetricasLocal(vencLocal, ofertasActivas);
+  const metricas       = resumenMetricasLocal(vencTodo, ofertasActivas);
 
   const vencPorId = new Map(vencLocal.map(i => [i.id, i]));
 
@@ -486,8 +492,8 @@ export default function MobileLayout({ state, actions }) {
                   { label: 'Total', value: cargandoRecetas ? '…' : resumenRecetas.total, color: 'var(--c-textPrimary)' },
                   { label: 'Preparables', value: cargandoRecetas ? '…' : `${resumenRecetas.preparables}/${resumenRecetas.activas}`,
                     color: resumenRecetas.activas > resumenRecetas.preparables ? '#E24B4A' : '#639922' },
-                  { label: 'Más usado', value: cargandoRecetas ? '…' : (resumenRecetas.ingredienteClave?.nombre ?? '—'),
-                    color: 'var(--c-textPrimary)' },
+                  { label: 'Incompletas', value: cargandoRecetas ? '…' : resumenRecetas.incompletas,
+                    color: resumenRecetas.incompletas > 0 ? '#BA7517' : 'var(--c-textPrimary)' },
                 ].map((m, i) => (
                   <button type="button" key={i} onClick={() => setKpiRecetas(true)} className="ml-metric-card">
                     <span className="ml-metric-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{m.label}</span>
@@ -532,7 +538,9 @@ export default function MobileLayout({ state, actions }) {
                           {' · '}{textoLimitante(r)}
                         </p>
                       </div>
-                      <Badge label={r.activa ? 'Activa' : 'Inactiva'} level={r.activa ? 'ok' : 'info'} />
+                      {r.activa && r.incompleta
+                        ? <Badge label="Incompleta" level="low" />
+                        : <Badge label={r.activa ? 'Activa' : 'Inactiva'} level={r.activa ? 'ok' : 'info'} />}
                     </button>
                   ))}
                 </div>
@@ -666,7 +674,7 @@ export default function MobileLayout({ state, actions }) {
         onClose={() => setKpiMetricas(false)}
         title={`Valor en riesgo y ofertas · ${LOCAL_LABELS[activeLocal]}`}
       >
-        <DetalleMetricas vencLocal={vencLocal} ofertasActivas={ofertasActivas} />
+        <DetalleMetricas vencLocal={marcarInactivos(vencTodo)} ofertasActivas={marcarInactivos(ofertasActivas)} />
       </FloatingSheet>
 
       <FloatingSheet

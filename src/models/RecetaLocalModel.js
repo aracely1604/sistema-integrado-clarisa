@@ -85,7 +85,7 @@ export function filtrarProductosPorIngrediente(productos, nombreIngrediente) {
 
 // ─── Productos disponibles para el dropdown de UN ingrediente ──────────────
 export function productosDisponiblesParaIngrediente(productos, ingrediente, asignacion) {
-  const productosDeReceta = productos.filter((p) => p.usoReceta === true);
+  const productosDeReceta = productos.filter((p) => p.usoReceta === true && p.activo !== false);
 
   const idsUsadosEnOtros = new Set(
     (asignacion.ingredientes ?? [])
@@ -112,14 +112,17 @@ export function calcularProduccionEstimada(recetaGlobal, asignacion, productosLo
   const ingredientes = recetaGlobal?.ingredientes ?? [];
 
   if (!asignacion || ingredientes.length === 0) {
-    return { cantidadPreparable: 0, ingredienteLimitante: null, detalle: [] };
+    return { cantidadPreparable: 0, ingredienteLimitante: null, detalle: [], incompleta: false, faltantes: [] };
   }
 
   const productosPorId = new Map(productosLocal.map((p) => [p.id, p]));
 
   const detalle = ingredientes.map((ing) => {
     const asignado = (asignacion.ingredientes ?? []).find((a) => a.idIngredienteGlobal === ing.id);
-    const producto = asignado ? productosPorId.get(asignado.idProductoLocal) : null;
+    const productoAsignado = asignado ? productosPorId.get(asignado.idProductoLocal) : null;
+    // Un producto desactivado (activo:false) se trata como desasignado: la receta queda incompleta.
+    const desactivado = !!productoAsignado && productoAsignado.activo === false;
+    const producto = desactivado ? null : productoAsignado;
     const cantidadRequerida = Number(ing.cantidad) || 0;
     const cantidadRequeridaBase = cantidadIngredienteEnBase(cantidadRequerida, ing.unidadMedida);
     const stockDisponible = producto ? Number(producto.stockActual) || 0 : 0;
@@ -131,6 +134,8 @@ export function calcularProduccionEstimada(recetaGlobal, asignacion, productosLo
       idIngrediente: ing.id,
       nombreIngrediente: ing.nombre,
       nombreProducto: producto?.nombre ?? null,
+      productoDesactivado: desactivado,
+      nombreProductoDesactivado: desactivado ? (productoAsignado.nombre ?? null) : null,
       sinAsignar: !producto,
       cantidadRequerida,
       cantidadRequeridaBase,
@@ -149,6 +154,8 @@ export function calcularProduccionEstimada(recetaGlobal, asignacion, productosLo
     cantidadPreparable: ingredienteLimitante.unidadesPosibles,
     ingredienteLimitante,
     detalle,
+    incompleta: detalle.some((d) => d.sinAsignar),
+    faltantes: detalle.filter((d) => d.sinAsignar),
   };
 }
 // ─── Resumen de las recetas de un local (para el dashboard) ─────────────────
@@ -166,6 +173,12 @@ export function resumirRecetasLocal(recetasConEstado, productosLocal) {
       limitante: lim
         ? { nombreIngrediente: lim.nombreIngrediente, nombreProducto: lim.nombreProducto, sinAsignar: lim.sinAsignar }
         : null,
+      incompleta: estimacion.incompleta,
+      faltantes: estimacion.faltantes.map((d) => ({
+        nombreIngrediente: d.nombreIngrediente,
+        desactivado: d.productoDesactivado,
+        nombreProducto: d.nombreProductoDesactivado,
+      })),
     };
   }).sort((a, b) =>
     (Number(b.activa) - Number(a.activa))
@@ -195,6 +208,7 @@ export function resumirRecetasLocal(recetasConEstado, productosLocal) {
     inactivas: asignadas.length - activas,
     sinAsignar: (recetasConEstado ?? []).length - asignadas.length,
     preparables: recetas.filter((r) => r.activa && r.preparables > 0).length,
+    incompletas: recetas.filter((r) => r.activa && r.incompleta).length,
     recetas,
     ingredienteClave: ranking[0] && ranking[0].recetas >= 2
       ? { nombre: ranking[0].nombre, recetas: ranking[0].recetas, de: asignadas.length }

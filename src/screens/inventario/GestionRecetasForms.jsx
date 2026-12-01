@@ -303,7 +303,7 @@ function StatEditable({ label, value, sub, editando, cambiado, draft, setDraft, 
 
 // ─── Tarjeta de un ingrediente en el detalle ───
 function IngredienteItem({
-  ing, nombreProducto, stockTxt, sinAsignar, posibles, maxPosibles, esLimitante,
+  ing, nombreProducto, stockTxt, sinAsignar, desactivado, nombreDesactivado, posibles, maxPosibles, esLimitante,
   cambiado, puedeEditar, abierto, opciones, onToggle, onElegir,
 }) {
   const nivel = sinAsignar ? 'none' : posibles === 0 ? 'zero' : esLimitante ? 'limit' : 'ok';
@@ -317,6 +317,7 @@ function IngredienteItem({
           <div className="rec-ing-name">
             {ing.nombre}
             {cambiado && <span className="rec-ing-tag pending">Cambio pendiente</span>}
+            {!cambiado && desactivado && <span className="rec-ing-tag pending">Producto desactivado</span>}
             {!cambiado && esLimitante && !sinAsignar && (
               <span className="rec-ing-tag">{posibles === 0 ? 'Sin stock' : 'Limita'}</span>
             )}
@@ -332,15 +333,20 @@ function IngredienteItem({
       {/* ─── Producto asignado ─── */}
       <button
         type="button"
-        className={`rec-ing-select${abierto ? ' open' : ''}${sinAsignar ? ' missing' : ''}`}
+        className={`rec-ing-select${abierto ? ' open' : ''}${sinAsignar ? ' missing' : ''}${desactivado ? ' desactivado' : ''}`}
         onClick={puedeEditar ? onToggle : undefined}
         disabled={!puedeEditar}
         aria-expanded={abierto}
       >
         <div className="rec-ing-select-main">
           <div className="rec-ing-select-name">
-            {sinAsignar ? 'Seleccionar producto…' : nombreProducto}
+            {sinAsignar
+              ? (desactivado ? `${nombreDesactivado || 'Producto'} · desactivado` : 'Seleccionar producto…')
+              : nombreProducto}
           </div>
+          {desactivado && (
+            <div className="rec-ing-select-stock">Asigna otro producto para completar la receta.</div>
+          )}
           {!sinAsignar && (
             <div className="rec-ing-select-stock">
               Stock actual: <strong>{stockTxt ?? '—'}</strong>
@@ -623,6 +629,8 @@ export function DetalleContenido({
     const esLimitante = !sinAsignar && limitante?.idIngrediente === ing.id && preparable === posibles;
     return {
       ing, producto, sinAsignar, posibles, esLimitante,
+      desactivado: !!det?.productoDesactivado,
+      nombreDesactivado: det?.nombreProductoDesactivado ?? '',
       nombreProducto: producto?.nombre ?? '',
       stockTxt: producto ? stockTexto(producto) : null,
       cambiado: idsCambiados.includes(ing.id),
@@ -630,6 +638,7 @@ export function DetalleContenido({
   });
 
   const asignados = filas.filter((f) => !f.sinAsignar).length;
+  const nDesactivados = filas.filter((f) => f.desactivado).length;
   const maxPosibles = Math.max(1, ...filas.map((f) => f.posibles));
   const heroNivel = !asignacion ? 'none' : preparable > 0 ? 'ok' : 'zero';
 
@@ -638,7 +647,7 @@ export function DetalleContenido({
     const actualId = asignacionDraft.ingredientes.find((a) => a.idIngredienteGlobal === ing.id)?.idProductoLocal;
     const lista = [...disponibles];
     const actual = productosLocal.find((p) => p.id === actualId);
-    if (actual && !lista.some((p) => p.id === actual.id)) lista.unshift(actual);
+    if (actual && actual.activo !== false && !lista.some((p) => p.id === actual.id)) lista.unshift(actual);
 
     return lista.map((p) => {
       const simulada = {
@@ -729,7 +738,9 @@ export function DetalleContenido({
               {asignacionCambio
                 ? 'Vista previa con los cambios sin guardar'
                 : asignados < filas.length
-                  ? `Faltan ${filas.length - asignados} ingrediente(s) por asignar`
+                  ? (nDesactivados > 0
+                    ? `Receta incompleta: ${nDesactivados} ingrediente(s) con producto desactivado`
+                    : `Faltan ${filas.length - asignados} ingrediente(s) por asignar`)
                   : limitante && !limitante.sinAsignar
                     ? <>Limita: <strong>{limitante.nombreIngrediente}</strong></>
                     : 'Con el stock actual'}
@@ -803,6 +814,8 @@ export function DetalleContenido({
             nombreProducto={f.nombreProducto}
             stockTxt={f.stockTxt}
             sinAsignar={f.sinAsignar}
+            desactivado={f.desactivado}
+            nombreDesactivado={f.nombreDesactivado}
             posibles={f.posibles}
             maxPosibles={maxPosibles}
             esLimitante={f.esLimitante}

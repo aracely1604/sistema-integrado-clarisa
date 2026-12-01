@@ -620,3 +620,8 @@
 .rec-ing-select:hover:not(:disabled) .rec-ing-select-action,
 .rec-ing-select.open .rec-ing-select-action { color: var(--rec-text-primary); }
 .rec-ing-select.missing .rec-ing-select-action { color: var(--rec-bad-fg); }
+
+/* ─── Receta incompleta (ingrediente con producto desactivado) ─── */
+.rec-card-incompleta { color: var(--rec-warn-fg); font-weight: 500; margin-top: 2px; }
+.rec-ing-select.desactivado .rec-ing-select-name,
+.rec-ing-select.desactivado .rec-ing-select-action { color: var(--rec-warn-fg); }

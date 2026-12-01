@@ -1,6 +1,30 @@
 import { FiSlash, FiInfo, FiChevronRight, FiAlertTriangle, FiCheckCircle } from 'react-icons/fi';
 import { getLevel, getVencLevel, formatearPrecio } from './inventarioHelpers';
 
+// ─── Etiqueta "Desactivado" (producto con activo:false) ───
+export function EtiquetaDesactivado({ style }) {
+  return (
+    <span
+      style={{
+        display: 'inline-block', marginLeft: 6, padding: '1px 6px', borderRadius: 999,
+        fontSize: 10, fontWeight: 600, letterSpacing: 0.2, verticalAlign: 'middle',
+        background: 'rgba(128,128,128,.18)', color: 'var(--c-textSecondary)',
+        border: '1px solid var(--c-border, rgba(128,128,128,.25))', ...style,
+      }}
+    >
+      Desactivado
+    </span>
+  );
+}
+
+// ─── Detección de productos desactivados ───
+export function crearFiltroInactivos(productosLocal) {
+  const inactivosIds = new Set((productosLocal ?? []).filter(p => p?.activo === false).map(p => p.id));
+  const estaInactivo = (i) => i?.activo === false || inactivosIds.has(i?.id);
+  const marcarInactivos = (lista) => (lista ?? []).map(i => ({ ...i, inactivo: estaInactivo(i) }));
+  return { inactivosIds, estaInactivo, marcarInactivos };
+}
+
 // ─── Subsección ───
 export function Subseccion({ titulo, cantidad, color, textoVacio, claseLista = 'div-list-gap', children }) {
   return (
@@ -145,7 +169,9 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
             return (
               <div key={i.id} style={ESTILO_FILA}>
                 <span style={{ minWidth: 0 }}>
-                  <span style={{ display: 'block', fontWeight: 600 }}>{i.nombre}</span>
+                  <span style={{ display: 'block', fontWeight: 600 }}>
+                    {i.nombre}{i.inactivo && <EtiquetaDesactivado />}
+                  </span>
                   <span style={{ fontSize: 11.5, color: vencido ? '#E24B4A' : '#BA7517' }}>
                     {i.qty} {i.unitQty} ·{' '}
                     {vencido
@@ -171,7 +197,9 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
           return (
             <div key={o.id} style={ESTILO_FILA}>
               <span style={{ minWidth: 0 }}>
-                <span style={{ display: 'block', fontWeight: 600 }}>{o.nombre}</span>
+                <span style={{ display: 'block', fontWeight: 600 }}>
+                  {o.nombre}{o.inactivo && <EtiquetaDesactivado />}
+                </span>
                 <span style={{ fontSize: 11.5, color: 'var(--c-textSecondary)' }}>
                   Stock: {o.qty} {o.unitQty}
                 </span>
@@ -190,7 +218,7 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
   );
 }
 
-// ─── Recetas: preparables, ingrediente limitante e ingrediente clave ───
+// ─── Recetas: preparables, incompletas e ingredientes más usados ───
 export const textoUnidades = (n) => `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
 
 export function colorPreparables(n) {
@@ -199,82 +227,139 @@ export function colorPreparables(n) {
   return '#639922';
 }
 
+// Ingredientes sin producto activo (desasignados o con producto desactivado)
+export function textoFaltantes(r) {
+  const nombres = (r.faltantes ?? []).map(f => f.nombreIngrediente).join(', ');
+  return nombres ? `Sin producto activo: ${nombres}` : 'Receta incompleta';
+}
+
 export function textoLimitante(r) {
+  if (r.incompleta) return textoFaltantes(r);
   const lim = r.limitante;
   if (!lim) return 'Sin ingredientes';
   if (lim.sinAsignar) return `${lim.nombreIngrediente}: sin producto asignado`;
   return `Limita: ${lim.nombreIngrediente}${lim.nombreProducto ? ` (${lim.nombreProducto})` : ''}`;
 }
 
+const ESTILO_TILE = {
+  flex: 1, minWidth: 0, padding: '10px 12px', borderRadius: 10,
+  background: 'var(--c-surface2, rgba(128,128,128,.10))',
+};
+
+function TileResumen({ label, value, color }) {
+  return (
+    <div style={ESTILO_TILE}>
+      <span style={{ display: 'block', fontSize: 11, color: 'var(--c-textSecondary)' }}>{label}</span>
+      <span style={{ display: 'block', fontSize: 20, fontWeight: 700, color: color ?? 'var(--c-textPrimary)' }}>{value}</span>
+    </div>
+  );
+}
+
+function FilaReceta({ r, sub, subColor, derecha }) {
+  return (
+    <div style={{ ...ESTILO_FILA, alignItems: 'flex-start' }}>
+      <span style={{ minWidth: 0 }}>
+        <span style={{ display: 'block', fontWeight: 600 }}>{r.nombre}</span>
+        <span style={{ display: 'block', fontSize: 11.5, marginTop: 1, color: subColor ?? 'var(--c-textSecondary)' }}>{sub}</span>
+      </span>
+      {derecha}
+    </div>
+  );
+}
+
 export function DetalleRecetas({ resumen, localLabel }) {
-  const { total, activas, inactivas, sinAsignar, recetas, ingredienteClave, ranking } = resumen;
-  const maxRecetas = ranking[0]?.recetas || 1;
+  const { total, inactivas, sinAsignar, recetas, ingredienteClave, ranking } = resumen;
+
+  const activasLista = recetas.filter(r => r.activa);
+  const incompletas  = activasLista.filter(r => r.incompleta);
+  const sinStock     = activasLista.filter(r => !r.incompleta && r.preparables <= 0);
+  const disponibles  = activasLista.filter(r => !r.incompleta && r.preparables > 0);
+  const desactivadas = recetas.filter(r => !r.activa);
+
+  if (total === 0) {
+    return (
+      <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-placeholder, #B0ADA8)' }}>
+        {localLabel} todavía no tiene recetas asignadas.
+      </p>
+    );
+  }
+
+  const unidades = (r) => (
+    <span style={{ textAlign: 'right', whiteSpace: 'nowrap', color: colorPreparables(r.preparables) }}>
+      <strong style={{ fontSize: 16 }}>{r.preparables}</strong>
+      <span style={{ display: 'block', fontSize: 10.5, color: 'var(--c-textSecondary)' }}>
+        {r.preparables === 1 ? 'unidad' : 'unidades'}
+      </span>
+    </span>
+  );
 
   return (
     <div style={{ color: 'var(--c-textPrimary)' }}>
-      <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--c-textSecondary)' }}>
-        <strong style={{ color: 'var(--c-textPrimary)' }}>{total}</strong> {total === 1 ? 'receta' : 'recetas'} en {localLabel}
-        {' · '}{activas} {activas === 1 ? 'activa' : 'activas'}
-        {inactivas > 0 ? ` · ${inactivas} ${inactivas === 1 ? 'inactiva' : 'inactivas'}` : ''}
-        {sinAsignar > 0 ? ` · ${sinAsignar} del recetario sin asignar` : ''}
-      </p>
-
-      <TituloSeccion>INGREDIENTE MÁS IMPORTANTE</TituloSeccion>
-      {ingredienteClave ? (
-        <>
-          <p style={{ margin: '0 0 2px', fontSize: 22, fontWeight: 700 }}>{ingredienteClave.nombre}</p>
-          <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--c-textSecondary)' }}>
-            Está en {ingredienteClave.recetas} de {ingredienteClave.de} recetas. Es el que más recetas necesitan:
-            si se acaba, se frena la mayor parte de la producción.
-          </p>
-          {ranking.map((ing) => (
-            <div key={ing.nombre} style={{ marginBottom: 7, fontSize: 12.5 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                <span>{ing.nombre}</span>
-                <span style={{ color: 'var(--c-textSecondary)' }}>{ing.recetas} {ing.recetas === 1 ? 'receta' : 'recetas'}</span>
-              </div>
-              <div style={{ height: 5, borderRadius: 3, background: 'var(--c-border, rgba(128,128,128,.25))' }}>
-                <div
-                  style={{
-                    height: '100%', borderRadius: 3, background: '#185FA5',
-                    width: `${Math.max(8, Math.round((ing.recetas / maxRecetas) * 100))}%`,
-                  }}
-                />
-              </div>
-            </div>
-          ))}
-        </>
-      ) : (
-        <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-placeholder, #B0ADA8)' }}>
-          Todavía no hay un ingrediente que se repita en 2 o más recetas de este local.
+      {/* ─── Resumen ─── */}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <TileResumen label="Recetas" value={total} />
+        <TileResumen label="Se pueden preparar" value={`${disponibles.length}/${activasLista.length}`}
+          color={disponibles.length < activasLista.length ? '#E24B4A' : '#639922'} />
+        <TileResumen label="Incompletas" value={incompletas.length} color={incompletas.length > 0 ? '#BA7517' : undefined} />
+      </div>
+      {(inactivas > 0 || sinAsignar > 0) && (
+        <p style={{ margin: '8px 0 0', fontSize: 11.5, color: 'var(--c-textSecondary)' }}>
+          {[
+            inactivas > 0 && `${inactivas} ${inactivas === 1 ? 'desactivada' : 'desactivadas'}`,
+            sinAsignar > 0 && `${sinAsignar} del recetario sin asignar a este local`,
+          ].filter(Boolean).join(' · ')}
         </p>
       )}
 
-      <div style={{ marginTop: 22 }}>
-        <TituloSeccion>SE PUEDEN PREPARAR · {total} {total === 1 ? 'RECETA' : 'RECETAS'}</TituloSeccion>
-        {recetas.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-placeholder, #B0ADA8)' }}>
-            Este local todavía no tiene recetas asignadas.
+      {/* ─── Ingredientes más usados ─── */}
+      {ingredienteClave && (
+        <div style={{ marginTop: 22 }}>
+          <TituloSeccion>INGREDIENTES MÁS USADOS</TituloSeccion>
+          <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--c-textSecondary)' }}>
+            <strong style={{ color: 'var(--c-textPrimary)' }}>{ingredienteClave.nombre}</strong> está en {ingredienteClave.recetas} de {ingredienteClave.de} recetas.
           </p>
-        ) : recetas.map((r) => (
-          <div key={r.id} style={{ ...ESTILO_FILA, opacity: r.activa ? 1 : 0.55 }}>
-            <span style={{ minWidth: 0 }}>
-              <span style={{ display: 'block', fontWeight: 600 }}>
-                {r.nombre}
-                {!r.activa && (
-                  <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 600, color: 'var(--c-textSecondary)' }}>
-                    INACTIVA
-                  </span>
-                )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {ranking.map((ing, i) => (
+              <span
+                key={ing.nombre}
+                style={{
+                  padding: '3px 9px', borderRadius: 999, fontSize: 11.5, fontWeight: i === 0 ? 600 : 400,
+                  background: 'var(--c-surface2, rgba(128,128,128,.10))',
+                  border: '1px solid var(--c-border, rgba(128,128,128,.25))',
+                }}
+              >
+                {ing.nombre} · {ing.recetas}
               </span>
-              <span style={{ fontSize: 11.5, color: 'var(--c-textSecondary)' }}>{textoLimitante(r)}</span>
-            </span>
-            <strong style={{ color: colorPreparables(r.preparables), whiteSpace: 'nowrap' }}>
-              {textoUnidades(r.preparables)}
-            </strong>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
+      )}
+
+      {/* ─── Grupos de recetas ─── */}
+      {incompletas.length > 0 && (
+        <Subseccion titulo="Incompletas" cantidad={incompletas.length} color="#BA7517" claseLista="">
+          {incompletas.map(r => <FilaReceta key={r.id} r={r} sub={textoFaltantes(r)} subColor="#BA7517" />)}
+        </Subseccion>
+      )}
+      {sinStock.length > 0 && (
+        <Subseccion titulo="Sin stock suficiente" cantidad={sinStock.length} color="#E24B4A" claseLista="">
+          {sinStock.map(r => <FilaReceta key={r.id} r={r} sub={textoLimitante(r)} derecha={unidades(r)} />)}
+        </Subseccion>
+      )}
+      {disponibles.length > 0 && (
+        <Subseccion titulo="Se pueden preparar" cantidad={disponibles.length} color="#639922" claseLista="">
+          {disponibles.map(r => <FilaReceta key={r.id} r={r} sub={textoLimitante(r)} derecha={unidades(r)} />)}
+        </Subseccion>
+      )}
+      {desactivadas.length > 0 && (
+        <Subseccion titulo="Desactivadas" cantidad={desactivadas.length} color="#9A9A9A" claseLista="">
+          <div style={{ opacity: 0.6 }}>
+            {desactivadas.map(r => (
+              <FilaReceta key={r.id} r={r} sub={r.incompleta ? textoFaltantes(r) : 'No se ofrece en caja'} />
+            ))}
+          </div>
+        </Subseccion>
+      )}
     </div>
   );
 }

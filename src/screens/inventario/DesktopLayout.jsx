@@ -15,7 +15,7 @@ import GestionProductosModal from './GestionProductosModal';
 import GestionRecetasModal from './GestionRecetasModal';
 
 import { ToggleSwitch } from './InventarioShared';
-import { resumenEstadoLocal } from './AlertasInventarioShared';
+import { resumenEstadoLocal, crearFiltroInactivos } from './AlertasInventarioShared';
 import { FloatingReporte, FloatingSheet } from './FloatingSheet';
 import DesktopInventarioView from './DesktopInventarioView';
 import { LOCAL_LABELS, LOCALES_LIST, HOY_IDX } from './inventarioData';
@@ -94,7 +94,9 @@ export default function DesktopLayout({ state, actions }) {
 
   // ─── Alertas e indicadores del local ───
   const alertas = useInventarioAlertas(activeLocal);
-  const { stockData: stockLocal, vencimientosData: vencLocal } = alertas;
+  const { estaInactivo } = crearFiltroInactivos(alertas.productosLocal);
+  const stockLocal = alertas.stockData.filter(i => !estaInactivo(i));
+  const vencLocal  = alertas.vencimientosData.filter(i => !estaInactivo(i));
 
   const estadoLocal = resumenEstadoLocal(stockLocal, vencLocal);
 

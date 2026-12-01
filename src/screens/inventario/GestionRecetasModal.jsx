@@ -27,7 +27,8 @@ function useWindowWidth() {
 }
 
 // ─── Píldora "N preparables" (verde / rojo según haya stock) ───
-function PillPreparables({ cantidad }) {
+function PillPreparables({ cantidad, incompleta = false }) {
+  if (incompleta) return <span className="rec-pill warn">Incompleta</span>;
   return (
     <span className={`rec-pill ${cantidad > 0 ? 'ok' : 'bad'}`}>
       {cantidad} {cantidad === 1 ? 'preparable' : 'preparables'}
@@ -52,10 +53,15 @@ function TarjetaReceta({ item, productosLocal, isSelected, onClick }) {
           <span className="rec-dot">·</span>
           ${Number(asignacion.precioVenta).toLocaleString('es-CL')}
         </div>
+        {estimacion.incompleta && (
+          <div className="rec-card-sub rec-card-incompleta">
+            Sin producto activo: {estimacion.faltantes.map((f) => f.nombreIngrediente).join(', ')}
+          </div>
+        )}
         {!asignacion.activo && <div className="rec-pill mute" style={{ marginTop: 4 }}>Desactivada</div>}
       </div>
       <div className="rec-card-right">
-        <PillPreparables cantidad={estimacion.cantidadPreparable} />
+        <PillPreparables cantidad={estimacion.cantidadPreparable} incompleta={estimacion.incompleta} />
       </div>
     </button>
   );
@@ -74,7 +80,7 @@ function TarjetaRecetaGrid({ item, productosLocal, onClick, selected = false }) 
         <span className="rec-grid-img-fallback">🍽️</span>
       </div>
       <span className="rec-grid-name">{receta.nombre}</span>
-      <PillPreparables cantidad={estimacion.cantidadPreparable} />
+      <PillPreparables cantidad={estimacion.cantidadPreparable} incompleta={estimacion.incompleta} />
     </button>
   );
 }

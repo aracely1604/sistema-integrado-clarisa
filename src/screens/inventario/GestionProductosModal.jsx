@@ -35,6 +35,12 @@ import '../../css/GestionProductos.css';
 const DESKTOP_BREAKPOINT = 768;
 
 const SIN_PROVEEDOR = '__sin_proveedor__';
+const ESTADO_SIN_STOCK = 'sin_stock';
+const ESTADO_INACTIVO  = 'inactivo';
+const OPCIONES_ESTADO = [
+  { value: ESTADO_SIN_STOCK, label: 'Sin stock' },
+  { value: ESTADO_INACTIVO,  label: 'Inactivo' },
+];
 
 function useWindowWidth() {
   const [width, setWidth] = useState(window.innerWidth);
@@ -105,6 +111,7 @@ export default function GestionProductosModal({
   const [busqueda, setBusqueda] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState(null);
   const [filtroProveedor, setFiltroProveedor] = useState(null);
+  const [filtroEstado, setFiltroEstado] = useState(null);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [vista, setVista] = useState('list');
   const buscadorRef = useRef(null);
@@ -282,7 +289,9 @@ export default function GestionProductosModal({
     const matchCategoria = !filtroCategoria || p.categoria === filtroCategoria;
     const matchProveedor = !filtroProveedor
       || (filtroProveedor === SIN_PROVEEDOR ? !p.idUltimoProveedor : p.idUltimoProveedor === filtroProveedor);
-    return matchBusqueda && matchCategoria && matchProveedor;
+    const matchEstado = !filtroEstado
+      || (filtroEstado === ESTADO_SIN_STOCK ? Number(p.stock) <= 0 : p.activo === false);
+    return matchBusqueda && matchCategoria && matchProveedor && matchEstado;
   });
 
   // ─── Acciones ───
@@ -636,8 +645,18 @@ export default function GestionProductosModal({
           <span className={`gp-filter-dropdown-arrow${filtroProveedor ? ' active' : ''}`}>▾</span>
         </button>
 
-        {(filtroCategoria || filtroProveedor) && (
-          <button className="gp-filter-clear" onClick={() => { setFiltroCategoria(null); setFiltroProveedor(null); }} aria-label="Limpiar filtros">
+        <button
+          className={`gp-filter-dropdown${filtroEstado ? ' active' : ''}`}
+          onClick={() => setPickerVisible('estado')}
+        >
+          <span className={`gp-filter-dropdown-text${filtroEstado ? ' active' : ''}`}>
+            {OPCIONES_ESTADO.find((o) => o.value === filtroEstado)?.label ?? 'Estado'}
+          </span>
+          <span className={`gp-filter-dropdown-arrow${filtroEstado ? ' active' : ''}`}>▾</span>
+        </button>
+
+        {(filtroCategoria || filtroProveedor || filtroEstado) && (
+          <button className="gp-filter-clear" onClick={() => { setFiltroCategoria(null); setFiltroProveedor(null); setFiltroEstado(null); }} aria-label="Limpiar filtros">
             ✕
           </button>
         )}
@@ -666,10 +685,11 @@ export default function GestionProductosModal({
       <FiltroPickerModal
         isDesktop={isDesktop}
         tipo={pickerVisible}
-        valorActual={pickerVisible === 'categoria' ? filtroCategoria : filtroProveedor}
-        opciones={pickerVisible === 'categoria' ? categorias : opcionesProveedor}
+        valorActual={pickerVisible === 'categoria' ? filtroCategoria : pickerVisible === 'estado' ? filtroEstado : filtroProveedor}
+        opciones={pickerVisible === 'categoria' ? categorias : pickerVisible === 'estado' ? OPCIONES_ESTADO : opcionesProveedor}
         onSelect={(opcion) => {
           if (pickerVisible === 'categoria') setFiltroCategoria(opcion);
+          else if (pickerVisible === 'estado') setFiltroEstado(opcion);
           else setFiltroProveedor(opcion);
           setPickerVisible(false);
         }}

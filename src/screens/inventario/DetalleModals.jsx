@@ -8,6 +8,7 @@ import {
   FiChevronRight, FiUsers, FiUserPlus, FiPlusCircle, FiImage,
 } from 'react-icons/fi';
 import { Badge, LocalChip, ToggleSwitch } from './InventarioShared';
+import { EtiquetaDesactivado } from './AlertasInventarioShared';
 import { LOCAL_LABELS, LOCAL_COLORS, LOCALES_LIST, DIAS, DIAS_SEMANA, HOY_IDX } from './inventarioData';
 import { getLevel, getPct, getVencLevel, formatearPrecio } from './inventarioHelpers';
 import {
@@ -601,6 +602,46 @@ export function ModalDetalleProveedor({ proveedor, onClose, stockSugerido, local
 
   const mostrarSugerencia = stockSugerido !== undefined;
   const stockRecomendado = stockSugerido ?? [];
+  const porReponer   = stockRecomendado.filter(i => !i.inactivo);
+  const desactivados = stockRecomendado.filter(i => i.inactivo);
+
+  const renderTarjeta = (item) => {
+    const inactivo     = !!item.inactivo;
+    const level        = item.nivel ?? getLevel(item);
+    const isCritical   = ['critical', 'out'].includes(level);
+    const accentColor  = inactivo ? '#9A9A9A' : isCritical ? '#E24B4A' : '#BA7517';
+    const bgColor      = isCritical ? '#FCEBEB' : '#FAEEDA';
+    const faltante     = item.faltante ?? Math.max(0, item.min - item.qty);
+    const badgeLabel   = level === 'out' ? 'Sin stock' : isCritical ? 'Crítico' : 'Stock bajo';
+    return (
+      <div key={item.id} className="inv-modal-recom-card" style={{ borderLeftColor: accentColor, opacity: inactivo ? 0.65 : 1 }}>
+        <span className="inv-modal-recom-icon" style={{ backgroundColor: inactivo ? 'rgba(128,128,128,.15)' : bgColor }}>
+          {isCritical ? <FiAlertTriangle size={14} color={accentColor} /> : <FiArrowDown size={14} color={accentColor} />}
+        </span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="inv-modal-row-between" style={{ marginBottom: 2 }}>
+            <span className="inv-modal-recom-nombre">
+              {item.nombre}{inactivo && <EtiquetaDesactivado />}
+            </span>
+            {!inactivo && <Badge label={badgeLabel} level={isCritical ? 'critical' : 'low'} />}
+          </div>
+          <LocalChip local={item.local} />
+          <div className="inv-modal-row-between" style={{ marginTop: 6 }}>
+            <span className="inv-modal-recom-meta">
+              Stock: <b style={{ color: accentColor }}>{item.qty} {item.unit}</b>
+            </span>
+            {inactivo ? (
+              <span className="inv-modal-recom-meta">No se repone</span>
+            ) : faltante > 0 && (
+              <span className="inv-modal-recom-sugerido" style={{ color: accentColor }}>
+                Pedir &ge; {faltante.toFixed(1)} {item.unit}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="inv-modal-overlay" onClick={onClose}>
@@ -647,51 +688,30 @@ export function ModalDetalleProveedor({ proveedor, onClose, stockSugerido, local
           {mostrarSugerencia && (
           <>
           <p className="inv-modal-label" style={{ marginBottom: 4 }}>
-            SUGERENCIA DE COMPRA · {stockRecomendado.length} PRODUCTO{stockRecomendado.length !== 1 ? 'S' : ''}
+            POR REPONER · {porReponer.length} PRODUCTO{porReponer.length !== 1 ? 'S' : ''}
           </p>
           <p style={{ fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)', margin: '0 0 10px' }}>
-            Productos con stock bajo{localActivo ? ` en ${LOCAL_LABELS[localActivo] ?? localActivo}` : ''} que este proveedor ya ha repuesto.
+            Productos activos con stock bajo{localActivo ? ` en ${LOCAL_LABELS[localActivo] ?? localActivo}` : ''} que este proveedor ya ha repuesto.
           </p>
 
-          {stockRecomendado.length === 0 ? (
+          {porReponer.length === 0 ? (
             <div className="inv-modal-recom-empty">
               <FiCheckCircle size={20} color="#639922" />
-              <span>Ningún producto de este proveedor tiene stock bajo</span>
+              <span>Ningún producto de este proveedor necesita reposición</span>
             </div>
           ) : (
-            <div className="inv-modal-recom-list">
-              {stockRecomendado.map(item => {
-                const level       = item.nivel ?? getLevel(item);
-                const isCritical  = ['critical', 'out'].includes(level);
-                const accentColor = isCritical ? '#E24B4A' : '#BA7517';
-                const bgColor     = isCritical ? '#FCEBEB' : '#FAEEDA';
-                const faltante    = item.faltante ?? Math.max(0, item.min - item.qty);
-                const badgeLabel  = level === 'out' ? 'Sin stock' : isCritical ? 'Crítico' : 'Stock bajo';
-                return (
-                  <div key={item.id} className="inv-modal-recom-card" style={{ borderLeftColor: accentColor }}>
-                    <span className="inv-modal-recom-icon" style={{ backgroundColor: bgColor }}>
-                      {isCritical ? <FiAlertTriangle size={14} color={accentColor} /> : <FiArrowDown size={14} color={accentColor} />}
-                    </span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="inv-modal-row-between" style={{ marginBottom: 2 }}>
-                        <span className="inv-modal-recom-nombre">{item.nombre}</span>
-                        <Badge label={badgeLabel} level={isCritical ? 'critical' : 'low'} />
-                      </div>
-                      <LocalChip local={item.local} />
-                      <div className="inv-modal-row-between" style={{ marginTop: 6 }}>
-                        <span className="inv-modal-recom-meta">
-                          Stock: <b style={{ color: accentColor }}>{item.qty} {item.unit}</b>
-                        </span>
-                        {faltante > 0 && (
-                          <span className="inv-modal-recom-sugerido" style={{ color: accentColor }}>
-                            Pedir &ge; {faltante.toFixed(1)} {item.unit}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="inv-modal-recom-list">{porReponer.map(renderTarjeta)}</div>
+          )}
+
+          {desactivados.length > 0 && (
+            <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid var(--c-border, rgba(128,128,128,.25))' }}>
+              <p className="inv-modal-label" style={{ marginBottom: 4 }}>
+                DESACTIVADOS · {desactivados.length} PRODUCTO{desactivados.length !== 1 ? 'S' : ''}
+              </p>
+              <p style={{ fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)', margin: '0 0 10px' }}>
+                Productos que ya no se venden o no se piden. No es necesario reponerlos.
+              </p>
+              <div className="inv-modal-recom-list">{desactivados.map(renderTarjeta)}</div>
             </div>
           )}
           </>
