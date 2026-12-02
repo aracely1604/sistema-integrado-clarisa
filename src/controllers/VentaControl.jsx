@@ -6,6 +6,7 @@ import { LocalProductoModel } from '../models/LocalProductoModel';
 import { suscribirProductosGlobales } from './ProductoControl';
 import { suscribirRecetasConEstadoLocal } from './RecetaLocalControl';
 import { resolverRecetaVenta, consumoTotalPorProducto, lineaParaGuardar } from '../models/VentaModel';
+import { redondear, contenidoEfectivo } from '../models/UnidadesMedidaModel';
 
 // ─── Referencias ───
 const refProductoLocal = (localId, idProducto) =>
@@ -35,6 +36,7 @@ export function suscribirProductosVenta(localId, callback) {
           stockMinimo:  lp.stockMinimo,
           usoReceta:    lp.usoReceta,
           venta:        lp.venta,
+          ...contenidoEfectivo(g, lp),
         };
       })
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
@@ -44,7 +46,12 @@ export function suscribirProductosVenta(localId, callback) {
   const unsubLocal = onSnapshot(
     collection(db, 'locales', localId, 'productos'),
     (snap) => {
-      delLocal = snap.docs.map((d) => LocalProductoModel.fromFirebase(d.id, d.data()));
+      delLocal = snap.docs.map((d) => {
+        const lp = LocalProductoModel.fromFirebase(d.id, d.data());
+        lp.contenidoPorUnidad = Number(d.data().contenidoPorUnidad) || 0;
+        lp.unidadContenido = d.data().unidadContenido ?? null;
+        return lp;
+      });
       emitir();
     },
   );
@@ -84,7 +91,7 @@ async function descontarStockYGuardarEnVentas(localId, documento, { tipo, mensaj
     snaps.forEach((snap, i) => {
       const { nombre, pedido } = requeridos.get(ids[i]);
       const disponible = snap.exists() ? Number(snap.data().stockActual) || 0 : 0;
-      if (disponible < pedido) faltantes.push({ id: ids[i], nombre, disponible, pedido });
+      if (redondear(disponible) < redondear(pedido)) faltantes.push({ id: ids[i], nombre, disponible, pedido });
     });
 
     if (faltantes.length > 0) {
@@ -98,7 +105,7 @@ async function descontarStockYGuardarEnVentas(localId, documento, { tipo, mensaj
     snaps.forEach((snap, i) => {
       const { pedido } = requeridos.get(ids[i]);
       const stockAnterior = Number(snap.data().stockActual) || 0;
-      tx.update(refs[i], { stockActual: stockAnterior - pedido, actualizadoEn: ahora });
+      tx.update(refs[i], { stockActual: redondear(stockAnterior - pedido), actualizadoEn: ahora });
     });
 
     tx.set(doc(db, 'ventas', documento.id), {

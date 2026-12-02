@@ -54,13 +54,20 @@ function validarProductoLocal({ stockMinimo, precioVenta, oferta }) {
   }
 }
 
+// Valor antiguo guardado en el local (el contenido ahora vive en el producto global): solo se lee como respaldo
+function conContenido(modelo, datos) {
+  modelo.contenidoPorUnidad = Number(datos.contenidoPorUnidad) || 0;
+  modelo.unidadContenido = datos.unidadContenido ?? null;
+  return modelo;
+}
+
 // ─── Ver si un producto (global) ya está registrado en este local ───
 export async function obtenerProductoLocal(local, idProducto) {
   if (!idProducto) return null;
   const ref = doc(productosColRef(local), idProducto);
   const snap = await getDoc(ref);
   if (!snap.exists()) return null;
-  return LocalProductoModel.fromFirebase(snap.id, snap.data());
+  return conContenido(LocalProductoModel.fromFirebase(snap.id, snap.data()), snap.data());
 }
 
 // ─── Registrar un producto global dentro de este local ───
@@ -315,7 +322,7 @@ export async function sincronizarProveedoresDeProducto(local, idProducto) {
 export function suscribirProductosLocal(local, callback) {
   const q = query(productosColRef(local));
   const unsubscribe = onSnapshot(q, (snap) => {
-    const productos = snap.docs.map((d) => LocalProductoModel.fromFirebase(d.id, d.data()));
+    const productos = snap.docs.map((d) => conContenido(LocalProductoModel.fromFirebase(d.id, d.data()), d.data()));
     callback(productos);
   });
   return unsubscribe;
@@ -375,7 +382,7 @@ function errorVencido(mensaje, campo = 'general') {
 
 // ─── Transferir stock de un producto entre dos locales ───
 export async function transferirProductoEntreLocales(idProducto, localOrigen, localDestino, cantidad, opciones = {}) {
-  const { usuario = null, valorUnitario = null } = opciones;
+  const { usuario = null, valorUnitario = null, requiereVencimiento = true } = opciones;
 
   const cant = Number(cantidad);
   if (!cant || cant <= 0) {
@@ -424,13 +431,13 @@ export async function transferirProductoEntreLocales(idProducto, localOrigen, lo
     const stockAnteriorDestino = Number(destinoSnap.data().stockActual) || 0;
 
     // ─── Bloqueo por stock vencido ───
-    const vencidoOrigen = fechaVencidaDe(ultimaOrigen);
+    const vencidoOrigen = requiereVencimiento ? fechaVencidaDe(ultimaOrigen) : null;
     if (vencidoOrigen) {
       throw errorVencido(
         `No se puede transferir: el producto está vencido en este local (venció el ${formatearFechaDMY(vencidoOrigen)}) y todavía tiene stock. ${COMO_ELIMINAR_VENCIDO}`,
       );
     }
-    const vencidoDestino = stockAnteriorDestino > 0 ? fechaVencidaDe(ultimaDestino) : null;
+    const vencidoDestino = requiereVencimiento && stockAnteriorDestino > 0 ? fechaVencidaDe(ultimaDestino) : null;
     if (vencidoDestino) {
       throw errorVencido(
         `No se puede transferir: en el local de destino este producto está vencido (venció el ${formatearFechaDMY(vencidoDestino)}) y todavía tiene stock. Debe eliminarse allá antes de recibir más.`,
@@ -498,6 +505,7 @@ export async function transferirProductoEntreLocales(idProducto, localOrigen, lo
 // ─── Reposición / Devolución: un solo local, siempre suman al stock ───
 async function ejecutarMovimientoLocalConHistorial({
   local, idProducto, cantidad, tipoMovimiento, usuario, idProveedor, valorUnitario, fechaVencimiento,
+  requiereVencimiento = true,
 }) {
   const ref = doc(productosColRef(local), idProducto);
   const usuarioId = extraerUsuarioId(usuario);
@@ -516,7 +524,7 @@ async function ejecutarMovimientoLocalConHistorial({
 
     const stockAnterior = Number(snap.data().stockActual) || 0;
 
-    const fechaVencida = fechaVencidaDe(ultimaReposicion);
+    const fechaVencida = requiereVencimiento ? fechaVencidaDe(ultimaReposicion) : null;
 
     if (tipoMovimiento === 'devolucion' && fechaVencida) {
       throw errorVencido(
@@ -599,7 +607,7 @@ function validarFechaVencimientoReposicion(valor) {
 }
 
 // ─── Validación de movimientos ───
-function validarMovimientoStock({ tipoMovimiento, cantidad, proveedorId, fechaVencimiento, localDestino, valorUnitario, local }) {
+function validarMovimientoStock({ tipoMovimiento, cantidad, proveedorId, fechaVencimiento, localDestino, valorUnitario, local, requiereVencimiento = true }) {
   const errores = {};
 
   if (!TIPOS_MOVIMIENTO_STOCK.includes(tipoMovimiento)) {
@@ -613,7 +621,9 @@ function validarMovimientoStock({ tipoMovimiento, cantidad, proveedorId, fechaVe
 
   if (tipoMovimiento === 'reposicion') {
     if (!proveedorId) errores.proveedorId = 'Selecciona un proveedor';
-    if (!fechaVencimiento) {
+    if (!requiereVencimiento) {
+      // Producto que no vence (lápices, cepillos, etc.): no se pide fecha
+    } else if (!fechaVencimiento) {
       errores.fechaVencimiento = 'La fecha de vencimiento es obligatoria';
     } else {
       const errorFecha = validarFechaVencimientoReposicion(fechaVencimiento);
@@ -643,7 +653,7 @@ function validarMovimientoStock({ tipoMovimiento, cantidad, proveedorId, fechaVe
 export async function registrarMovimientoStock(datos) {
   const {
     local, idProducto, tipoMovimiento, cantidad,
-    proveedorId, fechaVencimiento, localDestino, valorUnitario, usuario,
+    proveedorId, fechaVencimiento, localDestino, valorUnitario, usuario, requiereVencimiento = true,
   } = datos;
 
   validarMovimientoStock(datos);
@@ -651,7 +661,7 @@ export async function registrarMovimientoStock(datos) {
   const cant = Number(cantidad);
 
   if (tipoMovimiento === 'transferencia') {
-    return transferirProductoEntreLocales(idProducto, local, localDestino, cant, { usuario, valorUnitario });
+    return transferirProductoEntreLocales(idProducto, local, localDestino, cant, { usuario, valorUnitario, requiereVencimiento });
   }
 
   return ejecutarMovimientoLocalConHistorial({
@@ -660,9 +670,10 @@ export async function registrarMovimientoStock(datos) {
     cantidad: cant,
     tipoMovimiento,
     usuario,
+    requiereVencimiento,
     idProveedor: tipoMovimiento === 'reposicion' ? proveedorId : null,
     valorUnitario: tipoMovimiento === 'reposicion' ? valorUnitario : null,
-    fechaVencimiento: tipoMovimiento === 'reposicion'
+    fechaVencimiento: tipoMovimiento === 'reposicion' && requiereVencimiento
       ? formatearFechaDMY(parsearFechaVencimiento(fechaVencimiento))
       : null,
   });

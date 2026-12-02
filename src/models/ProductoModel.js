@@ -1,4 +1,3 @@
-
 // ─── Modelo de producto global ───────────────────────────────────────────────
 export class ProductoModel {
   constructor({
@@ -9,6 +8,9 @@ export class ProductoModel {
     unidadMedida  = 'unidad',
     imagenUrl     = '',
     imagenPath    = '',
+    contenidoPorUnidad = 0,
+    unidadContenido    = null,
+    vence         = true,
     creadoEn      = null,
     actualizadoEn = null,
   }) {
@@ -19,6 +21,9 @@ export class ProductoModel {
     this.unidadMedida   = unidadMedida;
     this.imagenUrl      = imagenUrl;
     this.imagenPath     = imagenPath;
+    this.vence          = vence !== false;
+    this.contenidoPorUnidad = Number(contenidoPorUnidad) || 0;
+    this.unidadContenido    = this.contenidoPorUnidad > 0 ? (unidadContenido ?? null) : null;
     this.creadoEn       = creadoEn ?? new Date().toISOString();
     this.actualizadoEn  = new Date().toISOString();
   }
@@ -32,6 +37,9 @@ export class ProductoModel {
       unidadMedida:  this.unidadMedida,
       imagenUrl:     this.imagenUrl,
       imagenPath:    this.imagenPath,
+      vence:         this.vence,
+      contenidoPorUnidad: this.contenidoPorUnidad,
+      unidadContenido:    this.unidadContenido,
       creadoEn:      this.creadoEn,
       actualizadoEn: this.actualizadoEn,
     };
@@ -46,6 +54,9 @@ export class ProductoModel {
       unidadMedida:  data.unidadMedida  ?? 'unidad',
       imagenUrl:     data.imagenUrl     ?? '',
       imagenPath:    data.imagenPath    ?? '',
+      vence:         data.vence !== false,
+      contenidoPorUnidad: data.contenidoPorUnidad ?? 0,
+      unidadContenido:    data.unidadContenido    ?? null,
       creadoEn:      data.creadoEn      ?? null,
       actualizadoEn: data.actualizadoEn ?? null,
     });

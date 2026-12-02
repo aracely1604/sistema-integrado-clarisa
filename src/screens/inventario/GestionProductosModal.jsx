@@ -23,6 +23,7 @@ import {
   actualizarProductoLocal, cambiarEstadoProductoLocal, cambiarOfertaActivaProductoLocal, cambiarUsoRecetaProductoLocal, cambiarVentaProductoLocal,
   transferirProductoEntreLocales, registrarMovimientoStock, sincronizarProveedoresDeProducto,
 } from '../../controllers/LocalProductoControl';
+import { contenidoEfectivo } from '../../models/UnidadesMedidaModel';
 import { suscribirProveedoresPorLocal } from '../../controllers/ProveedorControl';
 import { suscribirUltimaReposicionProducto, suscribirUltimoProveedorPorProducto } from '../../controllers/HistorialStockControl';
 import { nombreProveedor } from '../../models/ProveedorModel';
@@ -196,9 +197,11 @@ export default function GestionProductosModal({
       codigo: global?.codigoBarra ?? '',
       categoria: global?.categoria ?? '',
       unidadMedida: global?.unidadMedida ?? 'unidad',
+      vence: global?.vence !== false,
       idUltimoProveedor: ultimoProveedorPorProducto.get(lp.idProducto) ?? null,
       precio: lp.precioVenta,
       stock: lp.stockActual,
+      stockActual: lp.stockActual,
       minimo: lp.stockMinimo,
       unidad: unidadBaseDesdeUnidadMedida(global?.unidadMedida),
       activo: lp.activo,
@@ -206,6 +209,7 @@ export default function GestionProductosModal({
       ofertaActiva: lp.ofertaActiva,
       usoReceta: lp.usoReceta,
       venta: lp.venta,
+      ...contenidoEfectivo(global, lp),
       idsProveedores: lp.idsProveedores,
       ultima: lp.actualizadoEn ? new Date(lp.actualizadoEn).toLocaleDateString('es-CL') : '—',
       imagen: null,
@@ -270,7 +274,7 @@ export default function GestionProductosModal({
   }, [local, idProductoMov]);
 
   const bloqueoVencido = useMemo(() => {
-    if (!productoMovimiento) return null;
+    if (!productoMovimiento || productoMovimiento.vence === false) return null;
     const dias = diasHastaVencimiento(ultimaRepoMov?.vencimiento);
     if (dias === null || dias > DIAS_VENCIMIENTO_MAX) return null;
     return {
@@ -472,6 +476,7 @@ export default function GestionProductosModal({
         cantidad: convertirACantidadBase(updCantidad, unidadBase),
         proveedorId: updTipoMovimiento === 'reposicion' ? updProveedorId : undefined,
         fechaVencimiento: updTipoMovimiento === 'reposicion' ? updFechaVencimiento : undefined,
+        requiereVencimiento: productoUpdCodigo.vence !== false,
         localDestino: updTipoMovimiento === 'transferencia' ? updLocalDestino : undefined,
         valorUnitario: esCostoRelevante ? convertirValorUnitarioABase(valorUnitarioIngreso, unidadBase) : undefined,
         usuario,
@@ -557,6 +562,7 @@ export default function GestionProductosModal({
       await transferirProductoEntreLocales(productoActual.id, local, transLocal, convertirACantidadBase(cant, unidadBase), {
         usuario,
         valorUnitario: convertirValorUnitarioABase(valorUnitarioIngreso, unidadBase),
+        requiereVencimiento: productoActual.vence !== false,
       });
       const destinoLabel = LOCAL_LABELS?.[transLocal] ?? transLocal;
       resetTransferencia();

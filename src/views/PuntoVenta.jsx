@@ -3,7 +3,7 @@ import { collection, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, wher
 import { db } from '../firebase';
 import { useAuth } from '../controllers/AuthContext';
 import { suscribirProductosVenta, suscribirRecetasVenta, registrarVentaConStock, registrarAutoconsumoConStock } from '../controllers/VentaControl.jsx';
-import { estadoReceta, crearLineaReceta, faltantesDeStock, quitarIngredienteDelCarrito } from '../models/VentaModel';
+import { estadoReceta, crearLineaReceta, faltantesDeStock, quitarIngredienteDelCarrito, sincronizarRecetasDelCarrito } from '../models/VentaModel';
 import { crearProductoGlobal, obtenerProductoPorCodigoBarra } from '../controllers/ProductoControl';
 import { ajustarStockLocal, actualizarProductoLocal, cambiarEstadoProductoLocal, crearProductoEnLocal, obtenerProductoLocal } from '../controllers/LocalProductoControl';
 import BarcodeScanner from '../components/BarcodeScanner';
@@ -123,6 +123,12 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
     const desuscribir = suscribirRecetasVenta(localId, setRecetasVenta);
     return desuscribir;
   }, [localId]);
+
+  // Si cambia la asignación de ingredientes de una receta que ya está en el carrito,
+  // la línea toma el cambio (así el pago descuenta el producto vigente).
+  useEffect(() => {
+    setCarrito((actual) => sincronizarRecetasDelCarrito(actual, recetasVenta, catalogoLocal));
+  }, [recetasVenta, catalogoLocal]);
 
   useEffect(() => {
     const sincronizarCaja = async () => {

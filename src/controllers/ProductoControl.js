@@ -15,7 +15,7 @@ export function validarNombreProducto(nombre) {
 
   if (!n) return 'El nombre es obligatorio';
 
-  const caracteresPermitidos = /^[\p{L}\p{N}\s'".,()\-\/°×%+]+$/u;
+  const caracteresPermitidos = /^[\p{L}\p{N}\s .,()\-\/°×%+&]+$/u;
 
   if (!caracteresPermitidos.test(n)) {
     return 'El nombre contiene caracteres especiales no permitidos';
@@ -41,6 +41,18 @@ export function validarProducto({ nombre, categoria, codigoBarra, unidadMedida }
     err.errores = errores;
     throw err;
   }
+}
+
+// ─── Contenido por unidad (g o ml que trae cada unidad; solo productos por unidad) ───
+export function normalizarContenidoGlobal({ unidadMedida, contenidoPorUnidad, unidadContenido }) {
+  const c = Number(contenidoPorUnidad);
+  if (unidadMedida !== 'unidad' || !c) return { contenidoPorUnidad: 0, unidadContenido: null };
+  if (!Number.isFinite(c) || c < 0 || c > 10000000 || !['g', 'ml'].includes(unidadContenido)) {
+    const err = new Error('Contenido por unidad inválido');
+    err.errores = { contenidoPorUnidad: 'Ingresa un contenido válido (mayor que 0)' };
+    throw err;
+  }
+  return { contenidoPorUnidad: c, unidadContenido };
 }
 
 // ─── Variantes de un mismo código ───
@@ -83,6 +95,7 @@ export async function obtenerProductoPorCodigoBarra(codigoBarra) {
 export async function crearProductoGlobal(form, archivoImagen = null) {
   validarProducto(form);
   exigirImagenValida(archivoImagen);
+  const contenido = normalizarContenidoGlobal(form);
 
   const existente = await obtenerProductoPorCodigoBarra(form.codigoBarra);
   if (existente) {
@@ -96,7 +109,7 @@ export async function crearProductoGlobal(form, archivoImagen = null) {
   let imagen = { imagenUrl: '', imagenPath: '' };
   if (archivoImagen) imagen = await subirImagen('productos', ref.id, archivoImagen);
 
-  const producto = new ProductoModel({ ...form, ...imagen });
+  const producto = new ProductoModel({ ...form, ...imagen, ...contenido });
   try {
     await setDoc(ref, producto.toFirebase());
   } catch (err) {
@@ -120,6 +133,10 @@ export async function actualizarProductoGlobal(
     unidadMedida:  cambios.unidadMedida,
     actualizadoEn: new Date().toISOString(),
   };
+
+  if (cambios.vence !== undefined) datos.vence = Boolean(cambios.vence);
+  // Solo se toca el contenido si quien llama lo envía
+  if (cambios.contenidoPorUnidad !== undefined) Object.assign(datos, normalizarContenidoGlobal(cambios));
 
   let nueva = null;
   if (archivoImagen) {
@@ -152,4 +169,36 @@ export function suscribirProductosGlobales(callback) {
     callback(productos);
   });
   return unsubscribe;
+}
+
+// ─── Migración única: contenido por unidad de los locales → producto global ───
+// Copia al global el contenido que cada local tenía guardado. Si dos locales discrepan
+// (o el global ya tiene otro valor) no toca nada y lo devuelve en `conflictos`.
+export async function migrarContenidoLocalesAGlobal() {
+  const globales = new Map((await obtenerProductosGlobales()).map((p) => [p.id, p]));
+  const locales = await getDocs(collection(db, 'locales'));
+  const aplicar = new Map();
+  const conflictos = [];
+
+  for (const local of locales.docs) {
+    const snap = await getDocs(collection(db, 'locales', local.id, 'productos'));
+    snap.docs.forEach((d) => {
+      const c = Number(d.data().contenidoPorUnidad) || 0;
+      const u = d.data().unidadContenido;
+      if (c <= 0 || !['g', 'ml'].includes(u)) return;
+      const g = globales.get(d.id);
+      if (!g || g.unidadMedida !== 'unidad') return;
+      const actual = g.contenidoPorUnidad > 0 ? { contenidoPorUnidad: g.contenidoPorUnidad, unidadContenido: g.unidadContenido } : aplicar.get(d.id);
+      if (actual && (actual.contenidoPorUnidad !== c || actual.unidadContenido !== u)) {
+        conflictos.push({ idProducto: d.id, nombre: g.nombre, local: local.id, contenido: c, unidad: u });
+        return;
+      }
+      if (!actual) aplicar.set(d.id, { contenidoPorUnidad: c, unidadContenido: u });
+    });
+  }
+
+  for (const [id, contenido] of aplicar) {
+    await updateDoc(doc(db, COLECCION, id), { ...contenido, actualizadoEn: new Date().toISOString() });
+  }
+  return { migrados: aplicar.size, conflictos };
 }

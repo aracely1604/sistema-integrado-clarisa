@@ -267,7 +267,20 @@ function Portal({ navigate, notify }) {
           nextWithProgress: 'Siguiente ({current} de {total})',
           skip: 'Saltar',
         }}
-        steps={[
+        steps={esCajero ? [
+          {
+            target: '[data-tour="caja"]',
+            content: 'Entra a la caja de tu local para abrirla, vender productos y recetas, y registrar tu autoconsumo.',
+          },
+          {
+            target: '[data-tour="inventario"]',
+            content: 'Consulta el stock disponible de los productos de tu local.',
+          },
+          {
+            target: '[data-tour="perfil"]',
+            content: 'Revisa tus datos e historial, y edita tu teléfono.',
+          },
+        ] : [
           {
             target: '[data-tour="ventas"]',
             content: 'Aquí revisas el resumen de ventas y el control general de tu local.',
@@ -288,6 +301,10 @@ function Portal({ navigate, notify }) {
             target: '[data-tour="horarios"]',
             content: 'Configura los turnos de cafetería, almacén, comida rápida y delivery.',
           }] : []),
+          {
+            target: '[data-tour="perfil"]',
+            content: 'Consulta tu información e historial y edita tu teléfono.',
+          },
         ]}
       />
       <section className="portal-shell">
@@ -318,9 +335,9 @@ function Portal({ navigate, notify }) {
 
         <div className="action-grid">
           {esCajero ? <>
-            <button onClick={() => navigate(rutaCaja)} className="module-card module-green"><span className="module-icon">Caja</span><strong>Mi caja</strong><small>Ingresar a la caja de {etiquetaLocal} asignada a tu cuenta.</small></button>
+            <button data-tour="caja" onClick={() => navigate(rutaCaja)} className="module-card module-green"><span className="module-icon">Caja</span><strong>Mi caja</strong><small>Ingresar a la caja de {etiquetaLocal} asignada a tu cuenta.</small></button>
             <button data-tour="inventario" onClick={() => navigate('alertas')} className="module-card module-blue"><span className="module-icon">Stock</span><strong>Inventario</strong><small>Consultar el inventario.</small></button>
-            <button onClick={() => navigate('perfil')} className="module-card module-users"><span className="module-icon">Perfil</span><strong>Mi perfil</strong><small>Ver tus datos e historial y editar tu teléfono.</small></button>
+            <button data-tour="perfil" onClick={() => navigate('perfil')} className="module-card module-users"><span className="module-icon">Perfil</span><strong>Mi perfil</strong><small>Ver tus datos e historial y editar tu teléfono.</small></button>
           </> : <>
           <button data-tour="ventas" onClick={() => navigate('admin')} className="module-card module-green">
             <span className="module-icon">Caja</span>
@@ -353,7 +370,7 @@ function Portal({ navigate, notify }) {
               <small>Configura los turnos de cafetería, almacén, comida rápida y delivery.</small>
             </button>
           )}
-          <button onClick={() => navigate('perfil')} className="module-card module-users">
+          <button data-tour="perfil" onClick={() => navigate('perfil')} className="module-card module-users">
             <span className="module-icon">Perfil</span>
             <strong>Mi perfil</strong>
             <small>Consulta tu información e historial y edita tu teléfono.</small>

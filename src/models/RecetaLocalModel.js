@@ -1,4 +1,6 @@
-import { unidadBaseDesdeUnidadMedida, convertirACantidadBase } from './UnidadesMedidaModel';
+import {
+  unidadBaseDesdeUnidadMedida, convertirACantidadBase, stockParaIngrediente, contenidoParaIngrediente, contenidoIncompatible,
+} from './UnidadesMedidaModel';
 
 // ─── Model: Asignación de receta global a un local ─────────────────────────
 
@@ -93,7 +95,10 @@ export function productosDisponiblesParaIngrediente(productos, ingrediente, asig
       .map((a) => a.idProductoLocal)
   );
 
-  const noUsados = productosDeReceta.filter((p) => !idsUsadosEnOtros.has(p.id));
+  // Se excluyen productos cuyo contenido está en g si el ingrediente pide ml (y al revés)
+  const noUsados = productosDeReceta.filter(
+    (p) => !idsUsadosEnOtros.has(p.id) && !contenidoIncompatible(p, ingrediente.unidadMedida),
+  );
   const filtradosPorNombre = filtrarProductosPorIngrediente(noUsados, ingrediente.nombre);
 
   return filtradosPorNombre.length > 0 ? filtradosPorNombre : noUsados;
@@ -125,8 +130,11 @@ export function calcularProduccionEstimada(recetaGlobal, asignacion, productosLo
     const producto = desactivado ? null : productoAsignado;
     const cantidadRequerida = Number(ing.cantidad) || 0;
     const cantidadRequeridaBase = cantidadIngredienteEnBase(cantidadRequerida, ing.unidadMedida);
-    const stockDisponible = producto ? Number(producto.stockActual) || 0 : 0;
-    const unidadesPosibles = (!producto || cantidadRequeridaBase <= 0)
+    // Producto por unidad con contenido (ej: bolsa de 1 kg): si el ingrediente pide g/ml, el stock se compara en g/ml;
+    // si lo pide por unidad (ej: promo con 1 bebida), se usan las unidades enteras
+    const incompatible = !!producto && contenidoIncompatible(producto, ing.unidadMedida);
+    const stockDisponible = producto ? stockParaIngrediente(producto, ing.unidadMedida) : 0;
+    const unidadesPosibles = (!producto || incompatible || cantidadRequeridaBase <= 0)
       ? 0
       : Math.floor(stockDisponible / cantidadRequeridaBase);
 
@@ -141,6 +149,8 @@ export function calcularProduccionEstimada(recetaGlobal, asignacion, productosLo
       cantidadRequeridaBase,
       unidadMedida: ing.unidadMedida,
       stockDisponible,
+      contenidoPorUnidad: producto ? contenidoParaIngrediente(producto, ing.unidadMedida) : 0,
+      incompatible,
       unidadesPosibles,
     };
   });

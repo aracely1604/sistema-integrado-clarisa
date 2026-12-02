@@ -5,6 +5,7 @@ import { crearProductoEnLocal, registrarMovimientoStock } from '../../controller
 import { suscribirProveedoresPorLocal } from '../../controllers/ProveedorControl';
 import { nombreProveedor } from '../../models/ProveedorModel';
 import { LOCAL_LABELS, LOCALES_LIST } from './inventarioData';
+import { formatearCantidadBase } from '../../models/UnidadesMedidaModel';
 import { svgCode128, esCode128B } from './code128';
 import { svgCodigoComercial } from './barcodeSvg';
 import {
@@ -110,6 +111,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
   const unSoloLocal = localesDisponibles.length === 1;
 
   const unidadBase     = unidadBaseDesdeUnidadMedida(producto.unidadMedida);
+  const venceProducto  = producto.vence !== false;
   const etiqueta       = etiquetaUnidadIngreso(unidadBase);
   const esFraccionable = unidadBase === 'g' || unidadBase === 'ml';
 
@@ -173,7 +175,8 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
       const costo = Number(d.reposCosto);
       if (!d.reposProveedor) errs.proveedor = 'Selecciona un proveedor';
       if (!Number.isFinite(cant) || cant <= 0) errs.cantidad = 'Ingresa una cantidad mayor a 0';
-      if (!d.reposVence) errs.vence = 'La fecha de vencimiento es obligatoria';
+      if (!venceProducto) { /* no vence: sin fecha */ }
+      else if (!d.reposVence) errs.vence = 'La fecha de vencimiento es obligatoria';
       else if (d.reposVence < hoyISO()) errs.vence = 'La fecha de vencimiento no puede ser anterior a hoy';
       if (!Number.isFinite(costo) || costo <= 0) errs.costo = 'Ingresa el costo total (mayor a 0)';
       if (Object.keys(errs).length) { invalido = true; actualizarLocal(local, { reposErrors: errs }); }
@@ -194,7 +197,8 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
           tipoMovimiento: 'reposicion',
           cantidad: cantidadBase,
           proveedorId: d.reposProveedor,
-          fechaVencimiento: d.reposVence,
+          fechaVencimiento: venceProducto ? d.reposVence : undefined,
+          requiereVencimiento: venceProducto,
           valorUnitario: Number(d.reposCosto) / cantidadBase,
           usuario,
         });
@@ -408,23 +412,25 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
                   {d.reposErrors.cantidad && <p className="rel-error">{d.reposErrors.cantidad}</p>}
                 </div>
 
-                <div className="rel-field">
-                  <label className="rel-label" htmlFor={`repo-venc-${local}`}>Fecha de vencimiento</label>
-                  <input
-                    id={`repo-venc-${local}`}
-                    className={`rel-input ${d.reposErrors.vence ? 'rel-input-error' : ''}`}
-                    type="date"
-                    min={hoyISO()}
-                    max={maxVencISO()}
-                    disabled={bloqueado}
-                    value={d.reposVence}
-                    onChange={(e) => actualizarLocal(local, {
-                      reposVence: e.target.value,
-                      reposErrors: { ...d.reposErrors, vence: undefined },
-                    })}
-                  />
-                  {d.reposErrors.vence && <p className="rel-error">{d.reposErrors.vence}</p>}
-                </div>
+                {venceProducto && (
+                  <div className="rel-field">
+                    <label className="rel-label" htmlFor={`repo-venc-${local}`}>Fecha de vencimiento</label>
+                    <input
+                      id={`repo-venc-${local}`}
+                      className={`rel-input ${d.reposErrors.vence ? 'rel-input-error' : ''}`}
+                      type="date"
+                      min={hoyISO()}
+                      max={maxVencISO()}
+                      disabled={bloqueado}
+                      value={d.reposVence}
+                      onChange={(e) => actualizarLocal(local, {
+                        reposVence: e.target.value,
+                        reposErrors: { ...d.reposErrors, vence: undefined },
+                      })}
+                    />
+                    {d.reposErrors.vence && <p className="rel-error">{d.reposErrors.vence}</p>}
+                  </div>
+                )}
 
                 <div className="rel-field">
                   <label className="rel-label" htmlFor={`repo-costo-${local}`}>Costo total de la compra ($)</label>
@@ -569,6 +575,13 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
 
               {d.usoReceta && (
                 <>
+                  {producto.unidadMedida === 'unidad' && (
+                    <p className="rel-hint" style={{ margin: '0 0 10px' }}>
+                      {Number(producto.contenidoPorUnidad) > 0
+                        ? `Contenido por unidad (definido en el catálogo): ${formatearCantidadBase(producto.contenidoPorUnidad, producto.unidadContenido)}.`
+                        : 'Sin contenido por unidad en el catálogo: las recetas lo usarán por unidad.'}
+                    </p>
+                  )}
                   <div className="rel-switch-row">
                     <span className="rel-switch-text">
                       Disponible para la venta

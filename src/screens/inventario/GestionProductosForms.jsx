@@ -5,6 +5,9 @@ import {
   convertirBaseAIngreso, convertirACantidadBase,
 } from './gestionProductosData';
 import CampoFechaVencimiento from './CampoFechaVencimiento';
+import {
+  contenidoDeProducto, unidadDeContenido, stockEnBaseReceta, formatearCantidadBase,
+} from '../../models/UnidadesMedidaModel';
 import { normalizarCodigo } from './codigoBarraUtils';
 import { nombreProveedor } from '../../models/ProveedorModel';
 import {
@@ -219,6 +222,10 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
   const etiqueta = etiquetaUnidadIngreso(producto.unidad);
   const stockLabel = formatStock(producto.stock, unidad);
   const minimoLabel = formatStock(producto.minimo, unidad);
+  const tieneContenido = producto.usoReceta === true && contenidoDeProducto(producto) > 0;
+  const stockEnContenidoLabel = tieneContenido
+    ? formatearCantidadBase(stockEnBaseReceta(producto), unidadDeContenido(producto))
+    : '';
 
   const minimoCambio = editMinimo && draftMinimo.trim() !== '' && Number(draftMinimo) !== Number(minimoActual);
   const precioCambio = editPrecio && draftPrecio.trim() !== '' && Number(draftPrecio) !== Number(precioActual);
@@ -271,9 +278,11 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
     : ultimaRepo?.fecha
       ? formatFechaHistorial(ultimaRepo.fecha)
       : 'Sin reposiciones';
-  const vencimientoLabel = cargandoUltimaRepo
-    ? 'Cargando...'
-    : ultimaRepo?.vencimiento || 'Sin fecha de vencimiento';
+  const vencimientoLabel = producto.vence === false
+    ? 'No vence'
+    : cargandoUltimaRepo
+      ? 'Cargando...'
+      : ultimaRepo?.vencimiento || 'Sin fecha de vencimiento';
 
   const datos = [
     { k: 'Código', v: producto.codigo },
@@ -291,6 +300,7 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
         <div className="gp-stat-card">
           <div className="gp-stat-label">{`Stock actual (${etiqueta})`}</div>
           <div className="gp-stat-value">{stockLabel}</div>
+          {tieneContenido && <div className="gp-stat-sub">= {stockEnContenidoLabel}</div>}
         </div>
 
         <StatEditable
@@ -438,6 +448,21 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
             >
               <span className="gp-switch-thumb" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {producto.usoReceta && producto.unidadMedida === 'unidad' && (
+        <div className="gp-info-block">
+          <div className="gp-info-row">
+            <div style={{ flex: '1 1 0', minWidth: 0 }}>
+              <div className="gp-info-key">Contenido por unidad</div>
+              <div className="gp-stat-sub" style={{ marginTop: 2 }}>
+                {contenidoDeProducto(producto) > 0
+                  ? `Cada unidad contiene ${formatearCantidadBase(contenidoDeProducto(producto), unidadDeContenido(producto))}. Stock para recetas: ${formatearCantidadBase(stockEnBaseReceta(producto), unidadDeContenido(producto))}`
+                  : 'Sin definir en el catálogo: las recetas lo usan por unidad (ej: huevos). Se define al editar el producto en el catálogo global.'}
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -929,6 +954,7 @@ export function ActualizarStockModal({
             <div className="gp-found-name">{productoEncontrado.nombre}</div>
             <div className="gp-found-sub">
               {productoEncontrado.categoria} · Stock: {formatStock(productoEncontrado.stock, productoEncontrado.unidad || 'uds')}
+              {contenidoDeProducto(productoEncontrado) > 0 && ` (= ${formatearCantidadBase(stockEnBaseReceta(productoEncontrado), unidadDeContenido(productoEncontrado))})`}
             </div>
           </div>
         )}
@@ -976,6 +1002,11 @@ export function ActualizarStockModal({
           placeholder={esFraccionable ? 'Ej: 5' : 'Ej: 50'}
           type="number"
         />
+        {contenidoDeProducto(productoEncontrado) > 0 && Number(cantidad) > 0 && (
+          <p className="gp-scan-sub" style={{ marginTop: -6, marginBottom: 10 }}>
+            {`${cantidad} uds = ${formatearCantidadBase(Number(cantidad) * contenidoDeProducto(productoEncontrado), unidadDeContenido(productoEncontrado))} para recetas`}
+          </p>
+        )}
         {errors.cantidad && (
           <p style={{ color: '#E24B4A', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.cantidad}</p>
         )}
@@ -1008,15 +1039,21 @@ export function ActualizarStockModal({
               {errors.proveedorId && <p style={{ color: '#E24B4A', fontSize: 12 }}>{errors.proveedorId}</p>}
             </div>
 
-            <div className="gp-form-group">
-              <label className="gp-form-label">Fecha de vencimiento *</label>
-              <CampoFechaVencimiento
-                className="gp-form-input"
-                value={fechaVencimiento}
-                onChange={setFechaVencimiento}
-                error={errors.fechaVencimiento}
-              />
-            </div>
+            {productoEncontrado?.vence !== false ? (
+              <div className="gp-form-group">
+                <label className="gp-form-label">Fecha de vencimiento *</label>
+                <CampoFechaVencimiento
+                  className="gp-form-input"
+                  value={fechaVencimiento}
+                  onChange={setFechaVencimiento}
+                  error={errors.fechaVencimiento}
+                />
+              </div>
+            ) : (
+              <p className="gp-scan-sub" style={{ marginTop: -6, marginBottom: 10 }}>
+                Este producto no vence: no necesita fecha de vencimiento.
+              </p>
+            )}
 
             <FormField
               label="Costo total de la compra ($) *"
@@ -1234,6 +1271,13 @@ export function RegistrarModal({
                   checked={venta}
                   onChange={(v) => setVenta?.(v)}
                 />
+                {productoGlobal?.unidadMedida === 'unidad' && (
+                  <p className="gp-scan-sub" style={{ marginTop: -6, marginBottom: 10 }}>
+                    {Number(productoGlobal.contenidoPorUnidad) > 0
+                      ? `Contenido por unidad (definido en el catálogo): ${formatearCantidadBase(productoGlobal.contenidoPorUnidad, productoGlobal.unidadContenido)}.`
+                      : 'Sin contenido por unidad en el catálogo: las recetas lo usarán por unidad.'}
+                  </p>
+                )}
                 <div
                   role="note"
                   style={{

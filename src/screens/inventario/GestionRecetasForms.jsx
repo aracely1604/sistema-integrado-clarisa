@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { productosDisponiblesParaIngrediente, calcularProduccionEstimada } from '../../models/RecetaLocalModel';
 import { suscribirModificacionesReceta, leerStockBase } from '../../controllers/HistorialRecetaControl';
 import { formatStock } from './gestionProductosData';
+import {
+  contenidoDeProducto, unidadDeContenido, stockEnBaseReceta, formatearCantidadBase,
+} from '../../models/UnidadesMedidaModel';
 
 // ─── Helpers de presentación ───
 const unidadesTxt = (n) => `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
@@ -255,7 +258,12 @@ const money = (v) => '$' + Number(v).toLocaleString('es-CL');
 
 function stockTexto(producto) {
   const { stock, unidad } = leerStockBase(producto);
-  return stock === null ? null : formatStock(stock, unidad);
+  if (stock === null) return null;
+  const texto = formatStock(stock, unidad);
+  // Producto por unidad con contenido: se muestra también lo que equivale en g/ml para la receta
+  return contenidoDeProducto(producto) > 0
+    ? `${texto} · ${formatearCantidadBase(stockEnBaseReceta(producto), unidadDeContenido(producto))}`
+    : texto;
 }
 
 function formatFechaHistorial(fecha) {

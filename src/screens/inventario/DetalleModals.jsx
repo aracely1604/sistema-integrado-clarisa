@@ -31,6 +31,8 @@ import {
   validarReceta, esRecetaValida,
 } from '../../models/RecetaModel';
 import { validarImagen, TAMANO_MAX_MB } from '../../controllers/ImagenControl';
+import ContenidoPorUnidadInput from './ContenidoPorUnidadInput';
+import { contenidoDesdeIngreso, ingresoDesdeContenido } from '../../models/UnidadesMedidaModel';
 import { CATEGORIAS, UNIDADES_MEDIDA, convertirBaseAIngreso } from './gestionProductosData';
 import { useCategorias } from '../../controllers/useCategorias';
 import { agregarCategoria, validarNombreCategoria, normalizarCategoria } from '../../controllers/CategoriaControl';
@@ -1580,7 +1582,7 @@ function NuevaCategoria({ onCreada, disabled = false, sugerencia = null }) {
 
 // ─── Modal: Registrar producto (nodo global) ───
 export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onAbrirInventario }) {
-  const FORM_INIT = { nombre: '', categoria: '', codigoBarra: '', unidadMedida: '' };
+  const FORM_INIT = { nombre: '', categoria: '', codigoBarra: '', unidadMedida: '', vence: true, contenido: '', unidadContenido: 'g' };
   const categorias = useCategorias(CATEGORIAS);
 
   const [tab, setTab] = useState('nuevo');
@@ -1808,7 +1810,12 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
         const codigo = await generarCodigoGranel();
         datos = { ...form, codigoBarra: codigo };
       }
-      const creado = await crearProductoGlobal(datos, imagenNueva);
+      // Contenido por unidad: solo aplica a productos por unidad
+      const contenido = datos.unidadMedida === 'unidad'
+        ? contenidoDesdeIngreso(datos.contenido, datos.unidadContenido)
+        : { contenidoPorUnidad: 0, unidadContenido: null };
+      const { contenido: _texto, unidadContenido: _unidad, ...base } = datos;
+      const creado = await crearProductoGlobal({ ...base, ...contenido }, imagenNueva);
       const completo = creado?.id ? creado : await obtenerProductoPorCodigoBarra(datos.codigoBarra);
       onGuardado?.(completo);
       setProductoCreado({
@@ -1835,14 +1842,15 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
   // ─── Editar ───
   function handleSeleccionarProducto(p) {
     setProductoEditId(p.id);
-    setEditForm({ nombre: p.nombre, categoria: p.categoria || CATEGORIAS[0] });
+    const { valor, unidad } = ingresoDesdeContenido(p.contenidoPorUnidad, p.unidadContenido);
+    setEditForm({ nombre: p.nombre, categoria: p.categoria || CATEGORIAS[0], vence: p.vence !== false, contenido: valor, unidadContenido: unidad });
     setEditErrors({});
   }
 
   function handleVolverALista() {
     setProductoEditId(null);
     setEditImagen(null);
-    setEditForm({ nombre: '', categoria: CATEGORIAS[0] });
+    setEditForm({ nombre: '', categoria: CATEGORIAS[0], vence: true, contenido: '', unidadContenido: 'g' });
     setEditErrors({});
   }
 
@@ -1852,11 +1860,16 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     setEditErrors({});
     setEditGuardando(true);
     try {
+      const contenido = productoSeleccionado.unidadMedida === 'unidad'
+        ? contenidoDesdeIngreso(editForm.contenido, editForm.unidadContenido)
+        : { contenidoPorUnidad: 0, unidadContenido: null };
       await actualizarProductoGlobal(productoSeleccionado.id, {
         nombre:       editForm.nombre,
         categoria:    editForm.categoria,
         codigoBarra:  productoSeleccionado.codigoBarra,
         unidadMedida: productoSeleccionado.unidadMedida,
+        vence:        editForm.vence !== false,
+        ...contenido,
       }, editImagen, productoSeleccionado.imagenPath);
       handleVolverALista();
       mostrarExito('Producto actualizado correctamente');
@@ -2230,6 +2243,36 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
             </div>
 
             <div className="inv-modal-formgroup">
+              <label className="inv-modal-formlabel">¿Este producto vence?</label>
+              <p className="inv-modal-hint-inline" style={{ marginBottom: 6, display: 'block' }}>
+                Los productos que no vencen (lápices, cepillos, etc.) no piden fecha de vencimiento al reponer stock.
+              </p>
+              <div className="inv-modal-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                {[{ v: true, l: 'Sí vence' }, { v: false, l: 'No vence' }].map((o) => (
+                  <button
+                    key={String(o.v)}
+                    type="button"
+                    onClick={() => setForm(prev => ({ ...prev, vence: o.v }))}
+                    className={`inv-modal-dia-toggle ${form.vence === o.v ? 'inv-modal-dia-toggle-active' : ''}`}
+                  >
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {form.unidadMedida === 'unidad' && (
+              <ContenidoPorUnidadInput
+                variante="inv"
+                valor={form.contenido}
+                unidad={form.unidadContenido}
+                disabled={guardando}
+                error={errors.contenidoPorUnidad}
+                onChange={({ valor, unidad }) => setForm(prev => ({ ...prev, contenido: valor, unidadContenido: unidad }))}
+              />
+            )}
+
+            <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">Imagen del producto{etiquetaOpcional}</label>
               <SelectorImagen
                 archivo={imagenNueva}
@@ -2402,6 +2445,33 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                 disabled
               />
             </div>
+
+            <div className="inv-modal-formgroup">
+              <label className="inv-modal-formlabel">¿Este producto vence?</label>
+              <div className="inv-modal-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                {[{ v: true, l: 'Sí vence' }, { v: false, l: 'No vence' }].map((o) => (
+                  <button
+                    key={String(o.v)}
+                    type="button"
+                    onClick={() => setEditForm(prev => ({ ...prev, vence: o.v }))}
+                    className={`inv-modal-dia-toggle ${(editForm.vence !== false) === o.v ? 'inv-modal-dia-toggle-active' : ''}`}
+                  >
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {productoSeleccionado.unidadMedida === 'unidad' && (
+              <ContenidoPorUnidadInput
+                variante="inv"
+                valor={editForm.contenido ?? ''}
+                unidad={editForm.unidadContenido ?? 'g'}
+                disabled={editGuardando}
+                error={editErrors.contenidoPorUnidad}
+                onChange={({ valor, unidad }) => setEditForm(prev => ({ ...prev, contenido: valor, unidadContenido: unidad }))}
+              />
+            )}
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">Imagen del producto{etiquetaOpcional}</label>

@@ -162,6 +162,9 @@ export function useInventarioAlertas(local) {
     vencimientosPorProducto.forEach((info, idProducto) => {
       const producto = productosPorId.get(idProducto);
       if (!producto) return;
+      // Productos que no vencen (lápices, cepillos, etc.) nunca generan alertas de vencimiento,
+      // aunque tengan una fecha antigua de cuando se marcaban como perecibles
+      if (producto.vence === false) return;
       if (!(Number(producto.stockActual) > 0)) return;
       const dias = diasHastaVencimiento(info.fechaVencimiento);
       if (dias === null || dias > DIAS_VENCIMIENTO_MAX) return;

@@ -7,6 +7,7 @@ import { obtenerRecetasGlobales } from './RecetaControl';
 import { obtenerProductosGlobales, suscribirProductosGlobales } from './ProductoControl';
 import { suscribirProductosLocal } from './LocalProductoControl';
 import { validarAsignacion, esAsignacionValida } from '../models/RecetaLocalModel';
+import { contenidoEfectivo } from '../models/UnidadesMedidaModel';
 
 // ─── Productos del local ───
 
@@ -26,12 +27,14 @@ export async function obtenerProductosLocal(local) {
       nombre: global?.nombre ?? 'Producto sin datos en catálogo global',
       categoria: global?.categoria ?? '',
       unidadMedida: global?.unidadMedida ?? 'unidad',
+      vence: global?.vence !== false,
       codigoBarra: global?.codigoBarra ?? '',
       stockActual: datosLocal.stockActual ?? 0,
       stockMinimo: datosLocal.stockMinimo ?? 0,
       precioVenta: datosLocal.precioVenta ?? 0,
       activo: datosLocal.activo ?? true,
       usoReceta: datosLocal.usoReceta ?? false,
+      ...contenidoEfectivo(global, datosLocal),
     };
   });
 }
@@ -52,6 +55,7 @@ export function suscribirProductosLocalEnriquecidos(local, callback) {
         nombre: global?.nombre ?? 'Producto sin datos en catálogo global',
         categoria: global?.categoria ?? '',
         unidadMedida: global?.unidadMedida ?? 'unidad',
+        vence: global?.vence !== false,
         codigoBarra: global?.codigoBarra ?? '',
         stockActual: lp.stockActual,
         stockMinimo: lp.stockMinimo,
@@ -59,6 +63,7 @@ export function suscribirProductosLocalEnriquecidos(local, callback) {
         activo: lp.activo,
 
         usoReceta: lp.usoReceta,
+        ...contenidoEfectivo(global, lp),
       };
     });
     callback(productos);

@@ -1,5 +1,7 @@
-
 import { cantidadIngredienteEnBase } from './RecetaLocalModel';
+import {
+  stockParaIngrediente, contenidoParaIngrediente, contenidoIncompatible, convertirConsumoAStock, redondear,
+} from './UnidadesMedidaModel';
 
 export const cantidadADescontar = (linea) => (
   linea.esGranel ? Number(linea.cantidadBase) || 0 : (Number(linea.cantidad) || 1)
@@ -39,11 +41,11 @@ export function estadoReceta(receta, productos) {
     return { configurada: false, sinConfigurar, preparables: 0 };
   }
 
-  const preparables = Math.min(...ingredientes.map((ing) => (
-    ing.cantidadBase > 0
-      ? Math.floor((Number(porId.get(ing.idProducto).stockActual) || 0) / ing.cantidadBase)
-      : 0
-  )));
+  const preparables = Math.min(...ingredientes.map((ing) => {
+    const producto = porId.get(ing.idProducto);
+    if (ing.cantidadBase <= 0 || contenidoIncompatible(producto, ing.unidadMedida)) return 0;
+    return Math.floor(stockParaIngrediente(producto, ing.unidadMedida) / ing.cantidadBase);
+  }));
 
   return { configurada: true, sinConfigurar: [], preparables };
 }
@@ -64,8 +66,46 @@ export function crearLineaReceta(receta, productos) {
       idProducto: ing.idProducto,
       nombreProducto: porId.get(ing.idProducto)?.nombre ?? ing.nombre,
       cantidadBase: ing.cantidadBase,
+      // g/ml que contiene cada unidad del producto (0 si se descuenta directo)
+      contenidoPorUnidad: contenidoParaIngrediente(porId.get(ing.idProducto), ing.unidadMedida),
     })),
   };
+}
+
+// Si cambia la asignación de ingredientes de una receta mientras ya está en el carrito, las líneas
+// se actualizan con la receta vigente (el descuento de stock usa `ingredientesReceta`).
+// Se conserva lo que el cajero quitó de cada línea; un ingrediente nuevo entra incluido.
+export function sincronizarRecetasDelCarrito(carrito, recetas, productos) {
+  const vivas = new Map((recetas ?? []).map((r) => [r.id, r]));
+  const idsProductos = new Set((productos ?? []).map((p) => p.id));
+  let hayCambios = false;
+
+  const siguiente = (carrito ?? []).map((linea) => {
+    if (!linea.esReceta) return linea;
+    const receta = vivas.get(linea.id);
+    if (!receta) return linea;
+    // Sin el catálogo cargado o con un ingrediente sin producto no se puede resolver: no se toca
+    if (receta.ingredientes.some((ing) => !ing.idProducto || !idsProductos.has(ing.idProducto))) return linea;
+
+    const vigente = crearLineaReceta(receta, productos);
+    const igual = JSON.stringify(linea.ingredientesReceta) === JSON.stringify(vigente.ingredientesReceta)
+      && JSON.stringify(linea.ingredientesBase) === JSON.stringify(vigente.ingredientesBase);
+    if (igual) return linea;
+
+    const baseAnterior = new Set(linea.ingredientesBase ?? []);
+    const incluidosAnteriores = new Set(linea.ingredientes ?? []);
+    const incluidos = vigente.ingredientesBase.filter((n) => incluidosAnteriores.has(n) || !baseAnterior.has(n));
+
+    hayCambios = true;
+    return {
+      ...linea,
+      ingredientesBase: vigente.ingredientesBase,
+      ingredientesReceta: vigente.ingredientesReceta,
+      ingredientes: incluidos.length > 0 ? incluidos : [...vigente.ingredientesBase],
+    };
+  });
+
+  return hayCambios ? siguiente : carrito;
 }
 
 export function quitarIngredienteDelCarrito(carrito, indice, ingrediente) {
@@ -110,7 +150,7 @@ export function consumosDeLinea(linea) {
       .map((ing) => ({
         idProducto: ing.idProducto,
         nombre: ing.nombreProducto || ing.nombre,
-        cantidad: (Number(ing.cantidadBase) || 0) * unidades,
+        cantidad: convertirConsumoAStock((Number(ing.cantidadBase) || 0) * unidades, ing.contenidoPorUnidad),
       }));
   }
   return [{ idProducto: linea.id, nombre: linea.nombre, cantidad: cantidadADescontar(linea) }];
@@ -122,7 +162,7 @@ export function consumoTotalPorProducto(lineas) {
     for (const c of consumosDeLinea(linea)) {
       if (!c.idProducto) throw new Error(`El producto "${c.nombre}" no tiene id.`);
       const previo = requeridos.get(c.idProducto);
-      requeridos.set(c.idProducto, { nombre: c.nombre, pedido: (previo?.pedido ?? 0) + c.cantidad });
+      requeridos.set(c.idProducto, { nombre: c.nombre, pedido: redondear((previo?.pedido ?? 0) + c.cantidad) });
     }
   }
   return requeridos;
