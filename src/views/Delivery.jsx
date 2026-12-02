@@ -28,12 +28,19 @@ const normalizarEstado = (estado) => String(estado || 'recibido')
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '');
 
+
 const modalidadPedido = (pedido) => {
   const valores = [pedido.modalidad, pedido.modalidadEntrega, pedido.tipoEntrega, pedido.entrega?.modalidad, pedido.entrega?.tipo, pedido.metodoEntrega, pedido.tipo]
     .map(normalizarEstado);
   return valores.some((valor) => ['presencial', 'local', 'pickup', 'takeaway'].includes(valor) || valor.includes('retiro') || valor.includes('presencial'))
     ? 'retiro'
     : 'delivery';
+};
+
+
+const esPedidoPresencial = (pedido) => {
+  const modalidad = normalizarEstado(pedido.modalidad || pedido.modalidadEntrega || pedido.tipoEntrega || pedido.entrega?.modalidad || pedido.entrega?.tipo || pedido.metodoEntrega);
+  return modalidad.includes('presencial') || modalidad.includes('retiro') || modalidad.includes('local');
 };
 
 function obtenerDireccionPedido(pedido, ...clientes) {
@@ -73,6 +80,7 @@ function obtenerDireccionPedido(pedido, ...clientes) {
   }
   return 'Dirección no registrada';
 }
+
 
 const obtenerIndiceEstado = (estado) => Math.max(0, estadosPedido.findIndex((item) => item.id === normalizarEstado(estado)));
 
@@ -130,11 +138,16 @@ function Delivery({ notify }) {
       consulta,
       (resultado) => {
         const pedidosActualizados = resultado.docs
+
           .map((documento) => {
             const datos = documento.data();
             return { ...datos, numeroPedido: datos.codigo || datos.codigoPedido || datos.numeroPedido || datos.id || documento.id, id: documento.id, firestoreId: documento.id };
           })
-          .filter((pedido) => normalizarEstado(pedido.estado) !== 'entregado' && modalidadPedido(pedido) === 'delivery')
+          .filter((pedido) => normalizarEstado(pedido.estado) !== 'entregado')
+
+          .map((documento) => ({ ...documento.data(), id: documento.id }))
+          .filter((pedido) => normalizarEstado(pedido.estado) !== 'entregado' && !esPedidoPresencial(pedido))
+
           .sort((a, b) => fechaPedido(b) - fechaPedido(a));
         setPedidos(pedidosActualizados);
       },
@@ -373,20 +386,6 @@ function Delivery({ notify }) {
           <div className="delivery-order-list">
             {pedidosVisibles.map((pedido) => {
               const indiceEstado = obtenerIndiceEstado(pedido.estado);
-              const clienteDirecto = pedido.cliente && typeof pedido.cliente === 'object'
-                ? pedido.cliente
-                : pedido.entrega || pedido.datosCliente || pedido.usuario || {};
-              const idCliente = pedido.clienteId || pedido.uid || pedido.idUsuario || pedido.usuarioId
-                || clienteDirecto.uid || clienteDirecto.id || (typeof pedido.cliente === 'string' ? pedido.cliente : '');
-              const perfilCliente = clientesMap[idCliente] || {};
-              const cliente = { ...perfilCliente, ...clienteDirecto };
-              const nombreCliente = [
-                cliente.nombre || cliente.nombres || pedido.nombre || pedido.nombres,
-                cliente.apellido || cliente.apellidos || pedido.apellido || pedido.apellidos,
-              ].filter(Boolean).join(' ') || (typeof pedido.cliente === 'string' ? pedido.cliente : 'Cliente');
-              const nombreClienteVisible = cliente.nombreCompleto || cliente.nombreCliente || pedido.nombreCliente || pedido.clienteNombre || nombreCliente;
-              const direccionCliente = obtenerDireccionPedido(pedido, clienteDirecto, perfilCliente);
-              const telefonoCliente = cliente.telefono || pedido.telefono || '-';
               const totalCobrar = Number(pedido.total || pedido.totales?.total || pedido.montoTotal || 0);
               const metodoPago = normalizarEstado(pedido.pago?.metodo || pedido.metodoPago || '');
               const montoEfectivo = Number(pedido.pago?.montoEfectivo ?? pedido.montoEfectivo ?? 0);
@@ -399,6 +398,19 @@ function Delivery({ notify }) {
                 : requiereMaquina
                   ? `Llevar máquina · cobrar $${totalCobrar.toLocaleString('es-CL')} con tarjeta`
                   : `Pago: ${pedido.pago?.metodo || pedido.metodoPago || 'No indicado'} · total $${totalCobrar.toLocaleString('es-CL')}`;
+              const clienteDirecto = pedido.cliente && typeof pedido.cliente === 'object'
+                ? pedido.cliente
+                : pedido.entrega || pedido.datosCliente || pedido.usuario || {};
+              const idCliente = pedido.clienteId || pedido.uid || pedido.idUsuario || pedido.usuarioId || clienteDirecto.uid || clienteDirecto.id || (typeof pedido.cliente === 'string' ? pedido.cliente : '');
+              const perfilCliente = clientesMap[idCliente] || {};
+              const cliente = { ...perfilCliente, ...clienteDirecto };
+              const nombreCliente = [
+                cliente.nombre || cliente.nombres || pedido.nombre || pedido.nombres,
+                cliente.apellido || cliente.apellidos || pedido.apellido || pedido.apellidos,
+              ].filter(Boolean).join(' ') || (typeof pedido.cliente === 'string' ? pedido.cliente : 'Cliente');
+              const nombreClienteVisible = cliente.nombreCompleto || cliente.nombreCliente || pedido.nombreCliente || pedido.clienteNombre || nombreCliente;
+              const direccionCliente = obtenerDireccionPedido(pedido, clienteDirecto, perfilCliente);
+              const telefonoCliente = cliente.telefono || pedido.telefono || '-';
 
               const asignadoAMi = pedido.repartidorId === repartidorId;
               const esPedidoEnCurso = normalizarEstado(pedido.estado) === 'en_camino' && asignadoAMi;
@@ -408,8 +420,10 @@ function Delivery({ notify }) {
               return (
                 <article data-tour="rep-pedido" className="delivery-order" key={pedido.id}>
                   <div className="delivery-order-main">
+
                     <span className="delivery-order-code">#{pedido.codigo || pedido.codigoPedido || pedido.numeroPedido || pedido.folio || pedido.id.slice(0, 6).toUpperCase()}</span>
                     <h3>{nombreClienteVisible}</h3>
+
                     <p>{direccionCliente}</p>
                     <small>{telefonoCliente} · {formatearFechaHora(pedido.creadoEn || pedido.createdAt || pedido.fecha)}</small>
                     <small className="delivery-payment-note">{indicacionPago}</small>
