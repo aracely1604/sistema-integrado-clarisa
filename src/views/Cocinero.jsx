@@ -171,7 +171,7 @@ export default function Cocinero({ notify }) {
   if (!usuario) return null;
   return <main className="dashboard-page">
     <header data-tour="coc-encabezado" className="dashboard-topbar"><div><p className="eyebrow">Cocinero: {usuario.nombre || usuario.user || usuario.email}</p><h1>Panel de preparación</h1><Reloj /></div><button className="btn btn-danger" onClick={() => cerrarSesion(navigate)}>Cerrar sesión</button></header>
-    <p className="muted" role="status" aria-live="polite">Al iniciar la preparación, el sistema estima entre 15 y 30 minutos y luego deja el pedido listo para que caja confirme el despacho.</p>
+    <p className="muted cook-preparation-note" role="status" aria-live="polite">Al iniciar la preparación, el sistema estima entre 15 y 30 minutos y luego deja el pedido listo para que caja continúe con el proceso.</p>
     <nav className="cook-order-filters" aria-label="Filtrar pedidos por modalidad">
       <button type="button" className={filtroModalidad === 'delivery' ? 'active' : ''} onClick={() => setFiltroModalidad('delivery')}>Pedido online · Delivery <span>{pedidosOnline}</span></button>
       <button type="button" className={filtroModalidad === 'presencial' ? 'active' : ''} onClick={() => setFiltroModalidad('presencial')}>Pedido presencial <span>{pedidosPresenciales}</span></button>

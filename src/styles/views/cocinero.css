@@ -1,4 +1,5 @@
 .cook-order-grid { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.cook-preparation-note { max-width: 1120px; margin: 16px auto; text-align: center; }
 .cook-order-card { padding: 20px; }
 .cook-order-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .cook-order-head h2 { margin: 5px 0 0; }
