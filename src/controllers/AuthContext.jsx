@@ -38,6 +38,10 @@ function esAdministrador(datos) {
   return ['admin', 'supervisor'].includes(normalizarRol(datos?.rol));
 }
 
+function estaExentoDeRestriccionTurno(datos) {
+  return esAdministrador(datos) || normalizarRol(datos?.rol) === 'cocinero';
+}
+
 // ─── Locales asignados ───
 export function localesAsignados(localAsignado) {
   const normalizarLocal = (valor) => {
@@ -167,8 +171,8 @@ export function AuthProvider({ children }) {
 
         const restriccionHorario = datos.restriccionHorario ?? rolTieneTurno(datos.rol);
         const turno = datos.turno || (restriccionHorario ? 'dia' : null);
-        if (restriccionHorario && !esAdministrador(datos)) {
-          const nombreLocal = localHorarioDeUsuario(datos) || LOCAL_POR_DEFECTO;
+        if (restriccionHorario && !estaExentoDeRestriccionTurno(datos)) {
+          const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
           const horario = await obtenerHorarioLocal(nombreLocal);
           if (!estaDentroDelTurno(turno, horario)) {
             await logoutEmpleado(usuarioRef.id);
@@ -192,8 +196,8 @@ export function AuthProvider({ children }) {
 
             let horarioLocal = null;
 
-            if (restriccionHorario && !esAdmin) {
-              const nombreLocal = localHorarioDeUsuario(datos) || LOCAL_POR_DEFECTO;
+            if (restriccionHorario && !estaExentoDeRestriccionTurno(datos)) {
+              const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
               horarioLocal = await obtenerHorarioLocal(nombreLocal);
               if (!estaDentroDelTurno(turno, horarioLocal)) {
                 await logoutEmpleado(usuarioRef.id);
@@ -254,7 +258,8 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     limpiarTimers();
 
-    if (!usuario || usuario.esAdmin || !usuario.restriccionHorario || !usuario.turno) return;
+    if (!usuario || estaExentoDeRestriccionTurno(usuario) || !usuario.restriccionHorario || !usuario.turno) return;
+
 
     const minsRestantes = minutosHastaFinTurno(usuario.turno, usuario.horarioLocal);
     if (!minsRestantes) {
@@ -274,7 +279,7 @@ export function AuthProvider({ children }) {
     }, msRestantes);
 
     return () => limpiarTimers();
-  }, [usuario?.uid, usuario?.restriccionHorario, usuario?.turno, usuario?.esAdmin, usuario?.horarioLocal]);
+  }, [usuario?.uid, usuario?.rol, usuario?.restriccionHorario, usuario?.turno, usuario?.esAdmin, usuario?.horarioLocal]);
 
   // ─── Valor del contexto ───
   return (

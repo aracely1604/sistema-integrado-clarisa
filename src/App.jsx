@@ -88,7 +88,7 @@ function App() {
   const notify = (message, type = 'info') => {
     setToast(crearToast(message, type));
     window.clearTimeout(window.__toastTimer);
-    window.__toastTimer = window.setTimeout(() => setToast(null), 3200);
+    window.__toastTimer = window.setTimeout(() => setToast(null), 8000);
   };
 
   useEffect(() => {

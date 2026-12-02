@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { collection, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import jsPDF from 'jspdf';
 import { useNavigate } from 'react-router-dom';
@@ -271,7 +271,7 @@ function Barras({ datos, campos }) {
   );
 }
 
-function Admin() {
+function Admin({ notify = () => {} }) {
   const navigate = useNavigate();
   const { usuario } = useAuth();
   const esAdminGlobal = normalizarRol(usuario?.rol) === 'admin';
@@ -286,6 +286,8 @@ function Admin() {
   const [usuarios, setUsuarios] = useState([]);
   const [autoconsumos, setAutoconsumos] = useState([]);
   const [firmasAutoconsumo, setFirmasAutoconsumo] = useState([]);
+  const [notificacionesCierreCaja, setNotificacionesCierreCaja] = useState([]);
+  const notificacionesCierreInicializadasRef = useRef(false);
   const [metodoActivo, setMetodoActivo] = useState('todos');
   const [periodo, setPeriodo] = useState('diario');
   const [ahora, setAhora] = useState(new Date());
@@ -330,6 +332,36 @@ function Admin() {
     const reloj = setInterval(() => setAhora(new Date()), 1000);
     return () => clearInterval(reloj);
   }, []);
+
+  useEffect(() => {
+    const consulta = query(collection(db, 'notificacionesAdmin'), where('tipo', 'in', ['cierre_caja_sobrante', 'cierre_caja_faltante']));
+    const cancelar = onSnapshot(consulta, (snapshot) => {
+      const notificaciones = snapshot.docs
+        .map((documento) => ({ ...documento.data(), id: documento.id }))
+        .sort((a, b) => new Date(b.creadaEn || 0).getTime() - new Date(a.creadaEn || 0).getTime());
+      setNotificacionesCierreCaja(notificaciones.filter((notificacion) => !notificacion.leida));
+
+      if (notificacionesCierreInicializadasRef.current) {
+        snapshot.docChanges().filter((cambio) => cambio.type === 'added').forEach((cambio) => {
+          const alerta = cambio.doc.data();
+          if (!alerta.leida) notify(alerta.mensaje || alerta.titulo || 'Hay una alerta nueva de cierre de caja.', 'error');
+        });
+      }
+      notificacionesCierreInicializadasRef.current = true;
+    }, (error) => {
+      console.error('No se pudieron escuchar las alertas de cierre de caja:', error);
+    });
+    return () => cancelar();
+  }, [notify]);
+
+  const marcarAlertaCierreRevisada = async (alerta) => {
+    try {
+      await updateDoc(doc(db, 'notificacionesAdmin', alerta.id), { leida: true, leidaEn: new Date().toISOString() });
+    } catch (error) {
+      console.error('No se pudo marcar la alerta de cierre como revisada:', error);
+      notify('No se pudo actualizar la alerta de cierre.', 'error');
+    }
+  };
 
   useEffect(() => {
     let cancelarEscuchaCajas = () => {};
@@ -965,7 +997,7 @@ function Admin() {
           })}
         </div>
         <section className="report-panel autoconsumo-report-panel">
-          <div className="analytics-head"><div><p className="eyebrow">Reportes</p><h2>Descargar reporte PDF</h2></div></div>
+          <div className="analytics-head"><div><p className="eyebrow">Reportes</p><h2>Descargar reporte de Autoconsumo en PDF</h2></div></div>
           {controlesReporteCompartidos()}
         </section>
         <button type="button" className="btn btn-primary report-download autoconsumo-pdf-download" onClick={() => generarPDFAutoconsumo(autoconsumosReporte, 'general', descripcionFiltroReporte())}>
@@ -990,6 +1022,33 @@ function Admin() {
           </section>
         </div>;
       })()}
+
+      <section className="open-cash-panel cash-close-alert-panel">
+        <div className="analytics-head">
+          <div>
+            <p className="eyebrow">Alertas</p>
+            <h2>Alertas de cierre de caja</h2>
+            <p className="muted">Aquí aparecen los sobrantes y faltantes informados al cerrar cada turno.</p>
+          </div>
+          {notificacionesCierreCaja.length > 0 && <strong>{notificacionesCierreCaja.length} pendiente(s)</strong>}
+        </div>
+        {notificacionesCierreCaja.length === 0 ? <p className="muted">No hay alertas de cuadre pendientes.</p> : (
+          <div className="open-cash-list">
+            {notificacionesCierreCaja.map((alerta) => (
+              <article className="cash-close-alert-row" key={alerta.id}>
+                <div>
+                  <strong>{alerta.titulo || 'Diferencia en cierre de caja'}</strong>
+                  <span>{alerta.localNombre || alerta.local} · {alerta.cajeroNombre || alerta.cajero}</span>
+                  <small>{alerta.mensaje}</small>
+                  <small>Efectivo esperado: ${Number(alerta.efectivoEsperado || 0).toLocaleString('es-CL')} · contado: ${Number(alerta.efectivoContado || 0).toLocaleString('es-CL')}</small>
+                  <small>Diferencia: ${Math.abs(Number(alerta.diferenciaCaja || 0)).toLocaleString('es-CL')} · {formatearFechaHora(alerta.creadaEn)}</small>
+                </div>
+                <button type="button" className="btn btn-secondary btn-small" onClick={() => marcarAlertaCierreRevisada(alerta)}>Marcar revisada</button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section data-tour="admin-cajas" className="open-cash-panel">
         <div className="analytics-head">
@@ -1029,7 +1088,7 @@ function Admin() {
 
         <section className="report-panel cash-history-report">
           <div className="analytics-head">
-            <div><p className="eyebrow">Reportes</p><h2>Descargar reporte PDF</h2></div>
+            <div><p className="eyebrow">Reportes</p><h2>Descargar reporte del Control de caja en PDF</h2></div>
           </div>
           {controlesReporteCompartidos()}
           <button type="button" className="btn btn-primary report-download" onClick={generarPDFCajas}>Descargar reporte PDF</button>

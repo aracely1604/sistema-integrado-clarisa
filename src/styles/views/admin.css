@@ -293,6 +293,12 @@
 .cash-report-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin: 14px 0; padding: 12px 14px; border-radius: 8px; background: #f1f5f9; color: #0f172a; }
 .cash-report-list .open-cash-row { align-items: flex-start; }
 .cash-report-list .cash-day-summary { margin-top: 8px; }
+.cash-close-alert-panel { border-left: 4px solid #dc2626; }
+.cash-close-alert-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px; border: 1px solid #fecaca; border-radius: 10px; background: #fff7f7; }
+.cash-close-alert-row > div { display: grid; gap: 5px; }
+.cash-close-alert-row > div > strong { color: #991b1b; }
+.cash-close-alert-row span, .cash-close-alert-row small { color: #475569; }
+@media (max-width: 600px) { .cash-close-alert-row { align-items: stretch; flex-direction: column; } }
 
 @media (max-width: 600px) {
   .cash-history-report .analytics-head { align-items: stretch; flex-direction: column; }

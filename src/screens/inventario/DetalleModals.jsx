@@ -47,8 +47,8 @@ import { useAuth, localesAsignados } from '../../controllers/AuthContext';
 import '../../css/DetalleModals.css';
 import '../../css/GestionProductos.css';
 
-// ─── Mensaje de éxito ───
-function useMensajeExito(duracion = 4000) {
+// ─── Mensaje de éxito reutilizable (banner verde con auto-ocultado) ─────────
+function useMensajeExito(duracion = 8000) {
   const [mensaje, setMensaje] = useState('');
   const timerRef = useRef(null);
 

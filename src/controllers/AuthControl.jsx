@@ -57,6 +57,10 @@ function esAdministrador(datos) {
   return ['admin', 'supervisor'].includes(normalizarRol(datos?.rol));
 }
 
+function estaExentoDeRestriccionTurno(datos) {
+  return esAdministrador(datos) || normalizarRol(datos?.rol) === 'cocinero';
+}
+
 // ─── Inicio de sesión ───
 export async function loginEmpleado(email, password) {
   const credencial = await signInWithEmailAndPassword(auth, email, password);
@@ -89,7 +93,7 @@ export async function loginEmpleado(email, password) {
 
   const restriccionHorario = datos.restriccionHorario ?? rolTieneTurno(datos.rol);
   const turno = datos.turno || (restriccionHorario ? 'dia' : null);
-  if (restriccionHorario && !esAdministrador(datos)) {
+  if (restriccionHorario && !estaExentoDeRestriccionTurno(datos)) {
     const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
     const horario = await obtenerHorarioLocal(nombreLocal);
 
