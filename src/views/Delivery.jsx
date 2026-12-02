@@ -138,16 +138,11 @@ function Delivery({ notify }) {
       consulta,
       (resultado) => {
         const pedidosActualizados = resultado.docs
-
           .map((documento) => {
             const datos = documento.data();
             return { ...datos, numeroPedido: datos.codigo || datos.codigoPedido || datos.numeroPedido || datos.id || documento.id, id: documento.id, firestoreId: documento.id };
           })
-          .filter((pedido) => normalizarEstado(pedido.estado) !== 'entregado')
-
-          .map((documento) => ({ ...documento.data(), id: documento.id }))
-          .filter((pedido) => normalizarEstado(pedido.estado) !== 'entregado' && !esPedidoPresencial(pedido))
-
+          .filter((pedido) => normalizarEstado(pedido.estado) !== 'entregado' && modalidadPedido(pedido) === 'delivery')
           .sort((a, b) => fechaPedido(b) - fechaPedido(a));
         setPedidos(pedidosActualizados);
       },

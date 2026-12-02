@@ -171,7 +171,7 @@ export function AuthProvider({ children }) {
 
         const restriccionHorario = datos.restriccionHorario ?? rolTieneTurno(datos.rol);
         const turno = datos.turno || (restriccionHorario ? 'dia' : null);
-        if (restriccionHorario && !esAdministrador(datos)) {
+        if (restriccionHorario && !estaExentoDeRestriccionTurno(datos)) {
           const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
           const horario = await obtenerHorarioLocal(nombreLocal);
           if (!estaDentroDelTurno(turno, horario)) {
@@ -196,7 +196,7 @@ export function AuthProvider({ children }) {
 
             let horarioLocal = null;
 
-            if (restriccionHorario && !esAdmin) {
+            if (restriccionHorario && !estaExentoDeRestriccionTurno(datos)) {
               const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
               horarioLocal = await obtenerHorarioLocal(nombreLocal);
               if (!estaDentroDelTurno(turno, horarioLocal)) {
@@ -258,7 +258,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     limpiarTimers();
 
-    if (!usuario || usuario.esAdmin || !usuario.restriccionHorario || !usuario.turno) return;
+    if (!usuario || estaExentoDeRestriccionTurno(usuario) || !usuario.restriccionHorario || !usuario.turno) return;
 
 
     const minsRestantes = minutosHastaFinTurno(usuario.turno, usuario.horarioLocal);
@@ -279,7 +279,7 @@ export function AuthProvider({ children }) {
     }, msRestantes);
 
     return () => limpiarTimers();
-  }, [usuario?.uid, usuario?.restriccionHorario, usuario?.turno, usuario?.esAdmin, usuario?.horarioLocal]);
+  }, [usuario?.uid, usuario?.rol, usuario?.restriccionHorario, usuario?.turno, usuario?.esAdmin, usuario?.horarioLocal]);
 
   // ─── Valor del contexto ───
   return (
