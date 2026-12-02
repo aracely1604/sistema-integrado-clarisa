@@ -4,11 +4,7 @@ import { auth, db } from '../firebase';
 import { loginEmpleado, logoutEmpleado } from './AuthControl';
 import { EmpleadoModel } from '../models/EmpleadoModel';
 
-/**
- * @param {string} email
- * @param {string} password
- * @returns {Promise<EmpleadoModel>}
- */
+// ─── Inicio de sesión con correo ───
 export async function loginUsuario(email, password) {
   if (!email.trim())  throw new Error('Ingresa tu correo electrónico.');
   if (!password)      throw new Error('Ingresa tu contraseña.');
@@ -24,10 +20,7 @@ export async function loginUsuario(email, password) {
   }
 }
 
-/**
-
- * @returns {Promise<import('firebase/auth').User>}
- */
+// ─── Inicio de sesión con Google ───
 export async function loginConGoogle() {
   let credencial;
   try {
@@ -49,30 +42,20 @@ export async function loginConGoogle() {
 
     return credencial.user;
   } catch (err) {
-    // Si ya cerramos sesión y lanzamos nuestro propio error, lo re-lanzamos tal cual
     if (err.message?.includes('No existe una cuenta registrada')) throw err;
     await signOut(auth).catch(() => {});
     throw new Error('No se pudo verificar la cuenta. Intenta de nuevo.');
   }
 }
 
-/**
- * Busca si existe un documento con el email dado dentro de una colección de Firestore.
- * @param {string} coleccion - "usuarios"
- * @param {string} email
- * @returns {Promise<boolean>}
- */
+// ─── Búsqueda de usuario ───
 async function existeUsuarioConEmail(coleccion, email) {
   const q = query(collection(db, coleccion), where('email', '==', email));
   const snap = await getDocs(q);
   return !snap.empty;
 }
 
-/**
- * Envía un correo de restablecimiento de contraseña.
- * @param {string} email
- * @returns {Promise<void>}
- */
+// ─── Restablecer contraseña ───
 export async function restablecerContrasena(email) {
   if (!email.trim()) throw new Error('Ingresa tu correo electrónico para restablecer la contraseña.');
 
@@ -83,10 +66,7 @@ export async function restablecerContrasena(email) {
   }
 }
 
-/**
- * Cierra sesión registrando la salida en el historial.
- * @returns {Promise<void>}
- */
+// ─── Cierre de sesión ───
 export async function cerrarSesion() {
   try {
     await logoutEmpleado();
@@ -95,7 +75,7 @@ export async function cerrarSesion() {
   }
 }
 
-/** Traduce códigos de Firebase Auth a mensajes en español. */
+// ─── Traducción de errores ───
 function traducirError(err) {
   const mapa = {
     'auth/invalid-email':          'El correo no es válido.',

@@ -7,14 +7,16 @@ import { cerrarSesion } from '../models/authModel';
 
 import '../css/SessionWarningBanner.css';
 
-const UMBRAL = 15; // minutos antes del fin de turno en que aparece el banner
+// ─── Constantes ───
+const UMBRAL = 15;
 
+// ─── Componente ───
 export default function SessionWarningBanner() {
   const { usuario } = useAuth();
   const navigate = useNavigate();
   const [mins, setMins] = useState(null);
 
-  // Calcular minutos restantes cada 30 segundos
+  // ─── Minutos restantes de turno ───
   useEffect(() => {
     if (!usuario?.restriccionHorario || !usuario?.turno || usuario?.esAdmin) {
       setMins(null);
@@ -30,11 +32,12 @@ export default function SessionWarningBanner() {
     return () => clearInterval(intervalo);
   }, [usuario?.uid, usuario?.restriccionHorario, usuario?.turno, usuario?.esAdmin, usuario?.horarioLocal]);
 
+  // ─── Visibilidad del banner ───
   const visible = mins !== null && mins <= UMBRAL && mins > 0;
 
-  // No renderizar nada hasta que falten 15 min o menos
   if (!visible) return null;
 
+  // ─── Estado visual y mensaje ───
   const esUrgente = mins !== null && mins <= 5;
   const Icono     = esUrgente ? FiAlertCircle : FiClock;
 
@@ -42,6 +45,7 @@ export default function SessionWarningBanner() {
     ? 'Tu sesión se cerrará en menos de 1 minuto.'
     : `Tu sesión se cerrará automáticamente en ${mins} min.`;
 
+  // ─── Render ───
   return (
     <div className={`swb-banner ${esUrgente ? 'swb-urgente' : 'swb-normal'}`}>
       <Icono size={16} className="swb-icon" />
@@ -54,8 +58,6 @@ export default function SessionWarningBanner() {
       <button
         type="button"
         className="swb-btn"
-        // logoutEmpleado registra la salida en historialPersonal y marca sesionActiva: false;
-        // luego cerrarSesion limpia la sesión local y vuelve al login.
         onClick={() => logoutEmpleado(usuario?.perfilId).catch(() => {}).finally(() => cerrarSesion(navigate))}
       >
         Cerrar sesión

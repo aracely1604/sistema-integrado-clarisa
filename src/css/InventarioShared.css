@@ -1,9 +1,4 @@
-/* screens/inventario/InventarioShared.css
-   Estos componentes esperan que un ancestro (el layout Desktop/Mobile,
-   Parte 2) defina las variables de tema --c-bg, --c-surface, --c-border,
-   --c-textPrimary, --c-textSecondary, --c-btnBg, --c-btnText, etc.
-   igual que hicimos en LoginScreen. */
-
+/* ─── Badges y chips ─────────────────────────────────────────────────────── */
 .inv-badge {
   display: inline-block;
   padding: 2px 7px;

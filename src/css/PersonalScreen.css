@@ -1,10 +1,4 @@
-/* ─────────────────────────────────────────────────────────────────────────
-   PersonalScreen.css
-   Traducción de los StyleSheet de React Native (ps / psd / pmd) a CSS web.
-   Los colores dinámicos (theme, roles, estados) se siguen aplicando inline
-   desde el componente, igual que en la versión original de React Native.
-   ───────────────────────────────────────────────────────────────────────── */
-
+/* ─── Utilidades ─────────────────────────────────────────────────────────── */
 .ps-flex { display: flex; }
 .ps-row { display: flex; flex-direction: row; align-items: center; }
 .ps-col { display: flex; flex-direction: column; }
@@ -21,6 +15,7 @@
 }
 .ps-reset-btn:disabled { cursor: default; opacity: 0.6; }
 
+/* ─── Pantalla y encabezado ──────────────────────────────────────────────── */
 .ps-screen { display: flex; flex-direction: column; flex: 1; height: 100%; min-height: 0; }
 .ps-header {
   padding: 12px 16px;

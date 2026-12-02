@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import {
   FiChevronDown, FiBox, FiBookOpen, FiTruck, FiFileText,
-  FiUserPlus, FiLogOut, FiAlertTriangle, FiCheckCircle, FiPlusCircle, FiPrinter,
+  FiUserPlus, FiArrowLeft, FiAlertTriangle, FiCheckCircle, FiPlusCircle, FiPrinter,
 } from 'react-icons/fi';
 
+import { useNavigate } from 'react-router-dom';
 import { useAuth, localesAsignados } from '../../controllers/AuthContext';
-import { logoutEmpleado } from '../../controllers/AuthControl';
 import { useTheme } from '../../context/ThemeContext';
+import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import {
   ModalGestionProveedores, ModalRegistrarProductoGlobal, ModalRecetaGlobal, AvisosFlotantes,
 } from './DetalleModals';
@@ -14,7 +15,7 @@ import GestionProductosModal from './GestionProductosModal';
 import GestionRecetasModal from './GestionRecetasModal';
 
 import { ToggleSwitch } from './InventarioShared';
-import { resumenEstadoLocal } from './AlertasInventarioShared';
+import { resumenEstadoLocal, crearFiltroInactivos } from './AlertasInventarioShared';
 import { FloatingReporte, FloatingSheet } from './FloatingSheet';
 import DesktopInventarioView from './DesktopInventarioView';
 import { LOCAL_LABELS, LOCALES_LIST, HOY_IDX } from './inventarioData';
@@ -23,28 +24,29 @@ import { useInventarioAlertas } from './useInventarioAlertas';
 import { useProveedoresLocal } from './useProveedoresLocal';
 import { LOCAL_ICON_COMPONENTS } from './localIcons';
 
-import ReporteRentabilidad from './ReporteRentabilidad';  
+import ReporteRentabilidad from './ReporteRentabilidad';
 import CodigosBarrasGranel from './CodigosBarrasGranel';
 
 import '../../css/DesktopLayout.css';
 
+// ─── Constantes ───
+const RUTA_PORTAL = '/portal';
+
+// ─── Componente ───
 export default function DesktopLayout({ state, actions }) {
   const { usuario } = useAuth();
+  const navigate = useNavigate();
   const { colors, isDark, toggle } = useTheme();
 
+  // ─── Estado ───
   const [reporteModal,    setReporteModal]    = useState(false);
   const [proveedoresGlobalVisible, setProveedoresGlobalVisible] = useState(false);
-  // Modal del nodo global de productos (datos base: nombre, categoría, código, unidad, activo)
   const [modalProductoGlobal, setModalProductoGlobal] = useState(false);
-  // Modal de gestión de productos: { local, autoAbrirRegistro } o null si está cerrado
   const [modalProductosGestion, setModalProductosGestion] = useState(null);
-  // Modal de gestión de recetas: { local } o null si está cerrado
   const [modalRecetasGestion,   setModalRecetasGestion]   = useState(null);
-  // Modal de creación de receta global (plantilla única para todo el sistema)
   const [modalRecetaGlobalVisible, setModalRecetaGlobalVisible] = useState(false);
 
   const [reporteRentabilidadVisible, setReporteRentabilidadVisible] = useState(false);
-  // Códigos de barras para imprimir (productos a granel)
   const [codigosGranelVisible, setCodigosGranelVisible] = useState(false);
 
   const {
@@ -58,21 +60,17 @@ export default function DesktopLayout({ state, actions }) {
     setVisitanHoyVisible, setVisitanHoyDismissedToday,
   } = actions;
 
-  // Proveedores del local activo, EN VIVO desde Firestore. Ya no se usa `state.proveedores`
-  // (que venía de la lista de ejemplo de inventarioData.js).
   const proveedores = useProveedoresLocal(activeLocal);
 
   const [localExpanded, setLocalExpanded] = useState(activeLocal);
-  // Local desde el que se abrió el modal de proveedores o reporte (puede diferir de activeLocal)
   const [localDelModal, setLocalDelModal] = useState(activeLocal);
 
-  // ── Permisos según rol ──
+  // ─── Permisos según rol ───
   const esCajero       = usuario?.rol === 'cajero';
   const esSupervisor   = usuario?.rol === 'supervisor';
   const localesUsuario = localesAsignados(usuario?.localAsignado || usuario?.local);
   const localesVisibles = LOCALES_LIST.filter(l => localesUsuario.includes(l));
 
-  // Subitems del desplegable: cajero ve Inventario y Proveedores; supervisor no ve Reporte
   const SIDEBAR_SUBITEMS = esCajero
     ? [
         { id: 'inventario',  label: 'Inventario',  icon: FiBox },
@@ -82,11 +80,9 @@ export default function DesktopLayout({ state, actions }) {
         { id: 'inventario',  label: 'Inventario',  icon: FiBox },
         { id: 'recetas',     label: 'Recetas',     icon: FiBookOpen },
         { id: 'proveedores', label: 'Proveedores', icon: FiTruck },
-        // "Reporte" solo para administrador (y otros roles superiores): ni cajero ni supervisor lo ven
         ...(esSupervisor ? [] : [{ id: 'reporte', label: 'Reporte', icon: FiFileText }]),
       ];
 
-  // Iniciales y rol para mostrar en el perfil
   const inicialesUsuario = (usuario?.nombre ?? '')
     .split(' ').slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase() || '?';
   const rolLabel = {
@@ -96,20 +92,18 @@ export default function DesktopLayout({ state, actions }) {
     gerente: 'Gerente',
   }[usuario?.rol] ?? (usuario?.rol ?? '');
 
-  // Stock / vencimientos en vivo. El hook se llama UNA sola vez, acá, y se le pasa el
-  // resultado a la vista de inventario: así hay una sola suscripción a Firestore y las
-  // ofertas automáticas se activan una sola vez (en vez de una por cada llamada al hook).
+  // ─── Alertas e indicadores del local ───
   const alertas = useInventarioAlertas(activeLocal);
-  const { stockData: stockLocal, vencimientosData: vencLocal } = alertas;
+  const { estaInactivo } = crearFiltroInactivos(alertas.productosLocal);
+  const stockLocal = alertas.stockData.filter(i => !estaInactivo(i));
+  const vencLocal  = alertas.vencimientosData.filter(i => !estaInactivo(i));
 
-  // Resumen del local para el indicador de la barra superior.
   const estadoLocal = resumenEstadoLocal(stockLocal, vencLocal);
 
-  // Proveedores del local activo y los que visitan hoy
   const provLocal = proveedores.filter(p => p.locales.includes(activeLocal));
   const provHoy   = provLocal.filter(p => p.dias.includes(HOY_IDX));
 
-  // Recordatorio al entrar en un local (una vez por día)
+  // ─── Recordatorio de proveedores ───
   useEffect(() => {
     if (provHoy.length > 0 && !visitanHoyDismissedToday) {
       setVisitanHoyVisible(true);
@@ -119,7 +113,7 @@ export default function DesktopLayout({ state, actions }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeLocal, provHoy.length, visitanHoyDismissedToday]);
 
-  // Variables CSS de tema para todo el layout
+  // ─── Variables CSS de tema ───
   const themeVars = {
     '--c-bg': colors.bg,
     '--c-surface': colors.surface,
@@ -133,13 +127,14 @@ export default function DesktopLayout({ state, actions }) {
     '--c-accentText': colors.accentText,
   };
 
+  // ─── Render ───
   return (
     <div className="dl-screen" style={themeVars}>
 
-      {/* ── Sidebar ── */}
+      {/* ─── Sidebar ─── */}
       <div className="dl-sidebar">
 
-        {/* Marca */}
+        {/* ─── Marca ─── */}
         <div className="dl-sb-section dl-sb-brand">
           <p className="dl-sb-brand-title">Dashboard</p>
           <p className="dl-sb-brand-sub">
@@ -147,7 +142,7 @@ export default function DesktopLayout({ state, actions }) {
           </p>
         </div>
 
-        {/* Perfil */}
+        {/* ─── Perfil ─── */}
         <div className="dl-sb-profile">
           <div className="dl-sb-avatar">{inicialesUsuario}</div>
           <div className="dl-sb-profile-info">
@@ -158,7 +153,7 @@ export default function DesktopLayout({ state, actions }) {
 
         <div className="dl-sb-scroll">
 
-          {/* Selector de local con subitems */}
+          {/* ─── Selector de local con subitems ─── */}
           <div data-tour="inv-local" className="dl-sb-locales" style={{ paddingTop: 12 }}>
             <p className="dl-sb-sec-label" style={{ padding: '0 12px', marginBottom: 6 }}>LOCAL ACTIVO</p>
             {localesVisibles.map(local => {
@@ -181,7 +176,6 @@ export default function DesktopLayout({ state, actions }) {
                     <FiChevronDown size={12} className={`dl-sb-chevron ${isExpanded ? 'dl-sb-chevron-open' : ''}`} />
                   </button>
 
-                  {/* Sub-items del local: siempre montados, el CSS anima la altura al abrir/cerrar */}
                   <div
                     className={`dl-subitems-collapse ${isExpanded ? 'dl-subitems-collapse-open' : ''}`}
                     aria-hidden={!isExpanded}
@@ -222,7 +216,7 @@ export default function DesktopLayout({ state, actions }) {
 
         </div>
 
-        {/* Fondo sidebar */}
+        {/* ─── Fondo sidebar ─── */}
         <div data-tour="inv-acciones" className="dl-sb-bottom">
           <button
             type="button"
@@ -258,7 +252,7 @@ export default function DesktopLayout({ state, actions }) {
             <span>Gestionar proveedores</span>
           </button>
 
-          {/* Modo oscuro con toggle */}
+          {/* ─── Modo oscuro con toggle ─── */}
           <div className="dl-sb-bottom-btn dl-sb-bottom-btn-between">
             <span className="dl-sb-bottom-btn-label">
               {isDark ? '🌙' : '☀️'} Modo oscuro
@@ -268,11 +262,11 @@ export default function DesktopLayout({ state, actions }) {
 
           <button
             type="button"
-            className="dl-sb-bottom-btn dl-sb-logout-btn"
-            onClick={async () => { await logoutEmpleado(); }}
+            className="dl-sb-bottom-btn"
+            onClick={() => navigate(RUTA_PORTAL)}
           >
-            <FiLogOut size={13} color="#E24B4A" />
-            <span className="dl-sb-logout-text">Cerrar sesión</span>
+            <FiArrowLeft size={13} />
+            <span>Volver al portal</span>
           </button>
 
           <ModalRegistrarProductoGlobal
@@ -283,7 +277,7 @@ export default function DesktopLayout({ state, actions }) {
               autoAbrirRegistro: accion === 'registrar',
               autoAbrirStock: accion === 'stock',
               codigoInicial: codigo,
-              nonce: Date.now(),   // fuerza a remontar el modal si ya había uno abierto
+              nonce: Date.now(),
             })}
           />
           <ModalGestionProveedores
@@ -297,10 +291,10 @@ export default function DesktopLayout({ state, actions }) {
         </div>
       </div>
 
-      {/* ── Main ── */}
+      {/* ─── Main ─── */}
       <div className="dl-main">
 
-        {/* Topbar */}
+        {/* ─── Topbar ─── */}
         <div className="dl-topbar">
           <div>
             <p className="dl-topbar-title">{LOCAL_LABELS[activeLocal]}</p>
@@ -322,8 +316,9 @@ export default function DesktopLayout({ state, actions }) {
           </div>
         </div>
 
+        <SessionWarningBanner />
 
-        {/* ── Contenido: delega a la vista correspondiente ── */}
+        {/* ─── Contenido ─── */}
         <DesktopInventarioView
           activeLocal={activeLocal}
           alertas={alertas}
@@ -345,7 +340,7 @@ export default function DesktopLayout({ state, actions }) {
         />
       </div>
 
-      {/* Avisos flotantes (ofertas automáticas, mermas...) */}
+      {/* ─── Avisos flotantes ─── */}
       <AvisosFlotantes avisos={alertas.avisos} onDescartar={alertas.descartarAviso} />
 
       <FloatingReporte
@@ -354,8 +349,8 @@ export default function DesktopLayout({ state, actions }) {
         activeLocal={localDelModal}
         localLabels={LOCAL_LABELS}
         onGenerarReporteRentabilidad={() => {
-          setReporteModal(false);               // cierra el sheet de reporte
-          setReporteRentabilidadVisible(true);  // abre rentabilidad
+          setReporteModal(false);
+          setReporteRentabilidadVisible(true);
         }}
       />
 

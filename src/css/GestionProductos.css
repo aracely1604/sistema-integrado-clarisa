@@ -348,7 +348,7 @@
 }
 
 /* ── Lista: filas cuadradas, sin bordes ni separaciones, pegadas entre sí ── */
-/* Línea que separa lista y detalle: solo sin selección (con selección se funden) */
+/* Línea que separa lista y detalle */
 .gp-master-panel {
   flex: 1 1 0; max-width: none; background: var(--gp-surface);
   border-right: 0.5px solid var(--gp-border);
@@ -363,13 +363,13 @@
 .gp-card:hover { filter: none; background: var(--gp-surface2); }
 .gp-card .gp-card-icon { background: var(--gp-surface2); }
 
-/* Fila seleccionada: mismo gris que el panel de detalle, sin líneas → se funden */
+/* Fila seleccionada */
 .gp-card.selected,
 .gp-card.selected:hover { background: var(--gp-selected); }
 .gp-card.selected .gp-card-icon,
 .gp-card.selected .gp-card-categoria { background: var(--gp-surface); }
 
-/* Mosaicos: sin el efecto de continuidad, solo un fondo suave al seleccionar */
+/* Mosaicos */
 .gp-grid-card.selected { background: var(--gp-selected); }
 
 /* ── Panel de detalle: mismo tono que la fila seleccionada ── */
@@ -384,8 +384,7 @@
 .gp-info-row { border-bottom-color: color-mix(in srgb, var(--gp-border) 45%, transparent); }
 .gp-info-row:last-child { border-bottom: none; }
 
-/* Cabecera (título + buscador + filtros) y barra de acciones comparten el mismo
-   fondo de sección; sin líneas internas, solo la que las separa de la lista */
+/* Cabecera */
 .gp-topbar, .gp-search-wrap, .gp-filter-wrap, .gp-fab-row {
   background: var(--gp-section-bg); border-bottom: none;
 }
@@ -393,7 +392,7 @@
 .gp-topbar { padding-bottom: 8px; }
 .gp-search-wrap { padding-top: 4px; }
 
-/* Controles de la cabecera: claros y con borde visible sobre el fondo de sección */
+/* Controles de la cabecera */
 .gp-search-input,
 .gp-filter-dropdown,
 .gp-view-toggle,
@@ -401,17 +400,16 @@
 .gp-icon-btn,
 .gp-search-clear-btn { background: var(--gp-surface); border: 1px solid var(--gp-border); }
 
-/* Barra inferior de acciones: separada de la lista por una línea de sección */
+/* Barra inferior de acciones */
 .gp-fab-row { border-top: 1px solid var(--gp-border); box-shadow: none; }
 
-/* "Registrar producto": neutro (sin azul) y con borde */
+/* "Registrar producto" */
 .gp-fab-register {
   background: var(--gp-surface); border: 1px solid var(--gp-border); color: var(--gp-text-primary);
 }
 .gp-fab-register:hover { filter: brightness(0.97); }
 
-/* División entre filas de productos (la fila seleccionada y su vecina superior
-   no la llevan, para que la selección se funda con el detalle) */
+/* División entre filas de productos */
 .gp-card { border-bottom: 1px solid var(--gp-border); }
 .gp-card.selected,
 .gp-card:has(+ .gp-card.selected) { border-bottom-color: transparent; }
@@ -436,8 +434,6 @@
   border: 2px solid transparent; background-clip: content-box;
 }
 .gp-overlay *::-webkit-scrollbar-thumb:hover { background-color: var(--gp-text-secondary); background-clip: content-box; }
-/* Con un producto seleccionado, el carril de la lista toma el gris del detalle:
-   la barra queda "dentro" del bloque gris y no corta la unión fila ↔ detalle */
 .gp-master-panel.has-selection .gp-list,
 .gp-master-panel.has-selection .gp-grid { scrollbar-color: var(--gp-thumb) var(--gp-selected); }
 .gp-master-panel.has-selection .gp-list::-webkit-scrollbar-track,
@@ -464,7 +460,7 @@
 .gp-stat-edit-btn:hover { background: var(--gp-btn-bg); color: var(--gp-btn-text); border-color: transparent; }
 .gp-stat-edit-btn.cancel:hover { background: #FCEBEB; color: #791F1F; border-color: #F5C6C6; }
 
-/* Botón guardar cambios (gris = sin cambios, verde = hay cambios) */
+/* Botón guardar cambios */
 .gp-save-changes-btn {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   margin: 0 12px 10px; width: calc(100% - 24px); padding: 10px; border-radius: 10px;

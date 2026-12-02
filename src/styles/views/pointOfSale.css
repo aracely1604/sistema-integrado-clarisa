@@ -67,6 +67,19 @@
 .personal-consumption-panel .muted { margin: 0; }
 .personal-consumption-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .autoconsumo-products { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+.autoconsumo-products .autoconsumo-product-button { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.autoconsumo-products .autoconsumo-product-button .product-stock { grid-column: 1 / -1; max-width: none; color: #64748b; text-align: left; }
+.autoconsumo-modal { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); overflow: hidden; }
+.autoconsumo-modal > .modal-head,
+.autoconsumo-modal > .modal-actions { flex: 0 0 auto; }
+.autoconsumo-modal > .muted { flex: 0 0 auto; margin: 6px 0 10px; }
+.autoconsumo-search { display: grid; gap: 6px; flex: 0 0 auto; color: #334155; font-size: 14px; font-weight: 800; }
+.autoconsumo-search .field { width: 100%; }
+.autoconsumo-products { flex: 0 1 auto; min-height: 90px; max-height: min(34vh, 300px); overflow-y: auto; overscroll-behavior: contain; padding: 2px 6px 2px 0; }
+.autoconsumo-no-results { grid-column: 1 / -1; margin: 10px 0; text-align: center; }
+.autoconsumo-selected { flex: 0 1 auto; max-height: 150px; overflow-y: auto; overscroll-behavior: contain; }
+.autoconsumo-modal .credential-rut-summary { flex: 0 0 auto; margin-top: 10px; }
+.autoconsumo-modal .modal-actions { margin-top: 12px; }
 .autoconsumo-selected { display: grid; gap: 8px; padding: 12px; border-radius: 8px; background: #f8fafc; }
 .autoconsumo-selected > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .signature-consumption-summary { max-height: 220px; overflow: auto; }
@@ -84,6 +97,8 @@
   .personal-consumption-panel { align-items: stretch; flex-direction: column; }
   .personal-consumption-actions { display: grid; }
   .autoconsumo-products { grid-template-columns: 1fr; }
+  .autoconsumo-modal { width: min(100%, 560px); padding: 18px; }
+  .autoconsumo-products { max-height: min(30vh, 240px); }
 }
 
 .cart-item-detail {

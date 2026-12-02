@@ -4,13 +4,13 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import {
-  ProveedorModel, validarProveedorGlobal, validarDatosContacto, validarDias, limpiarTelefono,
+  ProveedorModel, validarProveedorGlobal, validarDatosContacto, validarDias, limpiarTelefono, detectarDuplicados,
 } from '../models/ProveedorModel';
 import {
   proveedoresColRef, proveedorAsignadoDocRef, proveedorGlobalDocRef, proveedorGlobalColRef,
 } from '../models/LocalModel';
 
-/** Error con el mapa de validación adjunto, para que la UI pinte cada campo. */
+// ─── Errores ───
 class ProveedorInvalidoError extends Error {
   constructor(errores) {
     super('Datos de proveedor inválidos');
@@ -18,16 +18,14 @@ class ProveedorInvalidoError extends Error {
   }
 }
 
-/**
- * @param {object} datos
- * @param {string} datos.nombre
- * @param {string} datos.empresa
- * @param {string} datos.telefono
- * @returns {Promise<{id: string, nombre: string, empresa: string, telefono: string}>}
- */
+// ─── Proveedores globales ───
 export async function crearProveedorGlobal({ nombre, empresa, telefono }) {
   const errores = validarProveedorGlobal({ nombre, empresa, telefono });
   if (Object.keys(errores).length > 0) throw new ProveedorInvalidoError(errores);
+
+  // Empresa y teléfono no pueden repetirse entre proveedores
+  const duplicados = detectarDuplicados(await obtenerProveedoresGlobales(), { empresa, telefono });
+  if (Object.keys(duplicados).length > 0) throw new ProveedorInvalidoError(duplicados);
 
   const nuevoRef = doc(proveedorGlobalColRef());
   const id = nuevoRef.id;
@@ -37,13 +35,13 @@ export async function crearProveedorGlobal({ nombre, empresa, telefono }) {
   return { id, ...datos };
 }
 
-/**
- * @param {string} id
- * @param {{nombre: string, telefono: string}} datos
- */
 export async function actualizarProveedorGlobal(id, { nombre, telefono }) {
   const errores = validarDatosContacto({ nombre, telefono });
   if (Object.keys(errores).length > 0) throw new ProveedorInvalidoError(errores);
+
+  // El teléfono tampoco puede coincidir con el de otro proveedor (la empresa no se edita)
+  const duplicados = detectarDuplicados(await obtenerProveedoresGlobales(), { telefono }, id);
+  if (Object.keys(duplicados).length > 0) throw new ProveedorInvalidoError(duplicados);
 
   await updateDoc(proveedorGlobalDocRef(id), {
     nombre: nombre.trim(),
@@ -51,30 +49,18 @@ export async function actualizarProveedorGlobal(id, { nombre, telefono }) {
   });
 }
 
-/**
- * @returns {Promise<Array<{id: string, nombre: string, empresa: string, telefono: string}>>}
- */
 export async function obtenerProveedoresGlobales() {
   const snap = await getDocs(proveedorGlobalColRef());
   return snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
 }
 
-/**
- * @param {function} callback - Recibe Array<{id, nombre, empresa, telefono}>
- * @returns {function} para cancelar la suscripción
- */
 export function suscribirProveedoresGlobales(callback) {
   return onSnapshot(proveedorGlobalColRef(), (snap) => {
     callback(snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })));
   });
 }
 
-/**
- * Proveedores globales que TODAVÍA NO están asignados a un local puntual.
- * Es lo que alimenta el selector del formulario "asignar proveedor" de ese local.
- * @param {string} local
- * @returns {Promise<Array<{id: string, nombre: string, empresa: string, telefono: string}>>}
- */
+// ─── Proveedores disponibles por local ───
 export async function obtenerProveedoresGlobalesDisponibles(local) {
   const [globalSnap, asignSnap] = await Promise.all([
     getDocs(proveedorGlobalColRef()),
@@ -88,12 +74,7 @@ export async function obtenerProveedoresGlobalesDisponibles(local) {
     .map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
 }
 
-/**
- * @param {string} local        - Local al que se quiere asignar
- * @param {string} id           - Id del proveedor (proveedor/{id})
- * @param {number[]} dias       - Días de visita para ESTE local
- * @param {boolean} [activo]    - Estado inicial de la asignación (default: true)
- */
+// ─── Asignación a locales ───
 export async function asignarProveedorExistenteALocal(local, id, dias, activo = true) {
   if (!validarDias(dias)) {
     throw new ProveedorInvalidoError({ dias: 'Selecciona al menos un día de visita' });
@@ -102,11 +83,6 @@ export async function asignarProveedorExistenteALocal(local, id, dias, activo = 
   await setDoc(proveedorAsignadoDocRef(local, id), proveedorTemp.toFirebaseAsignacion(), { merge: true });
 }
 
-/**
- * @param {string} local
- * @param {string} id
- * @param {number[]} dias
- */
 export async function actualizarDiasProveedorLocal(local, id, dias) {
   if (!validarDias(dias)) {
     throw new ProveedorInvalidoError({ dias: 'Selecciona al menos un día de visita' });
@@ -115,19 +91,11 @@ export async function actualizarDiasProveedorLocal(local, id, dias) {
   await updateDoc(proveedorAsignadoDocRef(local, id), { dias: proveedorTemp.toFirebaseAsignacion().dias });
 }
 
-/**
- * @param {string} local - Local del que cuelga la asignación
- * @param {string} id
- * @param {boolean} activo
- */
 export async function cambiarEstadoProveedor(local, id, activo) {
   await updateDoc(proveedorAsignadoDocRef(local, id), { activo });
 }
 
-/**
- * @param {string} local
- * @returns {Promise<ProveedorModel[]>}
- */
+// ─── Proveedores por local ───
 export async function obtenerProveedoresPorLocal(local) {
   const asignSnap = await getDocs(proveedoresColRef(local));
   if (asignSnap.empty) return [];
@@ -144,11 +112,6 @@ export async function obtenerProveedoresPorLocal(local) {
   });
 }
 
-/**
- * @param {string} local
- * @param {function} callback - Recibe ProveedorModel[]
- * @returns {function} para cancelar la suscripción
- */
 export function suscribirProveedoresPorLocal(local, callback) {
   let ultimasAsignaciones = null;
   let ultimosProveedores = null;
@@ -181,13 +144,10 @@ export function suscribirProveedoresPorLocal(local, callback) {
   };
 }
 
-/**
- * @param {function} callback - Recibe ProveedorModel[]
- * @returns {function} para cancelar la suscripción
- */
+// ─── Todos los proveedores asignados ───
 export function suscribirProveedores(callback) {
-  let ultimasAsignaciones = null; // { [local]: { [id]: asignacion } }
-  let ultimosProveedores = null;  // { [id]: datosGlobales }
+  let ultimasAsignaciones = null;
+  let ultimosProveedores = null;
 
   const recalcular = () => {
     if (ultimasAsignaciones === null || ultimosProveedores === null) return;
@@ -203,7 +163,6 @@ export function suscribirProveedores(callback) {
   const unsubAsign = onSnapshot(collectionGroup(db, 'proveedores'), (snap) => {
     const porLocal = {};
     snap.forEach(docSnap => {
-      // locales/{local}/proveedores/{id} → el local es el abuelo del doc.
       const local = docSnap.ref.parent.parent.id;
       if (!porLocal[local]) porLocal[local] = {};
       porLocal[local][docSnap.id] = docSnap.data();

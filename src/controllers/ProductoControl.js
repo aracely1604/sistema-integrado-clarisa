@@ -1,12 +1,3 @@
-// controllers/ProductoControl.js
-//
-// Control (capa C del MVC) del nodo global "productos". Sigue el mismo
-// patrón que ProveedorControl: valida, arma el ProductoModel y habla con
-// Firestore. Solo guarda datos base (nombre, categoría, código, unidad).
-// El stock, precio de venta Y el estado activo/inactivo de cada producto
-// se gestionan por local, en LocalProductoControl.js — registrar un
-// producto acá NO lo asigna automáticamente a ningún local.
-
 import {
   collection, doc, setDoc, updateDoc,
   getDocs, query, where, onSnapshot,
@@ -15,33 +6,27 @@ import { db } from '../firebase';
 import { ProductoModel } from '../models/ProductoModel';
 import { subirImagen, eliminarImagen, exigirImagenValida } from './ImagenControl';
 
+// ─── Constantes ───
 const COLECCION = 'productos';
 
-// ─── Validación ──────────────────────────────────────────────────────────────
-// Nombre: solo letras y números (con espacios). Se permite el punto o la coma decimal
-// entre dos números ("Coca Cola 2.5 lts"). No puede ser solo números ni llevar
-// caracteres especiales. Devuelve el mensaje de error, o '' si el nombre es válido.
-
+// ─── Validación ───
 export function validarNombreProducto(nombre) {
   const n = String(nombre ?? '').trim();
 
   if (!n) return 'El nombre es obligatorio';
 
-  // Permite letras, números, espacios y caracteres especiales específicos.
   const caracteresPermitidos = /^[\p{L}\p{N}\s'".,()\-\/°×%+]+$/u;
 
   if (!caracteresPermitidos.test(n)) {
     return 'El nombre contiene caracteres especiales no permitidos';
   }
 
-  // Debe contener al menos una letra.
   if (!/\p{L}/u.test(n)) {
     return 'El nombre debe incluir letras: no puede ser solo números';
   }
 
   return '';
 }
-
 
 export function validarProducto({ nombre, categoria, codigoBarra, unidadMedida }) {
   const errores = {};
@@ -58,12 +43,7 @@ export function validarProducto({ nombre, categoria, codigoBarra, unidadMedida }
   }
 }
 
-// ─── Variantes de un mismo código ───────────────────────────────────────────
-// Hay lectores que omiten el último dígito (verificador) del EAN-13, así que un mismo
-// producto puede estar guardado con 12 o con 13 dígitos. Para que "ya existe" no dependa de
-// cómo se leyó el código, se busca por todas sus formas equivalentes:
-//  · 12 dígitos  → el mismo, con su verificador EAN-13, y con un 0 delante (UPC-A)
-//  · 13 dígitos  → el mismo, sin el verificador (si es válido) y sin el 0 inicial (UPC-A)
+// ─── Variantes de un mismo código ───
 function digitoVerificadorEan13(doce) {
   let suma = 0;
   for (let i = 0; i < 12; i += 1) suma += Number(doce[i]) * (i % 2 === 0 ? 1 : 3);
@@ -83,10 +63,7 @@ export function variantesCodigoBarra(codigo) {
   return [...variantes];
 }
 
-// ─── Buscar por código de barras ────────────────────────────────────────────
-// Se usa ANTES de registrar: al leer/ingresar el código (pistola o manual),
-// primero se verifica si el producto ya existe en el nodo global.
-// Considera las variantes del código (con/sin dígito verificador), ver arriba.
+// ─── Buscar por código de barras ───
 export async function obtenerProductoPorCodigoBarra(codigoBarra) {
   const codigo = (codigoBarra ?? '').trim();
   if (!codigo) return null;
@@ -102,10 +79,7 @@ export async function obtenerProductoPorCodigoBarra(codigoBarra) {
   return ProductoModel.fromFirebase(docSnap.id, docSnap.data());
 }
 
-// ─── Crear producto global ───────────────────────────────────────────────────
-// archivoImagen (opcional): File elegido en el formulario. Se sube a Storage
-// ANTES de escribir el documento; si Firestore falla, se borra la imagen
-// para no dejar archivos huérfanos.
+// ─── Crear producto global ───
 export async function crearProductoGlobal(form, archivoImagen = null) {
   validarProducto(form);
   exigirImagenValida(archivoImagen);
@@ -117,7 +91,6 @@ export async function crearProductoGlobal(form, archivoImagen = null) {
     throw err;
   }
 
-  // Se reserva el id primero para poder usarlo en la ruta de Storage.
   const ref = doc(collection(db, COLECCION));
 
   let imagen = { imagenUrl: '', imagenPath: '' };
@@ -133,10 +106,7 @@ export async function crearProductoGlobal(form, archivoImagen = null) {
   return ProductoModel.fromFirebase(ref.id, producto.toFirebase());
 }
 
-// ─── Actualizar datos base de un producto global ────────────────────────────
-// archivoImagen (opcional): si viene, reemplaza la imagen actual.
-// imagenPathAnterior: ruta de la imagen vigente, para borrarla de Storage
-// una vez que la nueva quedó guardada.
+// ─── Actualizar datos base de un producto global ───
 export async function actualizarProductoGlobal(
   idProducto, cambios, archivoImagen = null, imagenPathAnterior = '',
 ) {
@@ -168,14 +138,13 @@ export async function actualizarProductoGlobal(
   if (nueva) await eliminarImagen(imagenPathAnterior);
 }
 
-// ─── Traer todos los productos globales de una vez (para "joins" puntuales,
-// ej. cruzar con los productos de un local en RecetaLocalControl) ───────────
+// ─── Obtener todos los productos globales ───
 export async function obtenerProductosGlobales() {
   const snap = await getDocs(query(collection(db, COLECCION)));
   return snap.docs.map((d) => ProductoModel.fromFirebase(d.id, d.data()));
 }
 
-// ─── Suscripción en vivo a todos los productos globales ─────────────────────
+// ─── Suscripción en vivo a todos los productos globales ───
 export function suscribirProductosGlobales(callback) {
   const q = query(collection(db, COLECCION));
   const unsubscribe = onSnapshot(q, (snap) => {

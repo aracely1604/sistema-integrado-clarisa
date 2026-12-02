@@ -1,5 +1,4 @@
-/* screens/inventario/DesktopInventarioView.css */
-
+/* ─── Contenedor ─────────────────────────────────────────────────────────── */
 .div-scroll {
   flex: 1;
   overflow-y: auto;
@@ -31,6 +30,7 @@
 .div-kpi-agenda {
   min-width: 220px;
   cursor: default;
+  align-self: stretch;
 }
 
 .div-section-label {
@@ -45,6 +45,7 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
+  margin-bottom: 8px;
 }
 
 .div-metric-card {
@@ -57,6 +58,30 @@
   display: flex;
   flex-direction: column;
 }
+
+/* Anchos de la fila de KPIs: cada tarjeta recibe lo que necesitan sus casillas, sin que una se coma el espacio de las otras */
+.div-kpi-productos { flex: 1.1 1 0; min-width: 210px; }
+.div-kpi-recetas   { flex: 1.1 1 0; min-width: 230px; }
+.div-kpi-proveedores { flex: 0.8 1 0; min-width: 170px; }
+
+.div-kpi-productos .div-metric-card,
+.div-kpi-recetas .div-metric-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* En "Productos" la casilla del monto es algo más grande; si el monto es muy largo se reduce su letra y, al final, se corta con "…" */
+.div-kpi-productos .div-metric-card-wide { flex: 1.5 1 0; }
+
+.div-kpi-productos .div-metric-value {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Recetas": casillas según su contenido para que no se corten "Preparables" ni "Incompletas" */
+.div-kpi-recetas .div-metric-card { flex: 1 1 auto; }
 
 .div-metric-label {
   font-size: 9px;
@@ -75,7 +100,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  margin-top: 8px;
+  margin-top: auto; /* el pie queda abajo aunque la tarjeta se estire */
   padding-top: 7px;
   border-top: 0.5px solid var(--c-border, #E2E6EA);
   color: var(--c-textSecondary, #7A7670);

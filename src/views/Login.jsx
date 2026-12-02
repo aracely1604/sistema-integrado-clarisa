@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { createUserWithEmailAndPassword, deleteUser, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import {
   construirLocalAsignado, contrasenaSegura, mensajeContrasenaSegura, normalizarLocal, normalizarRol,
-  obtenerOpcionRol, obtenerVistaInicial, opcionesRol, rolTieneTurno, rutConFormatoValido, rutValido,
+  formatearRut, normalizarRut, obtenerOpcionRol, obtenerVistaInicial, opcionesRol, rolTieneTurno, rutConFormatoValido, rutValido,
 } from '../models/authModel';
 import { auth, db } from '../firebase';
 import { iniciarRegistroSesion } from '../controllers/EmpleadoControl';
@@ -168,6 +168,10 @@ function Login({ navigate, notify }) {
     }
 
     try {
+      // A newly approved account can still be signed in from the account
+      // creation flow. Refresh the Firebase auth event so AuthContext reloads
+      // the approved role and does not keep the earlier role-less profile.
+      if (auth.currentUser) await signOut(auth);
       const credenciales = await signInWithEmailAndPassword(auth, email, p);
       const uid = credenciales.user.uid;
       const docSnap = await getDoc(doc(db, 'usuarios', uid));
@@ -233,7 +237,18 @@ function Login({ navigate, notify }) {
   };
 
   const actualizarRegistro = (campo, valor) => {
-    setRegistro({ ...registro, [campo]: valor });
+    setRegistro((actual) => ({ ...actual, [campo]: campo === 'rut' ? formatearRut(valor) : valor }));
+  };
+
+  const rutYaRegistrado = async (rut) => {
+    const normalizado = normalizarRut(rut);
+    const [usuarios, solicitudes] = await Promise.all([
+      getDocs(collection(db, 'usuarios')),
+      getDocs(collection(db, 'solicitudesUsuarios')),
+    ]);
+    return [...usuarios.docs, ...solicitudes.docs].some((documento) => (
+      normalizarRut(documento.data().rut) === normalizado
+    ));
   };
 
   const crearCuenta = async (e) => {
@@ -260,9 +275,23 @@ function Login({ navigate, notify }) {
       return;
     }
 
+    let credencialesCreadas = null;
+    let verificandoRut = false;
     try {
-      const credenciales = await createUserWithEmailAndPassword(auth, correo, contrasena);
-      const uid = credenciales.user.uid;
+      // Crear la identidad primero permite que las reglas de Firestore que exigen
+      // una sesión autenticada permitan consultar el RUT antes de guardar la solicitud.
+      credencialesCreadas = await createUserWithEmailAndPassword(auth, correo, contrasena);
+      verificandoRut = true;
+      if (await rutYaRegistrado(rut)) {
+        await deleteUser(credencialesCreadas.user);
+        credencialesCreadas = null;
+        verificandoRut = false;
+        notify('Este RUT ya está registrado o tiene una solicitud de cuenta.', 'error');
+        return;
+      }
+      verificandoRut = false;
+
+      const uid = credencialesCreadas.user.uid;
       const solicitud = {
         uid,
         user: `${nombre} ${apellido}`.trim(),
@@ -291,9 +320,19 @@ function Login({ navigate, notify }) {
       notify('Cuenta solicitada. El administrador debe aprobarla y asignar el rol.', 'success');
     } catch (error) {
       console.error('Error al crear solicitud:', error);
+      if (verificandoRut && credencialesCreadas?.user) {
+        try {
+          await deleteUser(credencialesCreadas.user);
+          credencialesCreadas = null;
+          await signOut(auth);
+        } catch (errorLimpieza) {
+          console.error('No se pudo eliminar la cuenta creada durante la verificación del RUT:', errorLimpieza);
+        }
+      }
       if (error.code === 'auth/email-already-in-use') notify('El correo ya está registrado.', 'error');
       else if (error.code === 'auth/invalid-email') notify('El correo no es válido.', 'error');
-      else if (error.code === 'permission-denied') notify('Firebase no permite guardar la solicitud. Revisa las reglas.', 'error');
+      else if (error.code === 'permission-denied' && verificandoRut) notify('No se pudo comprobar si el RUT está registrado. Inténtalo nuevamente.', 'error');
+      else if (error.code === 'permission-denied') notify('No se pudo guardar la solicitud de cuenta. Inténtalo nuevamente.', 'error');
       else notify('No se pudo crear la cuenta.', 'error');
     }
   };
@@ -312,7 +351,7 @@ function Login({ navigate, notify }) {
           <form onSubmit={crearCuenta} className="auth-register-form">
             <input className="field" value={registro.nombre} onChange={(e) => actualizarRegistro('nombre', e.target.value)} placeholder="Nombres" />
             <input className="field" value={registro.apellido} onChange={(e) => actualizarRegistro('apellido', e.target.value)} placeholder="Apellidos" />
-            <input className="field" value={registro.rut} onChange={(e) => actualizarRegistro('rut', e.target.value)} placeholder="RUT 12.345.678-9" />
+            <input className="field" inputMode="text" autoCapitalize="characters" maxLength={12} value={registro.rut} onChange={(e) => actualizarRegistro('rut', e.target.value)} placeholder="RUT 12.345.678-9" aria-label="RUT" />
             <input className="field" type="email" value={registro.correo} onChange={(e) => actualizarRegistro('correo', e.target.value)} placeholder="Correo electrónico" />
             <input className="field" type="password" value={registro.contrasena} onChange={(e) => actualizarRegistro('contrasena', e.target.value)} placeholder="Contraseña" />
             <input className="field" value={registro.telefono} onChange={(e) => actualizarRegistro('telefono', e.target.value)} placeholder="Número de teléfono" />

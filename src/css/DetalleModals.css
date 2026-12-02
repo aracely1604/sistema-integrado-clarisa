@@ -1,5 +1,4 @@
-/* screens/inventario/DetalleModals.css */
-
+/* ─── Modal base ─────────────────────────────────────────────────────────── */
 .inv-modal-overlay {
   position: fixed;
   inset: 0;

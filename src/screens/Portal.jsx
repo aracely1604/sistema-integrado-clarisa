@@ -15,14 +15,13 @@ function Portal() {
   const [saliendo, setSaliendo] = useState(false);
   const { usuario } = useAuth();
 
-  // TODO: reemplazar por datos reales desde useAuth() (AuthContext)
-  const nombreUsuario = usuario?.nombre || "prueba";
-  const nombreRol = usuario?.rol || "prueba";
+  const nombreUsuario = usuario?.nombre || usuario?.user || usuario?.email || 'Usuario';
+  const nombreRol = usuario?.rol || 'Sin rol asignado';
 
   const nombresLocales = {
     almacen: 'Almacén',
     cafeteria: 'Cafetería',
-    comidaRapida: 'ComidaRapida',
+    comidaRapida: 'Comida Rápida',
   };
 
   const tituloModuloVentas = () => {

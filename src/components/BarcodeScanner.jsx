@@ -50,7 +50,11 @@ export default function BarcodeScanner({
       if (event.key === 'Backspace') {
         buffer = buffer.slice(0, -1);
       } else if (event.key.length === 1) {
-        buffer += event.key;
+        // Los lectores envían la posición física de la tecla como si fuera un teclado en
+        // inglés. Con el teclado de Windows en español, la tecla del guion (Minus) escribe "'".
+        // Se lee por posición física para que GR-0001 llegue como GR-0001 y no como GR'0001.
+        const esGuionFisico = event.code === 'Minus' || event.code === 'NumpadSubtract';
+        buffer += esGuionFisico ? '-' : event.key;
       } else {
         return;
       }

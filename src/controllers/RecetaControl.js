@@ -1,8 +1,4 @@
-// ─── Controller: Receta Global ─────────────────────────────────────────────
-// Orquesta entre la Vista (DetalleModals.jsx) y Firestore. Acá vive tanto
-// la lógica de negocio/validaciones (usando RecetaModel) como el acceso
-// a Firestore, siguiendo el mismo patrón que ProveedorControl/ProductoControl.
-
+// ─── Controller: Receta Global ───
 import {
   collection, setDoc, getDocs, getDoc, doc,
   updateDoc, deleteDoc, query,
@@ -15,9 +11,10 @@ import {
 
 import { subirImagen, eliminarImagen, exigirImagenValida } from './ImagenControl';
 
+// ─── Constantes ───
 const RECETAS_COLLECTION = 'recetas';
 
-// ─── Lectura ────────────────────────────────────────────────────────────────
+// ─── Lectura ───
 export async function obtenerRecetasGlobales() {
   const snapshot = await getDocs(query(collection(db, RECETAS_COLLECTION)));
   return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
@@ -30,23 +27,18 @@ export async function obtenerRecetaGlobalPorId(idReceta) {
   return { id: snap.id, ...snap.data() };
 }
 
-// ─── Preparación de datos ───────────────────────────────────────────────────
-// Le asigna id a cada ingrediente que todavía no lo tenga y limpia tipos
-// (cantidad como número) antes de mandar a Firestore.
+// ─── Preparación de datos ───
 function prepararIngredientes(ingredientes) {
   return ingredientes.map(ing => ({
     id: ing.id || generarIdIngrediente(),
     nombre: ing.nombre.trim(),
     cantidad: Number(ing.cantidad),
     unidadMedida: ing.unidadMedida,
-    equivalencia: (ing.equivalencia ?? '').trim(), // opcional
+    equivalencia: (ing.equivalencia ?? '').trim(),
   }));
 }
 
-// ─── Creación ────────────────────────────────────────────────────────────────
-// datosFormulario: { nombre, ingredientes: [{ nombre, cantidad, unidadMedida, equivalencia }] }
-// archivoImagen (opcional): File elegido en el formulario. Se sube a Storage
-// y en Firestore se guardan imagenUrl + imagenPath junto a los datos.
+// ─── Creación ───
 export async function crearRecetaGlobal(datosFormulario, archivoImagen = null) {
   exigirImagenValida(archivoImagen);
   const recetasExistentes = await obtenerRecetasGlobales();
@@ -63,7 +55,6 @@ export async function crearRecetaGlobal(datosFormulario, archivoImagen = null) {
     ingredientes: prepararIngredientes(datosFormulario.ingredientes),
   };
 
-  // Se reserva el id primero para poder usarlo en la ruta de Storage.
   const docRef = doc(collection(db, RECETAS_COLLECTION));
 
   let imagen = { imagenUrl: '', imagenPath: '' };
@@ -73,15 +64,13 @@ export async function crearRecetaGlobal(datosFormulario, archivoImagen = null) {
   try {
     await setDoc(docRef, completo);
   } catch (err) {
-    await eliminarImagen(imagen.imagenPath); // no dejar archivos huérfanos
+    await eliminarImagen(imagen.imagenPath);
     throw err;
   }
   return { id: docRef.id, ...completo };
 }
 
-// ─── Edición ─────────────────────────────────────────────────────────────────
-// archivoImagen (opcional): si viene, reemplaza la imagen actual.
-// imagenPathAnterior: ruta de la imagen vigente, para borrarla al terminar.
+// ─── Edición ───
 export async function actualizarRecetaGlobal(
   idReceta, datosFormulario, archivoImagen = null, imagenPathAnterior = '',
 ) {
@@ -119,8 +108,7 @@ export async function actualizarRecetaGlobal(
   return { id: idReceta, ...payload };
 }
 
-// ─── Eliminación ─────────────────────────────────────────────────────────────
-// Si la receta tenía imagen, también se borra de Storage.
+// ─── Eliminación ───
 export async function eliminarRecetaGlobal(idReceta) {
   const ref = doc(db, RECETAS_COLLECTION, idReceta);
   const snap = await getDoc(ref);
@@ -129,12 +117,12 @@ export async function eliminarRecetaGlobal(idReceta) {
   await eliminarImagen(imagenPath);
 }
 
-// ─── Validación en vivo de un ingrediente (para feedback inmediato en UI) ───
+// ─── Validación en vivo de un ingrediente ───
 export function validarIngredienteFormulario(ingrediente) {
   return validarIngrediente(ingrediente);
 }
 
-// ─── Chequeo rápido de nombre repetido (para feedback mientras se escribe) ──
+// ─── Chequeo de nombre repetido ───
 export function existeNombreReceta(nombre, recetasExistentes, idRecetaActual = null) {
   const nombreNormalizado = normalizarTexto(nombre);
   if (!nombreNormalizado) return false;

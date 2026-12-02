@@ -198,6 +198,8 @@
   font-weight: 700;
 }
 
+.chart-date-filter > .btn { align-self: end; }
+
 .report-selected-period {
   margin: 10px 0 0;
   color: #334155;
@@ -285,6 +287,7 @@
 .report-options-extra > .report-field { display: grid; justify-items: start; gap: 10px; }
 .report-options-extra .report-date-heading { margin-top: 8px; }
 .autoconsumo-report-panel, .cash-history-report { margin-top: 20px; padding: 24px 26px; }
+.autoconsumo-pdf-download { margin-top: 18px; }
 .cash-history-report .report-download { margin-top: 22px; }
 .cash-history-report .analytics-head { align-items: center; }
 .cash-report-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin: 14px 0; padding: 12px 14px; border-radius: 8px; background: #f1f5f9; color: #0f172a; }

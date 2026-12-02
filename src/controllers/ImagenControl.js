@@ -1,26 +1,13 @@
-// controllers/ImagenControl.js
-//
-// Utilidades de Firebase Storage para las imágenes de productos y recetas.
-// Los controllers de producto/receta usan estas funciones para subir la
-// imagen y luego guardan en Firestore SOLO la referencia (imagenUrl e
-// imagenPath); el archivo en sí vive en Storage.
-//
-// Estructura en Storage:
-//   productos/{idProducto}/{timestamp}.webp
-//   recetas/{idReceta}/{timestamp}.webp
-//
-// - imagenUrl  → URL pública de descarga, lista para usar en <img src>.
-// - imagenPath → ruta interna en Storage, necesaria para borrar/reemplazar.
-
 import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '../firebase';
 
+// ─── Constantes ───
 export const TIPOS_IMAGEN_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp'];
 export const TAMANO_MAX_MB = 5;
-const LADO_MAX_PX = 512;       // resolución suficiente para un avatar y liviana para subir
+const LADO_MAX_PX = 512;
 const CALIDAD_WEBP = 0.76;
 
-// ─── Validación (devuelve el mensaje de error o '' si está OK) ──────────────
+// ─── Validación ───
 export function validarImagen(file) {
   if (!file) return '';
   if (!TIPOS_IMAGEN_PERMITIDOS.includes(file.type)) {
@@ -32,8 +19,6 @@ export function validarImagen(file) {
   return '';
 }
 
-// Igual que validarImagen pero lanza el error con el formato { errores } que
-// ya usan los controllers (la vista lo recoge en err.errores.imagen).
 export function exigirImagenValida(file) {
   const mensaje = validarImagen(file);
   if (mensaje) {
@@ -43,9 +28,7 @@ export function exigirImagenValida(file) {
   }
 }
 
-// ─── Redimensionado en el navegador ─────────────────────────────────────────
-// Reduce el lado mayor a LADO_MAX_PX y convierte a WebP. Si algo falla
-// (navegador antiguo, etc.) se sube el archivo original sin tocarlo.
+// ─── Redimensionado en el navegador ───
 async function optimizarImagen(file) {
   try {
     const bitmap = await createImageBitmap(file);
@@ -65,10 +48,7 @@ async function optimizarImagen(file) {
 
 const EXTENSIONES = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
 
-// ─── Subir ──────────────────────────────────────────────────────────────────
-// carpeta: 'productos' | 'recetas'.  idDoc: id del documento dueño de la imagen.
-// Cada subida usa un nombre nuevo (timestamp) para que la URL cambie al
-// reemplazar la imagen y no se quede cacheada la anterior.
+// ─── Subir ───
 export async function subirImagen(carpeta, idDoc, file, onProgress) {
   exigirImagenValida(file);
   const blob = await optimizarImagen(file);
@@ -94,8 +74,7 @@ export async function subirImagen(carpeta, idDoc, file, onProgress) {
   }
 }
 
-// ─── Eliminar ───────────────────────────────────────────────────────────────
-// Nunca lanza: borrar una imagen vieja/huérfana no debe romper el guardado.
+// ─── Eliminar ───
 export async function eliminarImagen(imagenPath) {
   if (!imagenPath) return;
   try {

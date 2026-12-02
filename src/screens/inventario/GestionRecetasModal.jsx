@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../controllers/AuthContext';
+import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import { FormAsignacionReceta, SelectorRecetaGlobal, DetalleContenido, DetalleModal } from './GestionRecetasForms';
 import {
   obtenerRecetasConEstadoLocal, suscribirProductosLocalEnriquecidos,
@@ -10,10 +11,13 @@ import { guardarCambiosAsignacionReceta } from '../../controllers/HistorialRecet
 import { crearAsignacionVacia, clonarAsignacionParaEditar, calcularProduccionEstimada } from '../../models/RecetaLocalModel';
 import '../../css/GestionRecetas.css';
 
+// ─── Constantes y utilidades ───
 const DESKTOP_BREAKPOINT = 768;
 
 function useWindowWidth() {
   const [width, setWidth] = useState(window.innerWidth);
+
+  // ─── Carga de datos ───
   useEffect(() => {
     const onResize = () => setWidth(window.innerWidth);
     window.addEventListener('resize', onResize);
@@ -22,8 +26,9 @@ function useWindowWidth() {
   return width;
 }
 
-// ─── Píldora "N preparables" (verde / rojo según haya stock) ─────────────────
-function PillPreparables({ cantidad }) {
+// ─── Píldora "N preparables" (verde / rojo según haya stock) ───
+function PillPreparables({ cantidad, incompleta = false }) {
+  if (incompleta) return <span className="rec-pill warn">Incompleta</span>;
   return (
     <span className={`rec-pill ${cantidad > 0 ? 'ok' : 'bad'}`}>
       {cantidad} {cantidad === 1 ? 'preparable' : 'preparables'}
@@ -31,8 +36,7 @@ function PillPreparables({ cantidad }) {
   );
 }
 
-// ─── Tarjeta de receta (vista lista) ──────────────────────────────────────────
-// item: { receta (global), asignacion (local, siempre presente en esta lista) }
+// ─── Tarjeta de receta (vista lista) ───
 function TarjetaReceta({ item, productosLocal, isSelected, onClick }) {
   const { receta, asignacion } = item;
   const estimacion = calcularProduccionEstimada(receta, asignacion, productosLocal);
@@ -49,16 +53,21 @@ function TarjetaReceta({ item, productosLocal, isSelected, onClick }) {
           <span className="rec-dot">·</span>
           ${Number(asignacion.precioVenta).toLocaleString('es-CL')}
         </div>
+        {estimacion.incompleta && (
+          <div className="rec-card-sub rec-card-incompleta">
+            Sin producto activo: {estimacion.faltantes.map((f) => f.nombreIngrediente).join(', ')}
+          </div>
+        )}
         {!asignacion.activo && <div className="rec-pill mute" style={{ marginTop: 4 }}>Desactivada</div>}
       </div>
       <div className="rec-card-right">
-        <PillPreparables cantidad={estimacion.cantidadPreparable} />
+        <PillPreparables cantidad={estimacion.cantidadPreparable} incompleta={estimacion.incompleta} />
       </div>
     </button>
   );
 }
 
-// ─── Tarjeta de receta (vista cuadrícula) ─────────────────────────────────────
+// ─── Tarjeta de receta (vista cuadrícula) ───
 function TarjetaRecetaGrid({ item, productosLocal, onClick, selected = false }) {
   const { receta, asignacion } = item;
   const estimacion = calcularProduccionEstimada(receta, asignacion, productosLocal);
@@ -71,31 +80,31 @@ function TarjetaRecetaGrid({ item, productosLocal, onClick, selected = false }) 
         <span className="rec-grid-img-fallback">🍽️</span>
       </div>
       <span className="rec-grid-name">{receta.nombre}</span>
-      <PillPreparables cantidad={estimacion.cantidadPreparable} />
+      <PillPreparables cantidad={estimacion.cantidadPreparable} incompleta={estimacion.incompleta} />
     </button>
   );
 }
 
-// ─── Componente principal ─────────────────────────────────────────────────────
-
+// ─── Componente principal ───
 export default function GestionRecetasModal({ onClose, local, localLabel }) {
   const { colors, isDark, toggle } = useTheme();
   const { usuario } = useAuth();
   const width = useWindowWidth();
   const isDesktop = width >= DESKTOP_BREAKPOINT;
 
+  // ─── Estado ───
   const [recetasConEstado, setRecetasConEstado] = useState([]);
   const [productosLocal, setProductosLocal] = useState([]);
   const [cargando, setCargando] = useState(true);
 
-  const [recetaActual, setRecetaActual] = useState(null); // { receta, asignacion }
+  const [recetaActual, setRecetaActual] = useState(null);
   const [busqueda, setBusqueda] = useState('');
   const [modalDetalle, setModalDetalle] = useState(false);
-  const [vista, setVista] = useState('list'); // 'list' | 'grid'
+  const [vista, setVista] = useState('list');
 
-  // ── Flujo "+ Nueva receta": paso 1 elegir del recetario global, paso 2 asignar ──
+  // ─── Flujo "+ Nueva receta" ───
   const [modalNueva, setModalNueva] = useState(false);
-  const [pasoNueva, setPasoNueva] = useState('seleccion'); // 'seleccion' | 'formulario'
+  const [pasoNueva, setPasoNueva] = useState('seleccion');
   const [busquedaNueva, setBusquedaNueva] = useState('');
   const [recetaNuevaSeleccionada, setRecetaNuevaSeleccionada] = useState(null);
 
@@ -103,14 +112,12 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
   const [erroresForm, setErroresForm] = useState({});
   const [guardandoForm, setGuardandoForm] = useState(false);
 
-  // Cerrar con tecla Escape
   useEffect(() => {
     const onKeyDown = (e) => { if (e.key === 'Escape') onClose?.(); };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  // Cargar recetas globales + su estado en este local (una vez)
   useEffect(() => {
     let cancelado = false;
     setCargando(true);
@@ -125,27 +132,22 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
     return () => { cancelado = true; };
   }, [local]);
 
-  // Productos del local, EN VIVO — así la estimación de producción de cada
-  // receta se recalcula sola cada vez que el stock cambia (venta, reposición,
-  // transferencia), sin que el usuario tenga que hacer nada.
   useEffect(() => {
     const unsubscribe = suscribirProductosLocalEnriquecidos(local, setProductosLocal);
     return () => unsubscribe?.();
   }, [local]);
 
-  // ── Lo primero que se ve: solo recetas que este local ya asignó ──────────
+  // ─── Recetas asignadas y sin asignar ───
   const recetasAsignadas = recetasConEstado.filter((item) => item.asignacion);
   const recetasSinAsignar = recetasConEstado.filter((item) => !item.asignacion).map((item) => item.receta);
 
-  // ── Navegación: detalle de una receta ya asignada ─────────────────────────
-
+  // ─── Navegación: detalle de una receta ya asignada ───
   function abrirDetalle(item) {
     setRecetaActual(item);
     if (!isDesktop) setModalDetalle(true);
   }
 
-  // ── Navegación: flujo "+ Nueva receta" ────────────────────────────────────
-
+  // ─── Navegación: flujo "+ Nueva receta" ───
   function abrirNueva() {
     setBusquedaNueva('');
     setRecetaNuevaSeleccionada(null);
@@ -166,8 +168,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
     setRecetaNuevaSeleccionada(null);
   }
 
-  // ── Guardar asignación de una receta NUEVA (formulario del flujo "+ Nueva receta") ──
-
+  // ─── Guardar asignación de receta nueva ───
   async function guardarAsignacion() {
     setErroresForm({});
     setGuardandoForm(true);
@@ -185,10 +186,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
     }
   }
 
-  // ── Guardar cambios desde el detalle (precio y/o producto de cada ingrediente) ──
-  // Lanza Error con un mensaje legible para que el detalle lo muestre dentro del
-  // mensaje de confirmación (igual que en productos). Deja registro en el historial.
-
+  // ─── Guardar cambios desde el detalle ───
   async function guardarCambiosDetalle({ precio, ingredientes }) {
     if (!recetaActual?.asignacion) throw new Error('Esta receta todavía no tiene productos asignados.');
     const { receta, asignacion } = recetaActual;
@@ -239,13 +237,12 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
     }
   }
 
-  // ── Filtrado (solo sobre las ya asignadas) ────────────────────────────────
-
+  // ─── Filtrado (solo sobre las ya asignadas) ───
   const recetasFiltradas = recetasAsignadas.filter((item) =>
     item.receta.nombre.toLowerCase().includes(busqueda.toLowerCase())
   );
 
-  // ── Variables CSS de tema ────────────────────────────────────────────────────
+  // ─── Variables CSS de tema ───
   const themeVars = {
     '--rec-bg': colors.bg,
     '--rec-surface': colors.surface,
@@ -261,8 +258,9 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
 
   return (
     <div className="rec-overlay" style={themeVars}>
+      <SessionWarningBanner />
 
-      {/* Header */}
+      {/* ─── Header ─── */}
       <div className="rec-topbar">
         <div className="rec-topbar-row">
           <div>
@@ -277,7 +275,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
         </div>
       </div>
 
-      {/* Buscador */}
+      {/* ─── Buscador ─── */}
       <div className="rec-search-wrap">
         <div className="rec-search-row">
           <input
@@ -292,7 +290,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
         </div>
       </div>
 
-      {/* Toggle de vista */}
+      {/* ─── Toggle de vista ─── */}
       <div className="rec-categorias-wrap">
         <div className="rec-categorias-row">
           <div className="rec-view-toggle">
@@ -316,7 +314,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
         </div>
       </div>
 
-      {/* Layout desktop / móvil */}
+      {/* ─── Layout desktop / móvil ─── */}
       {cargando ? (
         <p style={{ padding: 16, fontSize: 13, color: 'var(--rec-text-secondary, #7F8C8D)' }}>Cargando recetas...</p>
       ) : isDesktop ? (
@@ -389,7 +387,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
         </div>
       )}
 
-      {/* Modal detalle (solo móvil) */}
+      {/* ─── Modal detalle (solo móvil) ─── */}
       <DetalleModal
         isDesktop={isDesktop}
         visible={modalDetalle}
@@ -402,7 +400,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
         onToggleActiva={manejarToggleActiva}
       />
 
-      {/* Flujo "+ Nueva receta": paso 1, elegir receta global sin asignar */}
+      {/* ─── Flujo "+ Nueva receta": paso 1 ─── */}
       <SelectorRecetaGlobal
         visible={modalNueva && pasoNueva === 'seleccion'}
         isDesktop={isDesktop}
@@ -413,7 +411,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
         onCerrar={cerrarModalNueva}
       />
 
-      {/* Flujo "+ Nueva receta": paso 2, asignar productos y precio */}
+      {/* ─── Flujo "+ Nueva receta": paso 2 ─── */}
       {asignacionForm && (
         <FormAsignacionReceta
           visible={modalNueva && pasoNueva === 'formulario'}

@@ -17,11 +17,20 @@ import { obtenerHorarioLocal } from '../controllers/LocalControl'; // TODO: ajus
 import { useAuth, estaRealmenteEnLinea  } from '../controllers/AuthContext';
 import {
   ROLES, TURNOS, LOCALES_LIST, LOCAL_LABELS, LOCAL_COLORS,
-  localesAsignados, construirLocalAsignado, rolUsaUnSoloLocal, rolTieneTurno,
+  formatearRut, rutValido, localesAsignados, construirLocalAsignado, rolUsaUnSoloLocal, rolTieneTurno,
+  normalizarRol, esAdministrador, puedeAsignarRol, etiquetaRol,
 } from '../models/authModel';
+import {
+  registrarCambiosDeCuenta, registrarAltaDeCuenta, suscribirHistorialCambios,
+} from '../controllers/HistorialCambiosControl';
+import { ETIQUETAS_TIPO_CAMBIO } from '../models/HistorialCambiosModel';
 import AyudaTooltip from '../components/AyudaTooltip';
 import TourGuiado from '../components/TourGuiado';
 import '../css/PersonalScreen.css';
+
+// Campos que realmente se editan desde Personal. Al guardar solo se escriben estos, para no
+// pisar datos que la persona haya cambiado mientras el modal estaba abierto.
+const CAMPOS_EDITABLES_PERSONAL = ['rol', 'localAsignado', 'turno', 'activo', 'restriccionHorario'];
 
 // ─── Breakpoint ───────────────────────────────────────────────────────────────
 const DESKTOP_BREAKPOINT = 768;
@@ -52,9 +61,9 @@ function localesDeEmpleado(emp) {
  * @param {'dia'|'noche'} turno
  * @returns {{hora_inicio: string, hora_fin: string}|null}
  */
-function obtenerRangoTurno(horariosLocales, localAsignado, turno) {
+function obtenerRangoTurno(horariosLocales, localAsignado, turno, rol) {
   if (!turno) return null; // administrador no tiene turno asignado
-  const nombreLocal = localesAsignados(localAsignado)[0];
+  const nombreLocal = normalizarRol(rol) === 'delivery' ? 'delivery' : localesAsignados(localAsignado)[0];
   const horarioLocal = horariosLocales?.[nombreLocal];
   if (!horarioLocal) return null;
   const turnoModel = horarioLocal.getTurno(turno === 'noche' ? 'turnoNoche' : 'turnoDia');
@@ -104,27 +113,6 @@ function validarNombre(nombre) {
   return /^[A-Za-záéíóúÁÉÍÓÚäëïöüÄËÏÖÜñÑ\s\-']+$/.test(nombre.trim()) && nombre.trim().length > 0;
 }
 
-function validarRut(rut) {
-  // Debe tener formato 7-8 dígitos, guión y dígito verificador (número o K)
-  if (!/^\d{7,8}-[\dkK]$/.test(rut)) return false;
-
-  // Validar dígito verificador
-  const [cuerpo, dvIngresado] = rut.split('-');
-  let suma = 0;
-  let multiplo = 2;
-  for (let i = cuerpo.length - 1; i >= 0; i--) {
-    suma += parseInt(cuerpo[i]) * multiplo;
-    multiplo = multiplo < 7 ? multiplo + 1 : 2;
-  }
-  const dvEsperado = 11 - (suma % 11);
-  const dvCalculado =
-    dvEsperado === 11 ? '0' :
-    dvEsperado === 10 ? 'k' :
-    String(dvEsperado);
-
-  return dvIngresado.toLowerCase() === dvCalculado;
-}
-
 function validarTelefono(tel) {
   // Solo dígitos, exactamente 9, debe empezar con 9 — no se permiten letras
   return /^9\d{8}$/.test(tel.trim());
@@ -136,7 +124,8 @@ function validarEmail(email) {
 }
 
 // ─── Icon helpers (react-icons en vez de @expo/vector-icons) ─────────────────
-export function RolIcon({ rol, size = 12, color }) {
+export function RolIcon({ rol: rolCrudo, size = 12, color }) {
+  const rol = normalizarRol(rolCrudo); // 'administrador' y 'admin' son el mismo rol
   if (rol === 'admin')       return <FaCrown size={size} color={color ?? '#3C3489'} />;
   if (rol === 'supervisor')  return <FaUserShield size={size} color={color ?? '#27500A'} />;
   if (rol === 'delivery')    return <FaMotorcycle size={size} color={color ?? '#633806'} />;
@@ -277,9 +266,80 @@ function HistorialTab({ empleadoId, colors }) {
   );
 }
 
+// ─── Historial de cambios de la cuenta (usuarios/{uid}/historialCambios) ─────
+function HistorialCambiosTab({ empleadoId, colors }) {
+  const [registros, setRegistros] = useState([]);
+  const [cargando,  setCargando]  = useState(true);
+  const [fallo,     setFallo]     = useState(false);
+
+  useEffect(() => {
+    if (!empleadoId) return undefined;
+    setCargando(true);
+    setFallo(false);
+    const cancelar = suscribirHistorialCambios(
+      empleadoId,
+      (items) => { setRegistros(items); setCargando(false); },
+      () => { setFallo(true); setCargando(false); },
+    );
+    return () => cancelar();
+  }, [empleadoId]);
+
+  if (cargando) return (
+    <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <Spinner size={18} color="#2C3E50" />
+      <span style={{ marginTop: 8, color: colors.textSecondary, fontSize: 12 }}>Cargando cambios…</span>
+    </div>
+  );
+
+  if (fallo) return (
+    <div className="ps-empty-box" style={{ borderColor: colors.border }}>
+      <FiAlertTriangle size={22} color="#E24B4A" style={{ marginBottom: 6 }} />
+      <p className="ps-empty-text" style={{ color: colors.textSecondary }}>No se pudo cargar el historial de cambios</p>
+    </div>
+  );
+
+  return (
+    <div>
+      <p className="ps-section-label" style={{ color: colors.textSecondary, marginBottom: 10 }}>
+        CAMBIOS DE ROL Y ACCESO · {registros.length}
+      </p>
+      {registros.length === 0 ? (
+        <div className="ps-empty-box" style={{ borderColor: colors.border }}>
+          <FiClipboard size={22} color="#BDC3C7" style={{ marginBottom: 6 }} />
+          <p className="ps-empty-text" style={{ color: colors.textSecondary }}>Aún no hay cambios de rol o acceso registrados</p>
+        </div>
+      ) : (
+        registros.map((r) => (
+          <div key={r.id} className="ps-info-table" style={{ borderColor: colors.border, marginBottom: 10 }}>
+            <div className="ps-info-row" style={{ backgroundColor: '#F8F9FA', borderBottom: `0.5px solid ${colors.border}`, flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: colors.textPrimary }}>
+                {ETIQUETAS_TIPO_CAMBIO[r.tipo] ?? 'Cambio'} · {formatFechaHora(r.fecha)}
+              </span>
+              <span style={{ fontSize: 11, color: colors.textSecondary }}>
+                Por {r.realizadoPor?.nombre ?? 'Desconocido'}{r.realizadoPor?.rol ? ` (${etiquetaRol(r.realizadoPor.rol)})` : ''}
+              </span>
+            </div>
+            {(r.cambios ?? []).map((c, i, arr) => (
+              <div key={`${c.campo}-${i}`} className="ps-info-row" style={{ borderBottom: i < arr.length - 1 ? `0.5px solid ${colors.border}` : 'none' }}>
+                <span className="ps-info-key" style={{ color: colors.textSecondary }}>{c.etiqueta}</span>
+                <span className="ps-info-val" style={{ color: colors.textPrimary }}>
+                  {c.anterior} → <b>{c.nuevo}</b>
+                </span>
+              </div>
+            ))}
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
 // ─── Modal: Detalle / Editar empleado ────────────────────────────────────────
 function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, esNuevo, esAdmin, verificarDuplicados, horariosLocales }) {
   const { colors } = useTheme();
+  const { usuario: usuarioSesion } = useAuth();
+  const rolSesion = normalizarRol(usuarioSesion?.rol); // define qué roles puede asignar esta sesión
+  const rolOriginal = esNuevo ? null : normalizarRol(empleado?.rol);
 
   const EMPTY = {
     nombre: '', apellido: '', rut: '', rol: 'cajero', localAsignado: construirLocalAsignado(['comidaRapida']), turno: 'dia',
@@ -290,10 +350,12 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
   const [form,     setForm]     = useState(esNuevo ? EMPTY : {
     ...EMPTY,       // garantiza que ningún campo sea undefined
     ...empleado,    // sobreescribe con los datos reales del empleado
+    rol: normalizarRol(empleado?.rol) || EMPTY.rol,
   });
   const [errors,   setErrors]   = useState({});
   const [guardado, setGuardado] = useState(false);
   const [tab,      setTab]      = useState('datos'); // 'datos' | 'acceso' | 'historial'
+  const [subHistorial, setSubHistorial] = useState('sesiones'); // 'sesiones' | 'cambios'
 
   // Resetear form al abrir
   useEffect(() => {
@@ -301,14 +363,26 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
       setForm(esNuevo ? EMPTY : {
         ...EMPTY,     // garantiza que ningún campo sea undefined
         ...empleado,  // sobreescribe con los datos reales del empleado
+        rol: normalizarRol(empleado?.rol) || EMPTY.rol,
       });
       setErrors({});
       setGuardado(false);
       setTab('datos');
+      setSubHistorial('sesiones');
     }
   }, [visible, esNuevo, empleado?.id]);
 
   function set(key, val) { setForm(p => ({ ...p, [key]: val })); }
+
+  // Cambia el rol del formulario y deja los locales coherentes con el nuevo rol
+  // (los roles de un solo local conservan como máximo uno). El turno lo ajusta el efecto de form.rol.
+  function cambiarRol(rol) {
+    setForm(p => {
+      let locales = localesAsignados(p.localAsignado);
+      if (rolUsaUnSoloLocal(rol) && locales.length > 1) locales = locales.slice(0, 1);
+      return { ...p, rol, localAsignado: construirLocalAsignado(locales) };
+    });
+  }
 
   // Administrador y supervisor no tienen turno (login sin restricción horaria por turno):
   // si cambia a uno de esos roles se limpia el turno a null, y si pasa a un rol con
@@ -325,6 +399,13 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
   async function handleGuardar() {
     const e = {};
 
+    // Jerarquía de roles: solo se valida si el rol es nuevo o cambió (no bloquea editar otros datos).
+    if (form.rol !== rolOriginal && !puedeAsignarRol(rolSesion, form.rol)) {
+      e.rol = form.rol === 'supervisor'
+        ? 'Solo un administrador puede asignar el rol de supervisor'
+        : 'No tienes permisos para asignar este rol';
+    }
+
     if (esNuevo) {
       // Validaciones completas solo al crear
       if (!form.nombre.trim()) {
@@ -338,19 +419,19 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
         e.apellido = 'El apellido no debe contener números ni caracteres especiales';
       }
       if (!form.rut.trim()) {
-        e.rut = 'El RUT es requerido';
-      } else if (!validarRut(form.rut)) {
-        e.rut = 'RUT inválido. Usa el formato 12345678-9 con dígito verificador correcto';
+        e.rut = 'El RUT es obligatorio.';
+      } else if (!rutValido(form.rut)) {
+        e.rut = 'RUT no válido. Revisa el formato y el dígito verificador.';
       }
       if (!form.email.trim()) {
-        e.email = 'El email es requerido';
+        e.email = 'El correo electrónico es obligatorio.';
       } else if (!validarEmail(form.email)) {
-        e.email = 'Ingresa un email válido con @ y dominio (ej: nombre@empresa.cl)';
+        e.email = 'Ingresa un correo electrónico válido (por ejemplo: nombre@empresa.cl).';
       }
       if (!form.telefono.trim()) {
-        e.telefono = 'El teléfono es requerido';
+        e.telefono = 'El teléfono es obligatorio.';
       } else if (!validarTelefono(form.telefono)) {
-        e.telefono = 'Debe comenzar con 9 y tener exactamente 9 dígitos (sin letras)';
+        e.telefono = 'Debe comenzar con 9 y tener exactamente 9 dígitos, sin letras.';
       }
 
       if ((form.rol === 'cajero' || form.rol === 'delivery' || form.rol === 'cocinero') && !localesAsignados(form.localAsignado).length) {
@@ -364,8 +445,12 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
       // Verificar duplicados en BD solo si el formato de rut y email es válido
       if (!e.rut && !e.email && verificarDuplicados) {
         const dupes = await verificarDuplicados(form.rut, form.email);
-        if (dupes.rut)   e.rut   = 'Un empleado ya cuenta con este RUT';
-        if (dupes.email) e.email = 'Un empleado ya cuenta con este email';
+        if (dupes.error) {
+          e.rut = 'No se pudo comprobar si el RUT está registrado. Inténtalo nuevamente.';
+        } else {
+          if (dupes.rut)   e.rut   = 'Ya existe una cuenta o solicitud con este RUT.';
+          if (dupes.email) e.email = 'Ya existe una cuenta o solicitud con este correo electrónico.';
+        }
       }
     } else {
       // Al editar solo validar locales si es cajero o delivery
@@ -400,8 +485,8 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
 
   if (!visible) return null;
 
-  const rangoTurnoActual = obtenerRangoTurno(horariosLocales, form.localAsignado, form.turno);
-  const rangoTurnoEmpleado = obtenerRangoTurno(horariosLocales, empleado?.localAsignado, empleado?.turno);
+  const rangoTurnoActual = obtenerRangoTurno(horariosLocales, form.localAsignado, form.turno, form.rol);
+  const rangoTurnoEmpleado = obtenerRangoTurno(horariosLocales, empleado?.localAsignado, empleado?.turno, empleado?.rol);
   const TABS_MODAL = [
     { id: 'datos',    label: 'Datos' },
     ...(esAdmin && !esNuevo ? [{ id: 'acceso', label: 'Acceso' }] : []),
@@ -474,13 +559,13 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   <div className="ps-form-group">
                     <label className="ps-form-label" style={{ color: colors.textPrimary }}>
                       RUT <span style={{ color: '#E24B4A' }}>*</span>
-                      <AyudaTooltip texto="Formato: 12345678-9 (con guion, sin puntos). El último dígito es el verificador." />
+                      <AyudaTooltip texto="Escribe tu RUT; los puntos y el guion se agregan automáticamente." />
                     </label>
                     <input
                       className={`ps-input ${errors.rut ? 'ps-input-error' : ''}`}
-                      placeholder="12345678-9"
+                      placeholder="12.345.678-9"
                       value={form.rut}
-                      onChange={e => set('rut', e.target.value)}
+                      onChange={e => set('rut', formatearRut(e.target.value))}
                     />
                     {errors.rut && <p className="ps-error-text">{errors.rut}</p>}
                   </div>
@@ -525,8 +610,8 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                       <AyudaTooltip texto="El rol define qué ve después: Cajero, Cocinero y Delivery eligen un solo local; Administrador y Supervisor pueden elegir varios." />
                     </label>
                     <div className="ps-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                      {Object.entries(ROLES).filter(([key]) => key !== 'admin' || esAdmin).map(([key, r]) => (
-                        <button key={key} type="button" onClick={() => set('rol', key)}
+                      {Object.entries(ROLES).filter(([key]) => key === rolOriginal || puedeAsignarRol(rolSesion, key)).map(([key, r]) => (
+                        <button key={key} type="button" onClick={() => cambiarRol(key)}
                           className="ps-toggle-btn"
                           style={form.rol === key
                             ? { backgroundColor: r.bg, borderColor: r.text }
@@ -534,11 +619,12 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                           }>
                           <RolIcon rol={key} size={14} color={form.rol === key ? r.text : '#7F8C8D'} />
                           <span className="ps-toggle-btn-text" style={{ color: form.rol === key ? r.text : '#7F8C8D', fontWeight: form.rol === key ? 600 : 400 }}>
-                            {r.label}
+                            {etiquetaRol(key)}
                           </span>
                         </button>
                       ))}
                     </div>
+                    {errors.rol && <p className="ps-error-text">{errors.rol}</p>}
                   </div>
 
                   {/* Locales */}
@@ -586,7 +672,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                       <label className="ps-form-label" style={{ color: colors.textPrimary }}>Turno</label>
                       <div className="ps-row" style={{ gap: 8, flexWrap: 'wrap' }}>
                         {Object.entries(TURNOS).map(([key, t]) => {
-                          const rango = obtenerRangoTurno(horariosLocales, form.localAsignado, key);
+                          const rango = obtenerRangoTurno(horariosLocales, form.localAsignado, key, form.rol);
                           return (
                             <button key={key} type="button" onClick={() => set('turno', key)}
                               className="ps-toggle-btn"
@@ -616,7 +702,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   {/* Avatar + nombre */}
                   <div className="ps-col" style={{ alignItems: 'center', paddingTop: 16, paddingBottom: 16, gap: 8 }}>
                     {(() => {
-                      const r = ROLES[empleado?.rol] ?? { bg: '#F0F3F4', text: '#7F8C8D' };
+                      const r = ROLES[normalizarRol(empleado?.rol)] ?? { bg: '#F0F3F4', text: '#7F8C8D' };
                       return (
                         <div className="ps-avatar-sm" style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: r.bg }}>
                           <span className="ps-avatar-sm-text" style={{ color: r.text, fontSize: 20 }}>{getInitials(`${empleado?.nombre ?? ''} ${empleado?.apellido ?? ''}`)}</span>
@@ -624,10 +710,10 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                       );
                     })()}
                     <p style={{ fontSize: 17, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>{`${empleado?.nombre ?? ''} ${empleado?.apellido ?? ''}`.trim()}</p>
-                    <span className="ps-mini-chip ps-row" style={{ backgroundColor: ROLES[empleado?.rol]?.bg ?? '#F0F3F4', gap: 4 }}>
-                      <RolIcon rol={empleado?.rol} size={11} color={ROLES[empleado?.rol]?.text ?? '#7F8C8D'} />
-                      <span className="ps-mini-chip-text" style={{ color: ROLES[empleado?.rol]?.text ?? '#7F8C8D' }}>
-                        {ROLES[empleado?.rol]?.label ?? empleado?.rol}
+                    <span className="ps-mini-chip ps-row" style={{ backgroundColor: ROLES[normalizarRol(empleado?.rol)]?.bg ?? '#F0F3F4', gap: 4 }}>
+                      <RolIcon rol={empleado?.rol} size={11} color={ROLES[normalizarRol(empleado?.rol)]?.text ?? '#7F8C8D'} />
+                      <span className="ps-mini-chip-text" style={{ color: ROLES[normalizarRol(empleado?.rol)]?.text ?? '#7F8C8D' }}>
+                        {etiquetaRol(empleado?.rol)}
                       </span>
                     </span>
                   </div>
@@ -714,6 +800,32 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                 </>
               )}
 
+              {/* ── Rol de la cuenta (solo administrador) ── */}
+              <p className="ps-section-label" style={{ color: colors.textSecondary, marginBottom: 8 }}>ROL DE LA CUENTA</p>
+              <div className="ps-switch-row ps-col" style={{ borderColor: colors.border, alignItems: 'flex-start', gap: 10 }}>
+                <p className="ps-switch-sub" style={{ color: colors.textSecondary, margin: 0 }}>
+                  {rolOriginal && form.rol !== rolOriginal
+                    ? `Cambiará de ${etiquetaRol(rolOriginal)} a ${etiquetaRol(form.rol)} al guardar. Quedará registrado en Historial › Cambios de rol y acceso.`
+                    : 'Cambia el rol de esta cuenta. El cambio queda registrado en Historial › Cambios de rol y acceso.'}
+                </p>
+                <div className="ps-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  {Object.entries(ROLES).filter(([key]) => key === rolOriginal || puedeAsignarRol(rolSesion, key)).map(([key, r]) => (
+                    <button key={key} type="button" onClick={() => cambiarRol(key)}
+                      className="ps-toggle-btn"
+                      style={form.rol === key
+                        ? { backgroundColor: r.bg, borderColor: r.text }
+                        : { borderColor: '#E2E6EA', backgroundColor: '#FAFBFC' }
+                      }>
+                      <RolIcon rol={key} size={14} color={form.rol === key ? r.text : '#7F8C8D'} />
+                      <span className="ps-toggle-btn-text" style={{ color: form.rol === key ? r.text : '#7F8C8D', fontWeight: form.rol === key ? 600 : 400 }}>
+                        {etiquetaRol(key)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {errors.rol && <p className="ps-error-text">{errors.rol}</p>}
+              </div>
+
               {/* ── Cuenta activa ── */}
               <p className="ps-section-label" style={{ color: colors.textSecondary, marginBottom: 8 }}>CAMBIOS RÁPIDOS</p>
               <div className="ps-switch-row" style={{ borderColor: colors.border }}>
@@ -743,7 +855,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   <p className="ps-switch-label" style={{ color: colors.textPrimary, margin: 0 }}>Turno</p>
                   <div className="ps-row" style={{ gap: 8, flexWrap: 'wrap' }}>
                     {Object.entries(TURNOS).map(([key, t]) => {
-                      const rango = obtenerRangoTurno(horariosLocales, form.localAsignado, key);
+                      const rango = obtenerRangoTurno(horariosLocales, form.localAsignado, key, form.rol);
                       return (
                         <button key={key} type="button" onClick={() => set('turno', key)}
                           className="ps-toggle-btn"
@@ -805,6 +917,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                     );
                   })}
                 </div>
+                {errors.locales && <p className="ps-error-text">{errors.locales}</p>}
               </div>
 
             </div>
@@ -812,7 +925,24 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
 
           {/* ── TAB HISTORIAL — se carga en tiempo real desde Firebase ── */}
           {tab === 'historial' && !esNuevo && (
-            <HistorialTab empleadoId={empleado.id} colors={colors} />
+            <div>
+              {/* Solo el administrador ve los cambios de rol y acceso; el supervisor solo ve las sesiones. */}
+              {esAdmin && <div className="ps-row" style={{ gap: 8, marginBottom: 12 }}>
+                {[{ id: 'sesiones', label: 'Sesiones' }, { id: 'cambios', label: 'Cambios de rol y acceso' }].map(t => (
+                  <button key={t.id} type="button" onClick={() => setSubHistorial(t.id)}
+                    className="ps-filter-chip"
+                    style={{
+                      borderColor: subHistorial === t.id ? '#2C3E50' : colors.border,
+                      backgroundColor: subHistorial === t.id ? '#2C3E50' : 'transparent',
+                    }}>
+                    <span className="ps-filter-chip-text" style={{ color: subHistorial === t.id ? '#FFFFFF' : colors.textSecondary }}>{t.label}</span>
+                  </button>
+                ))}
+              </div>}
+              {!esAdmin || subHistorial === 'sesiones'
+                ? <HistorialTab empleadoId={empleado.id} colors={colors} />
+                : <HistorialCambiosTab empleadoId={empleado.id} colors={colors} />}
+            </div>
           )}
 
         </div>
@@ -851,9 +981,9 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
 
 // ─── Tarjeta de empleado (card view) ─────────────────────────────────────────
 function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
-  const rol    = ROLES[emp.rol] ?? { bg: '#F0F3F4', text: '#7F8C8D', label: emp.rol ?? '—' };
+  const rol    = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: '#7F8C8D' }), label: etiquetaRol(emp.rol) };
   const turno  = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
-  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno);
+  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
   const enLinea = !!emp.sesionActiva;
   const locales  = localesDeEmpleado(emp);
   const localCol = locales[0] ? LOCAL_COLORS[locales[0]] : null;
@@ -936,9 +1066,9 @@ function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
 function EmpleadoFila({ emp, onPress, colors: colorsProp, isLast, horariosLocales }) {
   const { colors: colorsTheme } = useTheme();
   const colors  = colorsProp ?? colorsTheme;
-  const rol     = ROLES[emp.rol]   ?? { bg: '#F0F3F4', text: '#7F8C8D', label: emp.rol };
+  const rol     = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: '#7F8C8D' }), label: etiquetaRol(emp.rol) };
   const turno   = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
-  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno);
+  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
   const enLinea = !!emp.sesionActiva;
   const locales  = localesDeEmpleado(emp);
   const localCol = locales[0] ? LOCAL_COLORS[locales[0]] : null;
@@ -1026,9 +1156,9 @@ function EmpleadoFila({ emp, onPress, colors: colorsProp, isLast, horariosLocale
 
 // ─── Fila compacta para tabla mobile ─────────────────────────────────────────
 function EmpleadoFilaMobile({ emp, onPress, colors, isLast, horariosLocales }) {
-  const rol    = ROLES[emp.rol]    ?? { bg: '#F0F3F4', text: '#7F8C8D', label: emp.rol };
+  const rol    = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: '#7F8C8D' }), label: etiquetaRol(emp.rol) };
   const turno  = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
-  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno);
+  const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
   const enLinea = !!emp.sesionActiva;
 
   return (
@@ -1082,14 +1212,14 @@ function EmpleadoFilaMobile({ emp, onPress, colors, isLast, horariosLocales }) {
 }
 
 // ─── Métricas KPI ─────────────────────────────────────────────────────────────
-function MetricasPersonal({ usuarios, colors }) {
+function MetricasPersonal({ usuarios, colors, esAdmin }) {
   const usuariosActivos = usuarios.filter(usuarioActivo);
   const total      = usuariosActivos.length;
   const activos    = usuariosActivos.length;
   const enLinea    = usuariosActivos.filter(e => estaEnLinea(e.ultimaConexion)).length;
-  const cajeros    = usuariosActivos.filter(e => e.rol === 'cajero').length;
-  const repartidores = usuariosActivos.filter(e => e.rol === 'delivery').length;
-  const supervisores = usuariosActivos.filter(e => e.rol === 'supervisor').length;
+  const cajeros    = usuariosActivos.filter(e => normalizarRol(e.rol) === 'cajero').length;
+  const repartidores = usuariosActivos.filter(e => normalizarRol(e.rol) === 'delivery').length;
+  const supervisores = usuariosActivos.filter(e => normalizarRol(e.rol) === 'supervisor').length;
 
   const metricas = [
     { label: 'Total',        value: total,   color: colors.textPrimary },
@@ -1097,7 +1227,7 @@ function MetricasPersonal({ usuarios, colors }) {
     { label: 'En línea',     value: enLinea, color: enLinea > 0 ? '#378ADD' : colors.textPrimary },
     { label: 'Cajeros',      value: cajeros, color: colors.textPrimary },
     { label: 'Repartidores', value: repartidores, color: colors.textPrimary },
-    { label: 'Supervisores', value: supervisores, color: '#BA7517' },
+    ...(esAdmin ? [{ label: 'Supervisores', value: supervisores, color: '#BA7517' }] : []),
   ];
 
   return (
@@ -1122,7 +1252,7 @@ const PASOS_TOUR_USUARIOS = [
 ];
 
 // ─── Barra de filtros ─────────────────────────────────────────────────────────
-function FiltroBar({ filtros, setFiltros, colors }) {
+function FiltroBar({ filtros, setFiltros, colors, esAdmin }) {
   return (
     <div data-tour="usr-filtros" className="ps-row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
 
@@ -1140,7 +1270,7 @@ function FiltroBar({ filtros, setFiltros, colors }) {
 
       {/* Rol */}
 
-      {[{ id: null, label: 'Todos' }, { id: 'cajero', label: 'Cajero' }, { id: 'cocinero', label: 'Cocinero' }, { id: 'delivery', label: 'Delivery' }, { id: 'supervisor', label: 'Supervisor' }].map(r => (
+      {[{ id: null, label: 'Todos' }, { id: 'cajero', label: 'Cajero' }, { id: 'cocinero', label: 'Cocinero' }, { id: 'delivery', label: 'Delivery' }, ...(esAdmin ? [{ id: 'supervisor', label: 'Supervisor' }] : [])].map(r => (
         <button key={String(r.id)} type="button" onClick={() => setFiltros(p => ({ ...p, rol: r.id }))}
           className="ps-filter-chip"
           style={{
@@ -1181,12 +1311,12 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
 
   const empFiltrados = useMemo(() => usuarios.filter(e => {
     // Nadie ve empleados con rol "admin" en esta lista, ni siquiera otro "admin".
-    if (e.rol === 'admin') return false;
-    // Solo el super-admin (usuario.rol === 'admin') puede ver empleados con rol "supervisor".
+    if (normalizarRol(e.rol) === 'admin') return false;
+    // Solo el administrador puede ver empleados con rol "supervisor".
     // Un "supervisor" que mira la lista no ve a otros supervisores.
-    if (!esAdmin && e.rol === 'supervisor') return false;
+    if (!esAdmin && normalizarRol(e.rol) === 'supervisor') return false;
     if (!usuarioActivo(e)) return false;
-    if (filtros.rol   && e.rol   !== filtros.rol)   return false;
+    if (filtros.rol   && normalizarRol(e.rol) !== filtros.rol)   return false;
     if (filtros.local && !localesAsignados(e.localAsignado).includes(filtros.local)) return false;
     if (filtros.busqueda) {
       const q = filtros.busqueda.toLowerCase();
@@ -1225,7 +1355,7 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
         <div className="ps-scroll" style={{ flex: 1, padding: 16, paddingBottom: 40 }}>
 
           {/* KPIs */}
-          <MetricasPersonal usuarios={usuarios} colors={colors} />
+          <MetricasPersonal usuarios={usuarios} colors={colors} esAdmin={esAdmin} />
 
           {/* Filtros + toggle vista */}
           <div className="ps-row" style={{ justifyContent: 'space-between', marginTop: 16, marginBottom: 4 }}>
@@ -1241,7 +1371,7 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
             </div>
           </div>
 
-          <FiltroBar filtros={filtros} setFiltros={setFiltros} colors={colors} />
+          <FiltroBar filtros={filtros} setFiltros={setFiltros} colors={colors} esAdmin={esAdmin} />
 
           {/* Vista tabla */}
           {vista === 'tabla' && (
@@ -1311,12 +1441,12 @@ function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ver
 
   const empFiltrados = useMemo(() => usuarios.filter(e => {
     // Nadie ve empleados con rol "admin" en esta lista, ni siquiera otro "admin".
-    if (e.rol === 'admin') return false;
-    // Solo el super-admin (usuario.rol === 'admin') puede ver empleados con rol "supervisor".
+    if (normalizarRol(e.rol) === 'admin') return false;
+    // Solo el administrador puede ver empleados con rol "supervisor".
     // Un "supervisor" que mira la lista no ve a otros supervisores.
-    if (!esAdmin && e.rol === 'supervisor') return false;
+    if (!esAdmin && normalizarRol(e.rol) === 'supervisor') return false;
     if (!usuarioActivo(e)) return false;
-    if (filtros.rol   && e.rol   !== filtros.rol)   return false;
+    if (filtros.rol   && normalizarRol(e.rol) !== filtros.rol)   return false;
     if (filtros.local && !localesAsignados(e.localAsignado).includes(filtros.local)) return false;
     if (filtros.busqueda) {
       const q = filtros.busqueda.toLowerCase();
@@ -1350,10 +1480,10 @@ function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ver
       <div className="ps-scroll" style={{ flex: 1, padding: 12, paddingBottom: 40 }}>
 
         {/* KPIs */}
-        <MetricasPersonal usuarios={usuarios} colors={colors} />
+        <MetricasPersonal usuarios={usuarios} colors={colors} esAdmin={esAdmin} />
 
         <div style={{ marginTop: 14, marginBottom: 6 }}>
-          <FiltroBar filtros={filtros} setFiltros={setFiltros} colors={colors} />
+          <FiltroBar filtros={filtros} setFiltros={setFiltros} colors={colors} esAdmin={esAdmin} />
         </div>
 
         {/* Section label + vista toggle */}
@@ -1436,7 +1566,7 @@ export default function PersonalModal({ visible, onClose }) {
   const [horariosLocales, setHorariosLocales] = useState({});
 
   const { usuario } = useAuth();
-  const esAdmin = usuario?.rol === 'admin';
+  const esAdmin = esAdministrador(usuario?.rol);
 
   // Suscripción en tiempo real al usuarios
   useEffect(() => {
@@ -1453,17 +1583,18 @@ export default function PersonalModal({ visible, onClose }) {
   }, [visible, usuario?.id, usuario?.email]);
 
   // Carga los horarios (turnoDia/turnoNoche) de los 3 locales una sola vez al
-  // abrir el modal. Como son solo 3 nodos, se cargan todos de una y se
+  // abrir el modal. Se cargan los horarios de los tres locales y Delivery.
   // reparten como prop hacia las tarjetas/tablas/formulario — así ninguno de
   // esos componentes necesita hacer su propio fetch.
   useEffect(() => {
     if (!visible) return;
     let activo = true;
-    Promise.all(LOCALES_LIST.map((loc) => obtenerHorarioLocal(loc)))
+    const localesConHorario = [...LOCALES_LIST, 'delivery'];
+    Promise.all(localesConHorario.map((loc) => obtenerHorarioLocal(loc)))
       .then((modelos) => {
         if (!activo) return;
         const mapa = {};
-        LOCALES_LIST.forEach((loc, i) => { mapa[loc] = modelos[i]; });
+        localesConHorario.forEach((loc, i) => { mapa[loc] = modelos[i]; });
         setHorariosLocales(mapa);
       })
       .catch((err) => console.error('Error al cargar horarios de locales:', err));
@@ -1476,29 +1607,59 @@ export default function PersonalModal({ visible, onClose }) {
 
   const handleGuardar = useCallback(async (emp, passwordTemporal) => {
     try {
+      // Respaldo de la jerarquía de roles: el administrador no se asigna a nadie y el supervisor
+      // no asigna supervisores. Solo se valida si el rol es nuevo o cambió.
+      const rolAnterior = emp.id ? normalizarRol(usuarios.find((u) => u.id === emp.id)?.rol) : null;
+      if (normalizarRol(emp.rol) !== rolAnterior && !puedeAsignarRol(usuario?.rol, emp.rol)) {
+        setError('No tienes permisos para asignar el rol seleccionado.');
+        return false;
+      }
+      // El estado anterior se lee ANTES de guardar (la lista se actualiza sola al guardar).
+      const antes = emp.id ? usuarios.find((u) => u.id === emp.id) : null;
+      let uidNuevo = null;
       if (!emp.id) {
-        await crearEmpleado(emp, passwordTemporal);
+        const creado = await crearEmpleado(emp, passwordTemporal, usuario?.rol);
+        uidNuevo = typeof creado === 'string' ? creado : (creado?.id ?? creado?.uid ?? null);
       } else {
-        await actualizarEmpleado(emp.id, emp);
+        await actualizarEmpleado(emp.id, emp, usuario?.rol, CAMPOS_EDITABLES_PERSONAL);
+      }
+      // El historial nunca debe impedir que el guardado se considere exitoso.
+      try {
+        if (emp.id) {
+          await registrarCambiosDeCuenta({ uid: emp.id, antes, despues: emp, realizadoPor: usuario });
+        } else if (uidNuevo) {
+          await registrarAltaDeCuenta({ uid: uidNuevo, cuenta: emp, realizadoPor: usuario });
+        }
+      } catch (errHistorial) {
+        console.error('No se pudo registrar el historial de cambios:', errHistorial);
       }
       return true;
     } catch (err) {
       console.error('Error al guardar empleado:', err);
-      setError('No se pudo guardar el empleado. Intenta de nuevo.');
+      setError(err?.message === 'ROL_NO_PERMITIDO'
+        ? 'No tienes permisos para asignar el rol seleccionado.'
+        : 'No se pudo guardar el empleado. Intenta de nuevo.');
       return false;
     }
-  }, []);
+  }, [usuarios, usuario]);
 
   const handleDesactivar = useCallback(async (id) => {
     try {
       const emp = usuarios.find(e => e.id === id);
       if (!emp) return;
       await toggleActivoEmpleado(id, !emp.activo);
+      try {
+        await registrarCambiosDeCuenta({
+          uid: id, antes: emp, despues: { activo: !emp.activo }, realizadoPor: usuario, tipo: 'estado',
+        });
+      } catch (errHistorial) {
+        console.error('No se pudo registrar el historial de cambios:', errHistorial);
+      }
     } catch (err) {
       console.error('Error al cambiar estado:', err);
       setError('No se pudo cambiar el estado. Intenta de nuevo.');
     }
-  }, [usuarios]);
+  }, [usuarios, usuario]);
 
   if (!visible) return null;
 

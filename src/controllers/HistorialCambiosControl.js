@@ -1,0 +1,43 @@
+import { addDoc, collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { db } from '../firebase';
+import {
+  SUBCOLECCION_HISTORIAL_CAMBIOS,
+  TIPOS_CAMBIO,
+  calcularCambios,
+  cambiosIniciales,
+  construirRegistroCambio,
+} from '../models/HistorialCambiosModel';
+
+// ─── Referencias ───
+const historialRef = (uid) => collection(db, 'usuarios', uid, SUBCOLECCION_HISTORIAL_CAMBIOS);
+
+// ─── Registro de cambios ───
+export async function registrarCambiosDeCuenta({ uid, antes, despues, realizadoPor, tipo = TIPOS_CAMBIO.EDICION }) {
+  if (!uid) return null;
+  const cambios = calcularCambios(antes, despues);
+  if (cambios.length === 0) return null;
+  const registro = construirRegistroCambio({ tipo, cambios, realizadoPor });
+  await addDoc(historialRef(uid), registro);
+  return registro;
+}
+
+// ─── Alta de cuenta ───
+export async function registrarAltaDeCuenta({ uid, cuenta, realizadoPor, tipo = TIPOS_CAMBIO.CREACION }) {
+  if (!uid) return null;
+  const registro = construirRegistroCambio({ tipo, cambios: cambiosIniciales(cuenta), realizadoPor });
+  await addDoc(historialRef(uid), registro);
+  return registro;
+}
+
+// ─── Suscripción en vivo ───
+export function suscribirHistorialCambios(uid, onDatos, onError) {
+  const consulta = query(historialRef(uid), orderBy('fecha', 'desc'), limit(100));
+  return onSnapshot(
+    consulta,
+    (resultado) => onDatos(resultado.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    (error) => {
+      console.error('No se pudo leer historialCambios:', error);
+      if (onError) onError(error);
+    },
+  );
+}

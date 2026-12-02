@@ -1,32 +1,12 @@
-// models/VentaModel.js
-//
-// Lógica PURA (sin Firestore ni React) de lo que se vende en caja y de cómo cada línea
-// consume stock. La usan VentaControl (para descontar y guardar) y PuntoVenta (para validar
-// el carrito antes de cobrar).
-//
-// Una línea del carrito puede ser:
-//   · Producto unitario  → descuenta `cantidad` unidades.
-//   · Producto a granel  → descuenta `cantidadBase` (g / ml).
-//   · Receta             → descuenta CADA ingrediente asignado en este local
-//                          (cantidad del ingrediente × unidades vendidas), salvo los que
-//                          el cliente pidió quitar.
-//
-// Todo el stock está en unidad base (g / ml / uds), igual que la cantidad de los ingredientes.
 
 import { cantidadIngredienteEnBase } from './RecetaLocalModel';
 
-// Cuánto stock descuenta una línea de PRODUCTO, en la unidad en que se guarda el stock.
 export const cantidadADescontar = (linea) => (
   linea.esGranel ? Number(linea.cantidadBase) || 0 : (Number(linea.cantidad) || 1)
 );
 
 // ─── Recetas vendibles ──────────────────────────────────────────────────────
 
-/**
- * Convierte { receta (global), asignacion (de este local) } en una receta lista para la caja.
- * Devuelve null si el local no la tiene asignada o no está activa.
- * `idProducto` queda en '' si a ese ingrediente todavía no se le asignó un producto.
- */
 export function resolverRecetaVenta({ receta, asignacion }) {
   if (!receta || !asignacion || asignacion.activo !== true) return null;
 
@@ -34,7 +14,7 @@ export function resolverRecetaVenta({ receta, asignacion }) {
     id: receta.id,
     nombre: receta.nombre,
     precio: Number(asignacion.precioVenta) || 0,
-    imagenUrl: receta.imagenUrl || '',   // espacio reservado para la foto (Storage)
+    imagenUrl: receta.imagenUrl || '',
     ingredientes: (receta.ingredientes ?? []).map((ing) => ({
       id: ing.id,
       nombre: ing.nombre,
@@ -47,14 +27,6 @@ export function resolverRecetaVenta({ receta, asignacion }) {
   };
 }
 
-/**
- * ¿La receta se puede vender? Está "configurada" si TODOS sus ingredientes tienen un producto
- * asignado que existe (y está activo) en el local. `preparables` = cuántas unidades alcanzan
- * con el stock actual (el ingrediente que menos rinde manda).
- *
- * @param {object} receta  salida de resolverRecetaVenta
- * @param {object[]} productos  productos del local con { id, stockActual }
- */
 export function estadoReceta(receta, productos) {
   const porId = new Map((productos ?? []).map((p) => [p.id, p]));
   const ingredientes = receta?.ingredientes ?? [];
@@ -76,12 +48,6 @@ export function estadoReceta(receta, productos) {
   return { configurada: true, sinConfigurar: [], preparables };
 }
 
-/**
- * Línea de carrito para UNA unidad de una receta, con todos los ingredientes incluidos.
- * - `ingredientes`: nombres de los ingredientes que se incluyen (el cajero puede quitar alguno).
- * - `ingredientesBase`: todos los nombres, para mostrar qué se quitó.
- * - `ingredientesReceta`: lo necesario para descontar stock (producto asignado y cantidad base).
- */
 export function crearLineaReceta(receta, productos) {
   const porId = new Map((productos ?? []).map((p) => [p.id, p]));
   const nombres = receta.ingredientes.map((ing) => ing.nombre);
@@ -102,14 +68,6 @@ export function crearLineaReceta(receta, productos) {
   };
 }
 
-/**
- * Quita un ingrediente de la línea `indice` del carrito y devuelve el carrito nuevo.
- * Si la línea tiene VARIAS unidades, el cambio es solo para UNA: se le resta una a la línea
- * original y esa unidad pasa a una línea propia sin el ingrediente. Las demás unidades
- * conservan el ingrediente.
- * Si ya existe otra línea de la misma receta con exactamente los ingredientes resultantes,
- * la unidad se suma a esa línea en vez de crear una duplicada.
- */
 export function quitarIngredienteDelCarrito(carrito, indice, ingrediente) {
   const linea = carrito[indice];
   if (!linea) return carrito;
@@ -135,7 +93,6 @@ export function quitarIngredienteDelCarrito(carrito, indice, ingrediente) {
       ];
     }
 
-    // Una sola unidad: si ya hay una línea igual, se junta con ella.
     if (destino !== -1) return carrito.map(sumarAlDestino).filter((_, i) => i !== indice);
   }
 
@@ -144,10 +101,6 @@ export function quitarIngredienteDelCarrito(carrito, indice, ingrediente) {
 
 // ─── Consumo de stock ───────────────────────────────────────────────────────
 
-/**
- * Lo que descuenta una línea, en unidad base: [{ idProducto, nombre, cantidad }].
- * Una receta descuenta cada ingrediente incluido (los quitados no se descuentan).
- */
 export function consumosDeLinea(linea) {
   if (linea.esReceta) {
     const unidades = Number(linea.cantidad) || 1;
@@ -163,11 +116,6 @@ export function consumosDeLinea(linea) {
   return [{ idProducto: linea.id, nombre: linea.nombre, cantidad: cantidadADescontar(linea) }];
 }
 
-/**
- * Suma lo que consumen TODAS las líneas, por producto: un mismo producto usado por varias
- * líneas (o por varias recetas) se descuenta una sola vez, con el total.
- * @returns {Map<string, {nombre: string, pedido: number}>}
- */
 export function consumoTotalPorProducto(lineas) {
   const requeridos = new Map();
   for (const linea of lineas ?? []) {
@@ -180,10 +128,6 @@ export function consumoTotalPorProducto(lineas) {
   return requeridos;
 }
 
-/**
- * Compara el consumo total del carrito con el stock de los productos (en vivo).
- * Devuelve los que no alcanzan: [{ id, nombre, disponible, pedido }].
- */
 export function faltantesDeStock(lineas, productos) {
   const porId = new Map((productos ?? []).map((p) => [p.id, p]));
   return [...consumoTotalPorProducto(lineas)]
@@ -195,12 +139,6 @@ export function faltantesDeStock(lineas, productos) {
 
 // ─── Lo que se guarda en `ventas` ───────────────────────────────────────────
 
-/**
- * Forma en que se guarda cada línea en `ventas`: solo lo esencial, sin stock.
- * Para granel `cantidad` va en kg / lt y `precio` es por kg / lt.
- * Para recetas, `id` es el id de la receta y, solo si el cliente pidió quitar algo,
- * se agrega `sinIngredientes` (para saber qué NO se descontó).
- */
 export function lineaParaGuardar(linea) {
   const guardada = {
     id:       linea.id,

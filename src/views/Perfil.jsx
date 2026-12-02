@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
 import { actualizarMiPerfil, suscribirHistorialEmpleado } from '../controllers/EmpleadoControl';
+import { suscribirHistorialCambios } from '../controllers/HistorialCambiosControl';
+import { ETIQUETAS_TIPO_CAMBIO } from '../models/HistorialCambiosModel';
 import { useAuth } from '../controllers/AuthContext';
 import { ROLES, TURNOS, LOCAL_LABELS, localesDeUsuario, normalizarRol } from '../models/authModel';
 import { db } from '../firebase';
@@ -26,6 +28,14 @@ function Perfil({ notify, compact = false }) {
   const paginaSesionActual = Math.min(paginaSesiones, paginasSesiones - 1);
   const sesionesVisibles = sesiones.slice(paginaSesionActual * movimientosPorPagina, (paginaSesionActual + 1) * movimientosPorPagina);
 
+  // Cambios de rol y acceso hechos sobre esta cuenta (usuarios/{id}/historialCambios).
+  const [cambios, setCambios] = useState([]);
+  const [errorCambios, setErrorCambios] = useState(false);
+  const [paginaCambios, setPaginaCambios] = useState(0);
+  const paginasCambios = Math.max(1, Math.ceil(cambios.length / movimientosPorPagina));
+  const paginaCambiosActual = Math.min(paginaCambios, paginasCambios - 1);
+  const cambiosVisibles = cambios.slice(paginaCambiosActual * movimientosPorPagina, (paginaCambiosActual + 1) * movimientosPorPagina);
+
   useEffect(() => {
     if (!sesion) return;
     let vigente = true;
@@ -48,6 +58,18 @@ function Perfil({ notify, compact = false }) {
     const cancelar = suscribirHistorialEmpleado(claveHistorial, (items) => {
       setSesiones([...items].sort((a, b) => (b.entrada ?? '').localeCompare(a.entrada ?? '')));
     });
+    return () => cancelar();
+  }, [sesion?.perfilId, sesion?.uid]);
+
+  useEffect(() => {
+    const claveCambios = sesion?.perfilId || sesion?.uid;
+    if (!claveCambios) return undefined;
+    setErrorCambios(false);
+    const cancelar = suscribirHistorialCambios(
+      claveCambios,
+      (items) => setCambios(items),
+      () => setErrorCambios(true),
+    );
     return () => cancelar();
   }, [sesion?.perfilId, sesion?.uid]);
 
@@ -102,6 +124,21 @@ function Perfil({ notify, compact = false }) {
               <button type="button" onClick={() => setPaginaSesiones(Math.min(paginasSesiones - 1, paginaSesionActual + 1))} disabled={paginaSesionActual >= paginasSesiones - 1} aria-label="Página siguiente">→</button>
             </nav>}
           </> : <p className="muted">Aún no hay sesiones registradas en tu cuenta.</p>}
+        </details>
+        <details className="profile-history-details" style={{ flex: '1 1 280px' }}>
+          <summary>Cambios de rol y acceso ({cambios.length})</summary>
+          {errorCambios ? <p className="muted">No se pudieron cargar los cambios de tu cuenta.</p> : cambios.length ? <>
+            {cambiosVisibles.map((registro) => <article className="profile-history-row" key={registro.id}>
+              <strong>{ETIQUETAS_TIPO_CAMBIO[registro.tipo] ?? 'Cambio'} · {registro.fecha ? new Date(registro.fecha).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : '—'}</strong>
+              <small>Por {registro.realizadoPor?.nombre ?? 'Desconocido'}</small>
+              <span>{(registro.cambios || []).map((cambio) => `${cambio.etiqueta}: ${cambio.anterior} → ${cambio.nuevo}`).join(' · ')}</span>
+            </article>)}
+            {cambios.length > movimientosPorPagina && <nav className="profile-history-pagination" aria-label="Páginas de cambios de rol y acceso">
+              <button type="button" onClick={() => setPaginaCambios(Math.max(0, paginaCambiosActual - 1))} disabled={paginaCambiosActual === 0} aria-label="Página anterior">←</button>
+              <span>{paginaCambiosActual + 1} de {paginasCambios}</span>
+              <button type="button" onClick={() => setPaginaCambios(Math.min(paginasCambios - 1, paginaCambiosActual + 1))} disabled={paginaCambiosActual >= paginasCambios - 1} aria-label="Página siguiente">→</button>
+            </nav>}
+          </> : <p className="muted">Aún no hay cambios de rol o acceso en tu cuenta.</p>}
         </details>
         </div>
       </div>

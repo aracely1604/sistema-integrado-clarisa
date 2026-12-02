@@ -1,37 +1,26 @@
-// models/HistorialStockModel.js
-//
-// Movimiento de stock: historialStock/{idMovimiento}. Es la trazabilidad de
-// TODO cambio de stockActual de un producto dentro de un local — NO
-// reemplaza stockActual (esa sigue siendo la "foto" del momento), esto
-// responde "qué movimientos hicieron que llegara a este stock".
-//
-// Los campos que no aplican a un tipo de movimiento quedan en null, mismo
-// criterio que ya usan ProductoModel/LocalProductoModel con `??`.
 
+// ─── Tipos de movimiento ─────────────────────────────────────────────────────
 export const TIPOS_MOVIMIENTO_STOCK = ['reposicion', 'transferencia', 'devolucion'];
 
-// Todos los tipos que pueden aparecer en historialStock. 'merma' NO está en
-// TIPOS_MOVIMIENTO_STOCK a propósito: ese arreglo valida el formulario manual de
-// movimientos (registrarMovimientoStock), que SUMA stock. La merma resta, y solo
-// se crea con registrarMermaPorVencimiento (LocalProductoControl.js).
 export const TIPOS_MOVIMIENTO_HISTORIAL = [...TIPOS_MOVIMIENTO_STOCK, 'merma'];
 
+// ─── Modelo de movimiento de stock ───────────────────────────────────────────
 export class HistorialStockModel {
   constructor({
     id               = null,
-    fecha            = null,   // serverTimestamp() al crear
+    fecha            = null,
     local            = '',
     idProducto       = '',
     tipoMovimiento   = 'reposicion',
     cantidad         = 0,
     stockAnterior    = 0,
     stockNuevo       = 0,
-    usuario          = null,   // uid del usuario autenticado
-    idProveedor      = null,   // solo reposición
-    localRelacionado = null,   // solo transferencia (el "otro" local)
-    valorUnitario    = null,   // reposición, transferencia y merma
-    valorTotal       = null,   // = cantidad * valorUnitario
-    fechaVencimiento = null,   // reposición y merma (la del producto que se retira)
+    usuario          = null,
+    idProveedor      = null,
+    localRelacionado = null,
+    valorUnitario    = null,
+    valorTotal       = null,
+    fechaVencimiento = null,
   } = {}) {
     this.id               = id;
     this.fecha             = fecha;
@@ -49,6 +38,7 @@ export class HistorialStockModel {
     this.fechaVencimiento  = fechaVencimiento ?? null;
   }
 
+  // ─── Firebase ──────────────────────────────────────────────────────────────
   toFirebase() {
     return {
       fecha:            this.fecha,
@@ -87,6 +77,7 @@ export class HistorialStockModel {
   }
 }
 
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 function esVacio(valor) {
   return valor === null || valor === undefined || valor === '';
 }

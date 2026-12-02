@@ -1,27 +1,10 @@
-// screens/inventario/CampoFechaVencimiento.jsx
-//
-// Selector de fecha de vencimiento con calendario (<input type="date"> nativo:
-// funciona en escritorio y en el celular, sin librerías).
-//
-// El valor que entra y sale es SIEMPRE el texto "DD/MM/AAAA" (el mismo formato
-// que ya usaba el formulario), así el resto del código no cambia. Solo por
-// dentro se convierte a "AAAA-MM-DD", que es lo que entiende el input.
-//
-// Uso:
-//   <CampoFechaVencimiento
-//     value={fechaVencimiento}
-//     onChange={setFechaVencimiento}
-//     className="..."   // la misma clase que usan los otros inputs del formulario
-//     error={errors.fechaVencimiento}
-//   />
-
+// ─── Utilidades de fecha ───
 const pad = (n) => String(n).padStart(2, '0');
 
 function aISO(fecha) {
   return `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())}`;
 }
 
-// "DD/MM/AAAA" (o "AAAA-MM-DD") → "AAAA-MM-DD"; '' si no es una fecha real.
 function dmyAISO(valor) {
   const texto = String(valor ?? '').trim();
   let m = texto.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
@@ -38,7 +21,6 @@ function dmyAISO(valor) {
   return aISO(fecha);
 }
 
-// "AAAA-MM-DD" → "DD/MM/AAAA"
 function isoADMY(iso) {
   const m = String(iso ?? '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
@@ -49,6 +31,7 @@ function isoAFecha(iso) {
   return new Date(a, m - 1, d);
 }
 
+// ─── Componente ───
 export default function CampoFechaVencimiento({
   value,
   onChange,
@@ -68,7 +51,6 @@ export default function CampoFechaVencimiento({
   const antesDeHoy = iso !== '' && iso < min;
   const muyLejos   = iso !== '' && iso > max;
 
-  // Confirmación en texto: evita confundir 05/10 con 10/05.
   let resumen = '';
   if (iso && !antesDeHoy && !muyLejos) {
     const dias = Math.round((isoAFecha(iso) - hoyInicio) / 86400000);
@@ -94,8 +76,7 @@ export default function CampoFechaVencimiento({
         max={max}
         disabled={disabled}
         onChange={(e) => onChange(isoADMY(e.target.value))}
-        // Abre el calendario al tocar cualquier parte del campo (no solo el ícono).
-        onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* ya está abierto */ } }}
+        onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch {  } }}
       />
       {mensaje ? (
         <p role="alert" style={{ color: '#E24B4A', fontSize: 12, margin: '4px 0 0' }}>{mensaje}</p>

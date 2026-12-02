@@ -1,10 +1,7 @@
-// controllers/useCategorias.js
 import { useEffect, useState } from 'react';
 import { suscribirCategorias } from './CategoriaControl';
 
-// Lista de categorías en tiempo real, leída de Firestore (configuracion/categorias).
-// `base` = CATEGORIAS: solo siembra la BD la primera vez o sirve de respaldo si falla.
-// Parte vacía y se llena con el primer dato de la BD (no se muestra la lista base antes).
+// ─── Hook de categorías ───
 export function useCategorias(base = []) {
   const [categorias, setCategorias] = useState([]);
 

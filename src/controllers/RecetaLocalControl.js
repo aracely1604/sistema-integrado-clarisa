@@ -1,7 +1,4 @@
-// ─── Controller: Asignación de recetas por local ────────────────────────────
-// Orquesta entre la Vista (GestionRecetasModal) y Firestore. Cruza las
-// recetas globales (RecetaControl) con las asignaciones que cada local haya
-// guardado en su propia subcolección `recetas` (definida en LocalModel.js).
+// ─── Controller: Asignación de recetas por local ───
 
 import { getDoc, getDocs, doc, setDoc, updateDoc, onSnapshot, collection } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -11,11 +8,8 @@ import { obtenerProductosGlobales, suscribirProductosGlobales } from './Producto
 import { suscribirProductosLocal } from './LocalProductoControl';
 import { validarAsignacion, esAsignacionValida } from '../models/RecetaLocalModel';
 
-// ─── Productos del local ────────────────────────────────────────────────────
-// El documento en locales/{local}/productos SOLO tiene stockActual, stockMinimo,
-// precioVenta y activo (ver LocalProductoModel) — el nombre, categoría, código
-// y unidad de medida viven en el nodo GLOBAL (mismo id). Acá se cruzan ambos
-// para devolver un producto "completo" que el resto de la UI pueda usar.
+// ─── Productos del local ───
+
 export async function obtenerProductosLocal(local) {
   const [snapshotLocal, globales] = await Promise.all([
     getDocs(productosColRef(local)),
@@ -42,12 +36,8 @@ export async function obtenerProductosLocal(local) {
   });
 }
 
-// ─── Lo mismo, pero EN VIVO ──────────────────────────────────────────────────
-// Se suscribe a la vez al stock por local (locales/{local}/productos) y al
-// catálogo global, y entrega la misma forma "enriquecida" de arriba cada vez
-// que cualquiera de los dos cambia. Esto es lo que permite que la estimación
-// de producción se recalcule sola cuando el stock se mueve (venta, reposición,
-// transferencia, etc.), sin que el usuario tenga que recargar la pantalla.
+// ─── Lo mismo, pero EN VIVO ───
+
 export function suscribirProductosLocalEnriquecidos(local, callback) {
   let ultimosLocales = null;
   let ultimosGlobales = null;
@@ -67,7 +57,7 @@ export function suscribirProductosLocalEnriquecidos(local, callback) {
         stockMinimo: lp.stockMinimo,
         precioVenta: lp.precioVenta,
         activo: lp.activo,
-        // Sin este campo la lista de productos de cada ingrediente (solo "Uso para receta") salía vacía.
+
         usoReceta: lp.usoReceta,
       };
     });
@@ -83,9 +73,8 @@ export function suscribirProductosLocalEnriquecidos(local, callback) {
   };
 }
 
-// ─── Recetas globales + su estado de asignación en este local ──────────────
-// idRecetaGlobal se usa como id del documento en locales/{local}/recetas,
-// así que basta con cruzar por id: si existe, ya está asignada acá.
+// ─── Recetas globales + su estado de asignación en este local ───
+
 export async function obtenerRecetasConEstadoLocal(local) {
   const [recetasGlobales, snapshotLocal] = await Promise.all([
     obtenerRecetasGlobales(),
@@ -102,10 +91,8 @@ export async function obtenerRecetasConEstadoLocal(local) {
   }));
 }
 
-// ─── Lo mismo, pero EN VIVO ──────────────────────────────────────────────────
-// Se suscribe a las recetas globales y a las asignaciones de ESTE local, y entrega
-// [{ receta, asignacion }] cada vez que cualquiera de las dos cambia (por ejemplo, al
-// asignar, activar o desactivar una receta), sin recargar la pantalla.
+// ─── Lo mismo, pero EN VIVO ───
+
 export function suscribirRecetasConEstadoLocal(local, callback) {
   let globales = null;
   let asignaciones = null;
@@ -118,7 +105,6 @@ export function suscribirRecetasConEstadoLocal(local, callback) {
 
   const alFallar = (err) => console.error('[recetas] No se pudo leer en vivo:', err);
 
-  // 'recetas' = la misma colección que usa RecetaControl para el recetario global.
   const unsubGlobales = onSnapshot(collection(db, 'recetas'), (snap) => {
     globales = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     emitir();
@@ -134,6 +120,7 @@ export function suscribirRecetasConEstadoLocal(local, callback) {
   };
 }
 
+// ─── Asignación de un local ───
 export async function obtenerAsignacionLocal(local, idRecetaGlobal) {
   const ref = doc(recetasColRef(local), idRecetaGlobal);
   const snap = await getDoc(ref);
@@ -141,8 +128,8 @@ export async function obtenerAsignacionLocal(local, idRecetaGlobal) {
   return { id: snap.id, ...snap.data() };
 }
 
-// ─── Guardar / actualizar asignación ────────────────────────────────────────
-// datosAsignacion: { idRecetaGlobal, precioVenta, activo, ingredientes: [{ idIngredienteGlobal, idProductoLocal }] }
+// ─── Guardar / actualizar asignación ───
+
 export async function guardarAsignacionReceta(local, datosAsignacion) {
   const errores = validarAsignacion(datosAsignacion);
   if (!esAsignacionValida(errores)) {
@@ -161,12 +148,12 @@ export async function guardarAsignacionReceta(local, datosAsignacion) {
     })),
   };
 
-  // Doc id = idRecetaGlobal → upsert: si ya existía, la actualiza; si no, la crea.
   const ref = doc(recetasColRef(local), datosAsignacion.idRecetaGlobal);
   await setDoc(ref, payload, { merge: true });
   return { id: datosAsignacion.idRecetaGlobal, ...payload };
 }
 
+// ─── Activar / desactivar receta ───
 export async function toggleActivoRecetaLocal(local, idRecetaGlobal, activo) {
   const ref = doc(recetasColRef(local), idRecetaGlobal);
   await updateDoc(ref, { activo });

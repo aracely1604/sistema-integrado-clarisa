@@ -42,10 +42,6 @@ function Login() {
     }
   };
 
-  const accederAPortalSinLogin = () => {
-    navigate('/portal');
-  };
-
   return (
     <main className="auth-page">
       <section className="auth-panel">
@@ -73,10 +69,6 @@ function Login() {
         </button>
         <button onClick={handleLogin} className="btn btn-primary btn-full">
           Entrar
-        </button>
-
-        <button type="button" className="btn btn-secondary btn-full" onClick={accederAPortalSinLogin}>
-          Acceso a portal sin login (prueba)
         </button>
 
         {toast && (

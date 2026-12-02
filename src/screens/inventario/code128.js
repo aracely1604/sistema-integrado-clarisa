@@ -1,9 +1,4 @@
-// code128.js
-//
-// Code 128 (juego B) sin dependencias, en el mismo estilo que ean13.js.
-// Se usa para los códigos internos de productos a granel: "GR-0000".
-
-// Anchos barra/espacio/barra/... de cada símbolo (valores 0–105), start B (104) y stop (106).
+// ─── Tablas de codificación ───
 const PATRONES = [
   '212222', '222122', '222221', '121223', '121322', '131222', '122213', '122312', '132212', '221213',
   '221312', '231212', '112232', '122132', '122231', '113222', '123122', '123221', '223211', '221132',
@@ -20,12 +15,12 @@ const PATRONES = [
 const START_B = 104;
 const STOP = '2331112';
 
-// true si todos los caracteres se pueden codificar en el juego B (ASCII imprimible).
+// ─── Validación ───
 export function esCode128B(texto) {
   return /^[\x20-\x7e]+$/.test(String(texto ?? ''));
 }
 
-// Cadena de módulos ('1' = barra, '0' = espacio), incluyendo start, verificador y stop.
+// ─── Módulos ───
 export function modulosCode128(texto) {
   const t = String(texto ?? '');
   if (!esCode128B(t)) throw new Error('Code 128: el texto tiene caracteres no soportados');
@@ -38,11 +33,7 @@ export function modulosCode128(texto) {
   return bits;
 }
 
-/**
- * SVG del código. Solo se usa con texto ya validado (GR-####), así que es seguro
- * insertarlo como HTML; el texto se escapa igualmente.
- * Zona en blanco de 10 módulos a cada lado, como pide el estándar.
- */
+// ─── Dibujo SVG ───
 export function svgCode128(texto, { conTexto = true } = {}) {
   const bits = modulosCode128(texto);
   const X0 = 10;

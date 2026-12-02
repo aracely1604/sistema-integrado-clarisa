@@ -1,42 +1,25 @@
-// controllers/CategoriaControl.js
-//
-// Lista de categorías de producto, guardada en Firestore como UN solo documento
-// con un campo-arreglo:
-//
-//   configuracion/categorias  →  { lista: ['Abarrotes', 'Lácteos', ...], actualizadoEn }
-//
-// Vive FUERA de "locales" (las categorías son compartidas por los 3 locales, igual
-// que el catálogo global de productos) y FUERA de la colección "productos" (si el
-// documento estuviera ahí, suscribirProductosGlobales lo leería como si fuera un producto).
-//
-// La BASE DE DATOS es la única fuente de categorías. La lista base (CATEGORIAS de
-// gestionProductosData) solo se usa para SEMBRAR el documento la primera vez que no existe
-// o está vacío (mientras tanto se muestra para que la pantalla no quede sin opciones).
-// Después, lo que se agrega o se quita en Firestore es exactamente lo que se ve.
-
 import { doc, onSnapshot, runTransaction } from 'firebase/firestore';
 import { db } from '../firebase';
 
+// ─── Constantes ───
 const COLECCION = 'configuracion';
 const DOC_ID = 'categorias';
 const LARGO_MAX = 40;
 
 const categoriasDocRef = () => doc(db, COLECCION, DOC_ID);
 
-// "Panadería " y "panaderia" se consideran la misma categoría.
+// ─── Formato y validación ───
 export function normalizarCategoria(texto) {
   return String(texto ?? '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-// Quita espacios sobrantes y deja la primera letra en mayúscula.
 export function formatearNombreCategoria(texto) {
   const t = String(texto ?? '').replace(/\s+/g, ' ').trim();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-// Devuelve el mensaje de error, o '' si el nombre es válido.
 export function validarNombreCategoria(texto) {
   const nombre = formatearNombreCategoria(texto);
   if (!nombre) return 'Escribe el nombre de la categoría';
@@ -47,7 +30,7 @@ export function validarNombreCategoria(texto) {
   return '';
 }
 
-// Une base + guardadas sin repetir (ignora mayúsculas y tildes).
+// ─── Combinación de listas ───
 export function combinarCategorias(base = [], guardadas = []) {
   const vistas = new Set();
   const resultado = [];
@@ -60,12 +43,13 @@ export function combinarCategorias(base = [], guardadas = []) {
   return resultado;
 }
 
+// ─── Lectura ───
 function leerLista(snap) {
   const lista = snap.exists() ? snap.data()?.lista : null;
   return Array.isArray(lista) ? lista : [];
 }
 
-// Crea el documento con la lista base si todavía no existe (o está vacío).
+// ─── Siembra inicial ───
 async function sembrarCategorias(base) {
   if (!base.length) return;
   await runTransaction(db, async (tx) => {
@@ -76,9 +60,7 @@ async function sembrarCategorias(base) {
   });
 }
 
-// Suscripción en vivo a configuracion/categorias.
-// `base` solo se usa como respaldo: si el documento no existe (se siembra) o si
-// Firestore falla (ej. reglas de seguridad).
+// ─── Suscripción en vivo ───
 export function suscribirCategorias(callback, base = []) {
   return onSnapshot(
     categoriasDocRef(),
@@ -86,14 +68,13 @@ export function suscribirCategorias(callback, base = []) {
       const lista = leerLista(snap);
       if (lista.length > 0) { callback(lista); return; }
       callback(combinarCategorias(base, []));
-      sembrarCategorias(base).catch(() => { /* sin permiso de escritura: se sigue mostrando la base */ });
+      sembrarCategorias(base).catch(() => {  });
     },
     () => callback(combinarCategorias(base, [])),
   );
 }
 
-// Agrega una categoría nueva y devuelve su nombre final. Si ya existía (aunque
-// esté escrita distinto), no se duplica: devuelve la existente.
+// ─── Agregar categoría ───
 export async function agregarCategoria(nombre, base = []) {
   const error = validarNombreCategoria(nombre);
   if (error) {

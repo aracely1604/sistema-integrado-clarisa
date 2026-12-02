@@ -3,13 +3,11 @@ import { productosDisponiblesParaIngrediente, calcularProduccionEstimada } from 
 import { suscribirModificacionesReceta, leerStockBase } from '../../controllers/HistorialRecetaControl';
 import { formatStock } from './gestionProductosData';
 
-// ─── Helpers de presentación ─────────────────────────────────────────────────
-
+// ─── Helpers de presentación ───
 const unidadesTxt = (n) => `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
 const inicial = (nombre) => (nombre || '?').trim().charAt(0).toUpperCase();
 
-// ─── Campo de formulario reutilizable ────────────────────────────────────────
-
+// ─── Campo de formulario reutilizable ───
 export function FormField({ label, value, onChangeText, placeholder, type = 'text', min }) {
   return (
     <div className="rec-form-group">
@@ -27,8 +25,7 @@ export function FormField({ label, value, onChangeText, placeholder, type = 'tex
   );
 }
 
-// ─── Envoltorio genérico de modal (overlay + sheet, responsive) ─────────────
-
+// ─── Envoltorio genérico de modal ───
 function ModalShell({ isDesktop, onClose, title, children, showHandle = true }) {
   return (
     <div className={`rec-modal-overlay${isDesktop ? ' desktop' : ''}`} onClick={onClose}>
@@ -44,10 +41,7 @@ function ModalShell({ isDesktop, onClose, title, children, showHandle = true }) 
   );
 }
 
-// ─── Dropdown genérico ───────────────────────────────────────────────────────
-// `titulo` (opcional) es el encabezado del selector emergente cuando no se
-// quiere mostrar `label` encima del botón.
-
+// ─── Dropdown genérico ───
 export function DropdownPicker({ label, titulo, valor, opciones, onSeleccionar, placeholder }) {
   const [visible, setVisible] = useState(false);
   return (
@@ -94,9 +88,7 @@ export function DropdownPicker({ label, titulo, valor, opciones, onSeleccionar, 
   );
 }
 
-// ─── Selector de receta global (paso 1 del flujo "Nueva receta") ───────────
-// No crea nada todavía: solo deja elegir, de las recetas del recetario
-// global que este local aún no ha asignado, cuál se va a asignar.
+// ─── Selector de receta global ───
 export function SelectorRecetaGlobal({ visible, isDesktop, recetas, busqueda, setBusqueda, onSeleccionar, onCerrar }) {
   if (!visible) return null;
 
@@ -138,10 +130,7 @@ export function SelectorRecetaGlobal({ visible, isDesktop, recetas, busqueda, se
   );
 }
 
-// ─── Formulario de asignación: producto local por ingrediente + precio ──────
-// La receta (nombre, ingredientes, cantidades, unidades) ya existe en el
-// recetario global. Acá solo se decide, ingrediente por ingrediente, qué
-// producto del inventario de este local lo representa, y el precio de venta.
+// ─── Formulario de asignación ───
 export function FormAsignacionReceta({
   visible, isDesktop, recetaGlobal, productosLocal,
   asignacion, setAsignacion, errores, onGuardar, onCerrar, guardando,
@@ -173,7 +162,6 @@ export function FormAsignacionReceta({
           unidad de medida vienen fijas desde la receta global y no se pueden modificar acá.
         </p>
 
-        {/* Se recalcula solo, en vivo, a medida que asignas productos */}
         <div className={`rec-hero compact ${heroNivel}`}>
           <div className="rec-hero-label">Producción estimada con el stock actual</div>
           <div className="rec-hero-value">
@@ -262,8 +250,7 @@ export function FormAsignacionReceta({
   );
 }
 
-// ─── Helpers del detalle ─────────────────────────────────────────────────────
-
+// ─── Helpers del detalle ───
 const money = (v) => '$' + Number(v).toLocaleString('es-CL');
 
 function stockTexto(producto) {
@@ -272,16 +259,13 @@ function stockTexto(producto) {
 }
 
 function formatFechaHistorial(fecha) {
-  // fecha llega como Firestore Timestamp (o null mientras el serverTimestamp
-  // todavía no se resuelve, justo después de crear el registro).
   if (!fecha || typeof fecha.toDate !== 'function') return 'Justo ahora';
   return fecha.toDate().toLocaleString('es-CL', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
   });
 }
 
-// ─── Tarjeta numérica editable con botón ✎ al lado (igual que en productos) ───
-
+// ─── Tarjeta numérica editable ───
 function StatEditable({ label, value, sub, editando, cambiado, draft, setDraft, onToggle }) {
   return (
     <div className={`rec-stat-card rec-stat-editable${editando ? ' editing' : ''}${cambiado ? ' changed' : ''}`}>
@@ -317,13 +301,9 @@ function StatEditable({ label, value, sub, editando, cambiado, draft, setDraft, 
   );
 }
 
-// ─── Tarjeta de un ingrediente en el detalle ────────────────────────────────
-// Muestra: cantidad requerida, equivalencia, producto del local asignado (que
-// es a la vez un selector desplegable para cambiarlo), su stock actual y una
-// barra con las unidades que alcanzan con ese stock.
-
+// ─── Tarjeta de un ingrediente en el detalle ───
 function IngredienteItem({
-  ing, nombreProducto, stockTxt, sinAsignar, posibles, maxPosibles, esLimitante,
+  ing, nombreProducto, stockTxt, sinAsignar, desactivado, nombreDesactivado, posibles, maxPosibles, esLimitante,
   cambiado, puedeEditar, abierto, opciones, onToggle, onElegir,
 }) {
   const nivel = sinAsignar ? 'none' : posibles === 0 ? 'zero' : esLimitante ? 'limit' : 'ok';
@@ -337,6 +317,7 @@ function IngredienteItem({
           <div className="rec-ing-name">
             {ing.nombre}
             {cambiado && <span className="rec-ing-tag pending">Cambio pendiente</span>}
+            {!cambiado && desactivado && <span className="rec-ing-tag pending">Producto desactivado</span>}
             {!cambiado && esLimitante && !sinAsignar && (
               <span className="rec-ing-tag">{posibles === 0 ? 'Sin stock' : 'Limita'}</span>
             )}
@@ -349,18 +330,23 @@ function IngredienteItem({
         </div>
       </div>
 
-      {/* Producto asignado = selector desplegable */}
+      {/* ─── Producto asignado ─── */}
       <button
         type="button"
-        className={`rec-ing-select${abierto ? ' open' : ''}${sinAsignar ? ' missing' : ''}`}
+        className={`rec-ing-select${abierto ? ' open' : ''}${sinAsignar ? ' missing' : ''}${desactivado ? ' desactivado' : ''}`}
         onClick={puedeEditar ? onToggle : undefined}
         disabled={!puedeEditar}
         aria-expanded={abierto}
       >
         <div className="rec-ing-select-main">
           <div className="rec-ing-select-name">
-            {sinAsignar ? 'Seleccionar producto…' : nombreProducto}
+            {sinAsignar
+              ? (desactivado ? `${nombreDesactivado || 'Producto'} · desactivado` : 'Seleccionar producto…')
+              : nombreProducto}
           </div>
+          {desactivado && (
+            <div className="rec-ing-select-stock">Asigna otro producto para completar la receta.</div>
+          )}
           {!sinAsignar && (
             <div className="rec-ing-select-stock">
               Stock actual: <strong>{stockTxt ?? '—'}</strong>
@@ -420,8 +406,7 @@ function IngredienteItem({
   );
 }
 
-// ─── Mensaje flotante de confirmación (mismo patrón que productos) ───────────
-
+// ─── Mensaje flotante de confirmación ───
 function ConfirmarCambios({ titulo, sub, filas, error, guardando, onCancelar, onConfirmar }) {
   return (
     <div
@@ -461,8 +446,7 @@ function ConfirmarCambios({ titulo, sub, filas, error, guardando, onCancelar, on
   );
 }
 
-// ─── Historial de modificaciones (precio / productos de los ingredientes) ────
-
+// ─── Historial de modificaciones ───
 const LIMITE_HISTORIAL = 5;
 
 function DetalleRow({ k, v }) {
@@ -488,8 +472,8 @@ function formatStockCambio(stock, unidad) {
 function HistorialReceta({ local, receta }) {
   const [modificaciones, setModificaciones] = useState([]);
   const [cargando, setCargando] = useState(true);
-  const [cargarTodas, setCargarTodas] = useState(false); // ¿ya se pidió el historial completo?
-  const [verTodas, setVerTodas] = useState(false);       // ¿se muestra completo o solo los últimos?
+  const [cargarTodas, setCargarTodas] = useState(false);
+  const [verTodas, setVerTodas] = useState(false);
   const [expandidoId, setExpandidoId] = useState(null);
 
   useEffect(() => {
@@ -575,25 +559,16 @@ function HistorialReceta({ local, receta }) {
   );
 }
 
-// ─── Contenido de detalle (compartido entre panel desktop y modal móvil) ────
-//
-// Edición en línea, igual que en productos:
-//  · Precio: tarjeta con ✎ → "Guardar cambios" (verde cuando hay cambios) → confirmación.
-//  · Productos de los ingredientes: se elige en el desplegable de cada tarjeta →
-//    "Confirmar cambios en la asignación" (verde) → confirmación.
-// `onGuardarCambios({ precio?, ingredientes?: [{idIngredienteGlobal, idProductoLocal}] })`
-// debe ser async y lanzar Error con un mensaje legible si falla.
-
+// ─── Contenido de detalle ───
 export function DetalleContenido({
   receta, asignacion, productosLocal, local,
   onGuardarCambios, onEditar, onToggleActiva,
 }) {
-  // Los hooks van antes de cualquier return para respetar las reglas de React.
   const [editPrecio, setEditPrecio] = useState(false);
   const [draftPrecio, setDraftPrecio] = useState('');
-  const [draftIng, setDraftIng] = useState({});        // { idIngredienteGlobal: idProductoLocal } (solo lo cambiado)
-  const [abierto, setAbierto] = useState(null);        // id del ingrediente con el desplegable abierto
-  const [confirmando, setConfirmando] = useState(null); // 'precio' | 'asignacion' | null
+  const [draftIng, setDraftIng] = useState({});
+  const [abierto, setAbierto] = useState(null);
+  const [confirmando, setConfirmando] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [errorGuardado, setErrorGuardado] = useState('');
 
@@ -601,7 +576,6 @@ export function DetalleContenido({
   const firmaAsignacion = asignacion?.ingredientes
     ?.map((a) => `${a.idIngredienteGlobal}:${a.idProductoLocal}`).join('|') ?? '';
 
-  // Al cambiar de receta (o cuando el valor guardado cambia) se descartan los borradores
   useEffect(() => {
     setEditPrecio(false);
     setDraftPrecio(precioActual);
@@ -621,8 +595,6 @@ export function DetalleContenido({
   const ingredientesBase = asignacion?.ingredientes ?? [];
   const idOriginal = (idIng) => ingredientesBase.find((a) => a.idIngredienteGlobal === idIng)?.idProductoLocal;
 
-  // Asignación "con borrador": lo guardado + los cambios todavía sin confirmar.
-  // Con ella se previsualizan las barras y la producción antes de guardar.
   const asignacionDraft = asignacion
     ? {
         ...asignacion,
@@ -639,7 +611,6 @@ export function DetalleContenido({
   const preparable = estimacion.cantidadPreparable;
   const limitante = estimacion.ingredienteLimitante;
 
-  // ¿Qué cambió realmente?
   const precioCambio = !!asignacion && editPrecio && draftPrecio.trim() !== ''
     && Number(draftPrecio) !== Number(precioActual);
   const idsCambiados = receta.ingredientes
@@ -647,7 +618,6 @@ export function DetalleContenido({
     .map((ing) => ing.id);
   const asignacionCambio = idsCambiados.length > 0;
 
-  // Una fila por ingrediente, con todo lo que la tarjeta necesita
   const filas = receta.ingredientes.map((ing) => {
     const asignado = asignacionDraft?.ingredientes?.find((a) => a.idIngredienteGlobal === ing.id);
     const producto = asignado?.idProductoLocal
@@ -659,6 +629,8 @@ export function DetalleContenido({
     const esLimitante = !sinAsignar && limitante?.idIngrediente === ing.id && preparable === posibles;
     return {
       ing, producto, sinAsignar, posibles, esLimitante,
+      desactivado: !!det?.productoDesactivado,
+      nombreDesactivado: det?.nombreProductoDesactivado ?? '',
       nombreProducto: producto?.nombre ?? '',
       stockTxt: producto ? stockTexto(producto) : null,
       cambiado: idsCambiados.includes(ing.id),
@@ -666,17 +638,16 @@ export function DetalleContenido({
   });
 
   const asignados = filas.filter((f) => !f.sinAsignar).length;
+  const nDesactivados = filas.filter((f) => f.desactivado).length;
   const maxPosibles = Math.max(1, ...filas.map((f) => f.posibles));
   const heroNivel = !asignacion ? 'none' : preparable > 0 ? 'ok' : 'zero';
 
-  // Opciones del desplegable: productos disponibles para ese ingrediente (+ el
-  // actual), cada uno con su stock y cuántas unidades alcanzarían si se elige.
   function opcionesPara(ing) {
     const disponibles = productosDisponiblesParaIngrediente(productosLocal, ing, asignacionDraft);
     const actualId = asignacionDraft.ingredientes.find((a) => a.idIngredienteGlobal === ing.id)?.idProductoLocal;
     const lista = [...disponibles];
     const actual = productosLocal.find((p) => p.id === actualId);
-    if (actual && !lista.some((p) => p.id === actual.id)) lista.unshift(actual);
+    if (actual && actual.activo !== false && !lista.some((p) => p.id === actual.id)) lista.unshift(actual);
 
     return lista.map((p) => {
       const simulada = {
@@ -696,7 +667,7 @@ export function DetalleContenido({
   function elegirProducto(ing, idProducto) {
     setDraftIng((prev) => {
       const siguiente = { ...prev };
-      if (idProducto === idOriginal(ing.id)) delete siguiente[ing.id]; // volvió al original: ya no es cambio
+      if (idProducto === idOriginal(ing.id)) delete siguiente[ing.id];
       else siguiente[ing.id] = idProducto;
       return siguiente;
     });
@@ -729,7 +700,6 @@ export function DetalleContenido({
     }
   }
 
-  // Filas del mensaje de confirmación
   const filasConfirmacion = confirmando === 'precio'
     ? [{ k: 'Precio de venta', viejo: money(precioActual), nuevo: money(draftPrecio) }]
     : [
@@ -755,7 +725,7 @@ export function DetalleContenido({
 
   return (
     <>
-      {/* Hero: cuántas unidades se pueden preparar */}
+      {/* ─── Unidades preparables ─── */}
       <div className={`rec-hero ${heroNivel}`}>
         <div className="rec-hero-label">Se pueden preparar</div>
         {asignacion ? (
@@ -768,7 +738,9 @@ export function DetalleContenido({
               {asignacionCambio
                 ? 'Vista previa con los cambios sin guardar'
                 : asignados < filas.length
-                  ? `Faltan ${filas.length - asignados} ingrediente(s) por asignar`
+                  ? (nDesactivados > 0
+                    ? `Receta incompleta: ${nDesactivados} ingrediente(s) con producto desactivado`
+                    : `Faltan ${filas.length - asignados} ingrediente(s) por asignar`)
                   : limitante && !limitante.sinAsignar
                     ? <>Limita: <strong>{limitante.nombreIngrediente}</strong></>
                     : 'Con el stock actual'}
@@ -782,7 +754,7 @@ export function DetalleContenido({
         )}
       </div>
 
-      {/* Stats: precio editable (✎) + asignados */}
+      {/* ─── Stats ─── */}
       <div className="rec-stats-grid two">
         {asignacion ? (
           <StatEditable
@@ -808,7 +780,7 @@ export function DetalleContenido({
         </div>
       </div>
 
-      {/* Guardar cambios de precio: gris sin cambios, verde con cambios */}
+      {/* ─── Guardar cambios de precio ─── */}
       {asignacion && (
         <button
           type="button"
@@ -820,7 +792,7 @@ export function DetalleContenido({
         </button>
       )}
 
-      {/* Ingredientes */}
+      {/* ─── Ingredientes ─── */}
       <div className="rec-section-head">
         <span>Ingredientes</span>
         <span>por 1 unidad</span>
@@ -842,6 +814,8 @@ export function DetalleContenido({
             nombreProducto={f.nombreProducto}
             stockTxt={f.stockTxt}
             sinAsignar={f.sinAsignar}
+            desactivado={f.desactivado}
+            nombreDesactivado={f.nombreDesactivado}
             posibles={f.posibles}
             maxPosibles={maxPosibles}
             esLimitante={f.esLimitante}
@@ -855,7 +829,7 @@ export function DetalleContenido({
         ))}
       </div>
 
-      {/* Confirmar cambios en la asignación (antes "Editar asignación") */}
+      {/* ─── Confirmar cambios en la asignación ─── */}
       {asignacion ? (
         <button
           type="button"
@@ -873,7 +847,7 @@ export function DetalleContenido({
 
       <div style={{ height: 8 }} />
 
-      {/* Switch activa / desactivada (mismo patrón que productos) */}
+      {/* ─── Switch activa / desactivada ─── */}
       {asignacion && (
         <div className="rec-info-block">
           <div className="rec-info-row">
@@ -894,7 +868,7 @@ export function DetalleContenido({
         </div>
       )}
 
-      {/* Historial de modificaciones */}
+      {/* ─── Historial de modificaciones ─── */}
       {asignacion && <HistorialReceta key={receta.id} local={local} receta={receta} />}
 
       <div style={{ height: 20 }} />
@@ -914,8 +888,7 @@ export function DetalleContenido({
   );
 }
 
-// ─── Modal: Detalle (solo se usa en layout móvil) ───────────────────────────
-
+// ─── Modal: Detalle (móvil) ───
 export function DetalleModal({
   isDesktop, visible, receta, asignacion, productosLocal, local,
   onClose, onGuardarCambios, onEditar, onToggleActiva,

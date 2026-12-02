@@ -10,22 +10,13 @@ import {
 
 export { LOCAL_POR_DEFECTO, TIPOS_TURNO };
 
-/**
-
- * @param {string} nombreLocal
- * @returns {Promise<LocalModel>}
- */
+// ─── Lectura de horario ───
 export async function obtenerHorarioLocal(nombreLocal) {
   const snap = await getDoc(localDocRef(nombreLocal));
   return LocalModel.fromFirebase(nombreLocal, snap.exists() ? snap.data() : {});
 }
 
-/**
- * Actualiza hora_inicio / hora_fin de un turno específico (Día o Noche) de un local.
- * @param {string} nombreLocal
- * @param {'turnoDia'|'turnoNoche'} tipoTurno
- * @param {{hora_inicio: string, hora_fin: string}} horario
- */
+// ─── Actualizar turno ───
 export async function actualizarTurnoLocal(nombreLocal, tipoTurno, horario) {
   if (!validarTipoTurno(tipoTurno)) {
     throw new Error(`Tipo de turno inválido: ${tipoTurno}`);
@@ -39,11 +30,7 @@ export async function actualizarTurnoLocal(nombreLocal, tipoTurno, horario) {
   }, { merge: true });
 }
 
-/**
-
- * @param {function} callback
- * @returns {function}
- */
+// ─── Suscripción en vivo ───
 export function suscribirLocales(callback) {
   return onSnapshot(localesColRef(), (snap) => {
     if (snap.empty) {

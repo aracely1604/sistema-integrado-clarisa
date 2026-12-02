@@ -1,10 +1,4 @@
 // ─── Model: Receta Global ─────────────────────────────────────────────────
-// Define la forma de los datos de una receta global y sus ingredientes,
-// junto con validaciones puras de estructura (sin Firestore, sin React).
-//
-// Una receta global es la plantilla única de ingredientes/cantidades que
-// usará todo el sistema. NO almacena precio, estado ni productos de local:
-// eso se define después, por cada local, en otra colección/entidad.
 
 // ─── Unidades de medida permitidas ──────────────────────────────────────────
 export const UNIDADES_MEDIDA_RECETA = [
@@ -32,7 +26,6 @@ export function crearIngredienteVacio() {
 }
 
 // ─── Generación de ids ──────────────────────────────────────────────────────
-// Usados por el Controller al preparar los datos antes de guardar.
 export function generarIdIngrediente() {
   return (crypto?.randomUUID?.() ?? `ing_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`);
 }
@@ -43,7 +36,6 @@ export function normalizarTexto(valor) {
 }
 
 // ─── Validación de un ingrediente individual ────────────────────────────────
-// Devuelve un objeto de errores (vacío si el ingrediente es válido).
 export function validarIngrediente(ingrediente) {
   const errores = {};
 
@@ -62,14 +54,11 @@ export function validarIngrediente(ingrediente) {
     errores.unidadMedida = 'Selecciona una unidad de medida válida';
   }
 
-  // La equivalencia es OPCIONAL: no se valida como obligatoria.
 
   return errores;
 }
 
 // ─── Validación completa de la receta ───────────────────────────────────────
-// recetasExistentes: lista de recetas ya guardadas (para chequear nombre repetido).
-// idRecetaActual: si se está editando, se excluye a sí misma de la comparación.
 export function validarReceta(receta, recetasExistentes = [], idRecetaActual = null) {
   const errores = {};
   const erroresIngredientes = [];

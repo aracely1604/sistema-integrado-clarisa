@@ -5,7 +5,7 @@ import { DIAS, HOY_IDX } from './inventarioData';
 import { getLevel, getPct, getVencLevel } from './inventarioHelpers';
 import '../../css/AlertCards.css';
 
-// ─── Stock Alert Card ─────────────────────────────────────────────────────────
+// ─── Stock Alert Card ───
 export function StockAlertCard({ item, onVerDetalle, compact = false }) {
   const level       = getLevel(item);
   const pct         = getPct(item);
@@ -54,7 +54,7 @@ export function StockAlertCard({ item, onVerDetalle, compact = false }) {
   );
 }
 
-// ─── Vencimiento Card ──────────────────────────────────────────────────────────
+// ─── Vencimiento Card ───
 export function VencimientoCard({ item, onVerDetalle, compact = false }) {
   const level      = getVencLevel(item.vence);
   const isCritical = level === 'critical';
@@ -105,7 +105,7 @@ export function VencimientoCard({ item, onVerDetalle, compact = false }) {
   );
 }
 
-// ─── Proveedor Card ────────────────────────────────────────────────────────────
+// ─── Proveedor Card ───
 export function ProveedorCard({ proveedor, onVerDetalle, compact = false }) {
   const visitaHoy = proveedor.dias.includes(HOY_IDX);
 
@@ -156,11 +156,14 @@ export function ProveedorCard({ proveedor, onVerDetalle, compact = false }) {
   );
 }
 
-// ─── Calendario semanal ────────────────────────────────────────────────────────
+// ─── Calendario semanal ───
 const DIAS_SEMANA_CAL = [
   { idx: 1, label: 'Lun' }, { idx: 2, label: 'Mar' }, { idx: 3, label: 'Mié' },
   { idx: 4, label: 'Jue' }, { idx: 5, label: 'Vie' }, { idx: 6, label: 'Sáb' }, { idx: 0, label: 'Dom' },
 ];
+
+// En modo compacto se muestran pocas iniciales por día para que la tarjeta no crezca hacia abajo.
+const MAX_CHIPS_COMPACTO = 3;
 
 export function CalendarioSemanal({ proveedores, onDiaPress, compact = false }) {
   return (
@@ -168,6 +171,8 @@ export function CalendarioSemanal({ proveedores, onDiaPress, compact = false }) 
       {DIAS_SEMANA_CAL.map(({ idx, label }) => {
         const esHoy   = idx === HOY_IDX;
         const provDia = proveedores.filter(p => p.dias.includes(idx));
+        const visibles = compact ? provDia.slice(0, MAX_CHIPS_COMPACTO) : provDia;
+        const ocultos  = provDia.slice(visibles.length);
         return (
           <button
             type="button"
@@ -182,11 +187,23 @@ export function CalendarioSemanal({ proveedores, onDiaPress, compact = false }) 
             <div className="inv-cal-body" style={{ padding: compact ? 3 : 4 }}>
               {provDia.length === 0
                 ? <div style={{ height: compact ? 16 : 20 }} />
-                : provDia.map(p => (
-                    <div key={p.id} className={`inv-cal-chip ${esHoy ? 'inv-cal-chip-hoy' : ''}`}>
-                      {p.initials}
-                    </div>
-                  ))
+                : (
+                  <>
+                    {visibles.map(p => (
+                      <div key={p.id} className={`inv-cal-chip ${esHoy ? 'inv-cal-chip-hoy' : ''}`}>
+                        {p.initials}
+                      </div>
+                    ))}
+                    {ocultos.length > 0 && (
+                      <div
+                        className={`inv-cal-chip ${esHoy ? 'inv-cal-chip-hoy' : ''}`}
+                        title={ocultos.map(p => p.nombre).join(', ')}
+                      >
+                        +{ocultos.length}
+                      </div>
+                    )}
+                  </>
+                )
               }
             </div>
           </button>
@@ -196,7 +213,7 @@ export function CalendarioSemanal({ proveedores, onDiaPress, compact = false }) 
   );
 }
 
-// ─── Producto reciente card ───────────────────────────────────────────────────
+// ─── Producto reciente card ───
 export function ProductoRecienteCard({ item }) {
   return (
     <div className="inv-prc-card">

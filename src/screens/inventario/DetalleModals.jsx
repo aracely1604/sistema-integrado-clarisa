@@ -8,6 +8,8 @@ import {
   FiChevronRight, FiUsers, FiUserPlus, FiPlusCircle, FiImage,
 } from 'react-icons/fi';
 import { Badge, LocalChip, ToggleSwitch } from './InventarioShared';
+import { EtiquetaDesactivado } from './AlertasInventarioShared';
+import AsignarProveedorEnLocalesFlujo from './AsignarProveedorEnLocalesFlujo';
 import { LOCAL_LABELS, LOCAL_COLORS, LOCALES_LIST, DIAS, DIAS_SEMANA, HOY_IDX } from './inventarioData';
 import { getLevel, getPct, getVencLevel, formatearPrecio } from './inventarioHelpers';
 import {
@@ -33,7 +35,7 @@ import { CATEGORIAS, UNIDADES_MEDIDA, convertirBaseAIngreso } from './gestionPro
 import { useCategorias } from '../../controllers/useCategorias';
 import { agregarCategoria, validarNombreCategoria, normalizarCategoria } from '../../controllers/CategoriaControl';
 import { buscarProductoExterno, descargarImagenExterna, elegirCategoriaExterna } from '../../controllers/ProductoExternoControl';
-import { esCodigoInterno, generarCodigoGranel } from '../../controllers/CodigoInternoControl'; // esCodigoInterno: códigos antiguos (EAN-13 que empiezan con 29)
+import { esCodigoInterno, generarCodigoGranel } from '../../controllers/CodigoInternoControl';
 import {
   normalizarCodigo, validarCodigoBarra, esCodigoGranel,
 } from './codigoBarraUtils';
@@ -41,7 +43,7 @@ import RegistroEnLocalesFlujo from './RegistroEnLocalesFlujo';
 import { cambiarOfertaActivaProductoLocal, registrarMermaPorVencimiento, obtenerProductoLocal } from '../../controllers/LocalProductoControl';
 import { useAuth, localesAsignados } from '../../controllers/AuthContext';
 import '../../css/DetalleModals.css';
-import '../../css/GestionProductos.css'; // marco de pantalla completa (gp-overlay, gp-topbar...)
+import '../../css/GestionProductos.css';
 
 // ─── Mensaje de éxito reutilizable (banner verde con auto-ocultado) ─────────
 function useMensajeExito(duracion = 8000) {
@@ -82,11 +84,7 @@ function MensajeExito({ texto }) {
   );
 }
 
-// ─── Selector de imagen reutilizable (productos y recetas) ─────────────────
-// archivo:   File recién elegido (aún sin subir) → se muestra su vista previa.
-// urlActual: imagen ya guardada en Storage (al editar) → se muestra si no hay archivo nuevo.
-// onChange:  recibe el File elegido, o null al descartar la selección.
-// La subida a Storage la hace el controller al guardar el formulario.
+// ─── Selector de imagen ───
 function SelectorImagen({ archivo, urlActual = '', onChange, error = '', disabled = false }) {
   const inputRef = useRef(null);
   const [preview, setPreview]       = useState('');
@@ -101,7 +99,7 @@ function SelectorImagen({ archivo, urlActual = '', onChange, error = '', disable
 
   function handleSeleccion(e) {
     const file = e.target.files?.[0];
-    e.target.value = ''; // permite volver a elegir el mismo archivo
+    e.target.value = '';
     if (!file) return;
     const mensaje = validarImagen(file);
     if (mensaje) { setErrorLocal(mensaje); return; }
@@ -169,10 +167,7 @@ function SelectorImagen({ archivo, urlActual = '', onChange, error = '', disable
   );
 }
 
-// ─── Modal detalle de stock ───────────────────────────────────────────────────
-// `item.venc` (opcional): si el producto además está vencido o por vencer, es su ítem de
-// vencimientos; con eso el modal agrega los avisos de reposición. `onVerVencimiento(venc)`
-// lleva al detalle del vencimiento (donde se elimina el stock vencido).
+// ─── Modal detalle de stock ───
 export function ModalDetalleStock({ item, onClose, onVerVencimiento }) {
   if (!item) return null;
   const level      = getLevel(item);
@@ -180,7 +175,6 @@ export function ModalDetalleStock({ item, onClose, onVerVencimiento }) {
   const isCritical = ['critical', 'out'].includes(level);
   const barColor   = isCritical ? '#E24B4A' : level === 'low' ? '#BA7517' : '#639922';
 
-  // Estado de vencimiento (si lo hay): vencido bloquea la reposición; por vencer solo recomienda.
   const venc      = item.venc ?? null;
   const vencido   = venc ? getVencLevel(venc.vence) === 'expired' : false;
   const porVencer = Boolean(venc) && !vencido;
@@ -284,7 +278,7 @@ export function ModalDetalleStock({ item, onClose, onVerVencimiento }) {
   );
 }
 
-// ─── Piezas flotantes reutilizables (se pintan en <body>, sobre cualquier modal) ──
+// ─── Piezas flotantes reutilizables ───
 const ESTILO_BOTON = {
   base: {
     flex: 1, padding: '10px 14px', borderRadius: 10, fontSize: 14, fontWeight: 600,
@@ -360,7 +354,6 @@ function FilasResumen({ filas }) {
   );
 }
 
-/** Avisos verdes arriba a la derecha (se ocultan solos; vienen de useInventarioAlertas). */
 export function AvisosFlotantes({ avisos, onDescartar }) {
   if (!avisos?.length) return null;
   return createPortal(
@@ -395,19 +388,14 @@ export function AvisosFlotantes({ avisos, onDescartar }) {
   );
 }
 
-// ─── Modal detalle de vencimiento ────────────────────────────────────────────
-// Niveles (ver getVencLevel):
-//  · warning  → permite ACTIVAR la oferta a mano, con confirmación.
-//  · critical → la oferta ya se activó sola (useInventarioAlertas); se avisa.
-//  · expired  → "Venció hace X días" + opción de eliminar el stock (merma).
+// ─── Modal detalle de vencimiento ───
 const textoDias = (n) => `${n} ${n === 1 ? 'día' : 'días'}`;
 
 export function ModalDetalleVencimiento({ item, onClose, onAviso }) {
-  const [confirmando, setConfirmando] = useState(null); // 'oferta' | 'merma' | null
+  const [confirmando, setConfirmando] = useState(null);
   const [procesando, setProcesando]   = useState(false);
   const [error, setError]             = useState('');
 
-  // Al abrir otro producto, se limpia cualquier diálogo o error del anterior.
   const idItem = item?.id;
   useEffect(() => {
     setConfirmando(null);
@@ -516,7 +504,7 @@ export function ModalDetalleVencimiento({ item, onClose, onAviso }) {
           <span style={{ color: boxColors.text }}>{mensaje}</span>
         </div>
 
-        {/* ── Oferta (solo si aún no venció) ── */}
+        {/* ─── Oferta (solo si aún no venció) ─── */}
         {!vencido && item.ofertaActiva && (
           <div className="inv-modal-infobox" style={{ marginTop: 12 }}>
             <p className="inv-modal-infotitle">Oferta activa</p>
@@ -547,7 +535,7 @@ export function ModalDetalleVencimiento({ item, onClose, onAviso }) {
           </button>
         )}
 
-        {/* ── Vencido: eliminar el stock ── */}
+        {/* ─── Vencido: eliminar el stock ─── */}
         {vencido && (
           <button
             type="button"
@@ -608,16 +596,53 @@ export function ModalDetalleVencimiento({ item, onClose, onAviso }) {
   );
 }
 
-// ─── Modal detalle de proveedor ──────────────────────────────────────────────
-// `stockSugerido` (opcional): productos EN ALERTA DE STOCK del local activo que este proveedor ya ha
-// repuesto, ya ordenados (sin stock → crítico → bajo), cada uno con `nivel` y `faltante`. Lo calcula
-// la vista de inventario con datos reales. Si no se pasa, no se muestra la sección de sugerencia.
+// ─── Modal detalle de proveedor ───
 export function ModalDetalleProveedor({ proveedor, onClose, stockSugerido, localActivo }) {
   if (!proveedor) return null;
   const visitaHoy = proveedor.dias.includes(HOY_IDX);
 
   const mostrarSugerencia = stockSugerido !== undefined;
   const stockRecomendado = stockSugerido ?? [];
+  const porReponer   = stockRecomendado.filter(i => !i.inactivo);
+  const desactivados = stockRecomendado.filter(i => i.inactivo);
+
+  const renderTarjeta = (item) => {
+    const inactivo     = !!item.inactivo;
+    const level        = item.nivel ?? getLevel(item);
+    const isCritical   = ['critical', 'out'].includes(level);
+    const accentColor  = inactivo ? '#9A9A9A' : isCritical ? '#E24B4A' : '#BA7517';
+    const bgColor      = isCritical ? '#FCEBEB' : '#FAEEDA';
+    const faltante     = item.faltante ?? Math.max(0, item.min - item.qty);
+    const badgeLabel   = level === 'out' ? 'Sin stock' : isCritical ? 'Crítico' : 'Stock bajo';
+    return (
+      <div key={item.id} className="inv-modal-recom-card" style={{ borderLeftColor: accentColor, opacity: inactivo ? 0.65 : 1 }}>
+        <span className="inv-modal-recom-icon" style={{ backgroundColor: inactivo ? 'rgba(128,128,128,.15)' : bgColor }}>
+          {isCritical ? <FiAlertTriangle size={14} color={accentColor} /> : <FiArrowDown size={14} color={accentColor} />}
+        </span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="inv-modal-row-between" style={{ marginBottom: 2 }}>
+            <span className="inv-modal-recom-nombre">
+              {item.nombre}{inactivo && <EtiquetaDesactivado />}
+            </span>
+            {!inactivo && <Badge label={badgeLabel} level={isCritical ? 'critical' : 'low'} />}
+          </div>
+          <LocalChip local={item.local} />
+          <div className="inv-modal-row-between" style={{ marginTop: 6 }}>
+            <span className="inv-modal-recom-meta">
+              Stock: <b style={{ color: accentColor }}>{item.qty} {item.unit}</b>
+            </span>
+            {inactivo ? (
+              <span className="inv-modal-recom-meta">No se repone</span>
+            ) : faltante > 0 && (
+              <span className="inv-modal-recom-sugerido" style={{ color: accentColor }}>
+                Pedir &ge; {faltante.toFixed(1)} {item.unit}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="inv-modal-overlay" onClick={onClose}>
@@ -664,51 +689,30 @@ export function ModalDetalleProveedor({ proveedor, onClose, stockSugerido, local
           {mostrarSugerencia && (
           <>
           <p className="inv-modal-label" style={{ marginBottom: 4 }}>
-            SUGERENCIA DE COMPRA · {stockRecomendado.length} PRODUCTO{stockRecomendado.length !== 1 ? 'S' : ''}
+            POR REPONER · {porReponer.length} PRODUCTO{porReponer.length !== 1 ? 'S' : ''}
           </p>
           <p style={{ fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)', margin: '0 0 10px' }}>
-            Productos con stock bajo{localActivo ? ` en ${LOCAL_LABELS[localActivo] ?? localActivo}` : ''} que este proveedor ya ha repuesto.
+            Productos activos con stock bajo{localActivo ? ` en ${LOCAL_LABELS[localActivo] ?? localActivo}` : ''} que este proveedor ya ha repuesto.
           </p>
 
-          {stockRecomendado.length === 0 ? (
+          {porReponer.length === 0 ? (
             <div className="inv-modal-recom-empty">
               <FiCheckCircle size={20} color="#639922" />
-              <span>Ningún producto de este proveedor tiene stock bajo</span>
+              <span>Ningún producto de este proveedor necesita reposición</span>
             </div>
           ) : (
-            <div className="inv-modal-recom-list">
-              {stockRecomendado.map(item => {
-                const level       = item.nivel ?? getLevel(item);
-                const isCritical  = ['critical', 'out'].includes(level);
-                const accentColor = isCritical ? '#E24B4A' : '#BA7517';
-                const bgColor     = isCritical ? '#FCEBEB' : '#FAEEDA';
-                const faltante    = item.faltante ?? Math.max(0, item.min - item.qty);
-                const badgeLabel  = level === 'out' ? 'Sin stock' : isCritical ? 'Crítico' : 'Stock bajo';
-                return (
-                  <div key={item.id} className="inv-modal-recom-card" style={{ borderLeftColor: accentColor }}>
-                    <span className="inv-modal-recom-icon" style={{ backgroundColor: bgColor }}>
-                      {isCritical ? <FiAlertTriangle size={14} color={accentColor} /> : <FiArrowDown size={14} color={accentColor} />}
-                    </span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="inv-modal-row-between" style={{ marginBottom: 2 }}>
-                        <span className="inv-modal-recom-nombre">{item.nombre}</span>
-                        <Badge label={badgeLabel} level={isCritical ? 'critical' : 'low'} />
-                      </div>
-                      <LocalChip local={item.local} />
-                      <div className="inv-modal-row-between" style={{ marginTop: 6 }}>
-                        <span className="inv-modal-recom-meta">
-                          Stock: <b style={{ color: accentColor }}>{item.qty} {item.unit}</b>
-                        </span>
-                        {faltante > 0 && (
-                          <span className="inv-modal-recom-sugerido" style={{ color: accentColor }}>
-                            Pedir &ge; {faltante.toFixed(1)} {item.unit}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="inv-modal-recom-list">{porReponer.map(renderTarjeta)}</div>
+          )}
+
+          {desactivados.length > 0 && (
+            <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid var(--c-border, rgba(128,128,128,.25))' }}>
+              <p className="inv-modal-label" style={{ marginBottom: 4 }}>
+                DESACTIVADOS · {desactivados.length} PRODUCTO{desactivados.length !== 1 ? 'S' : ''}
+              </p>
+              <p style={{ fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)', margin: '0 0 10px' }}>
+                Productos que ya no se venden o no se piden. No es necesario reponerlos.
+              </p>
+              <div className="inv-modal-recom-list">{desactivados.map(renderTarjeta)}</div>
             </div>
           )}
           </>
@@ -718,35 +722,26 @@ export function ModalDetalleProveedor({ proveedor, onClose, stockSugerido, local
     </div>
   );
 }
-// ─── Modal gestión de proveedores (nodo global) ──────────────────────────────
-// Vive en el nodo GLOBAL proveedor/{id}: nombre, empresa, teléfono. No sabe
-// nada de locales, activo ni días de visita — eso se define después, al
-// asignar el proveedor a un local puntual (ver ModalNuevoProveedor más abajo).
-// Se abre desde el sidebar/drawer, fuera del contexto de un local.
-//
-// Tiene 2 pestañas:
-//  - "Nuevo":  crea un proveedor en proveedor/{id}.
-//  - "Editar": lista TODOS los proveedores del nodo global (en vivo) y
-//              permite editar nombre/teléfono. La empresa no es editable.
+// ─── Modal gestión de proveedores (nodo global) ───
 export function ModalGestionProveedores({ visible, onClose }) {
   const FORM_INIT = { nombre: '', empresa: '', telefono: '' };
 
-  const [tab, setTab] = useState('nuevo'); // 'nuevo' | 'editar'
+  const [tab, setTab] = useState('nuevo');
   const [mensajeExito, mostrarExito, ocultarExito] = useMensajeExito();
 
-  // ── Pestaña "Nuevo" ──
+  // ─── Pestaña "Nuevo" ───
   const [form, setForm]           = useState(FORM_INIT);
   const [errors, setErrors]       = useState({});
   const [guardando, setGuardando] = useState(false);
+  const [proveedorNuevo, setProveedorNuevo] = useState(null);
 
-  // ── Pestaña "Editar" ──
+  // ─── Pestaña "Editar" ───
   const [listaGlobal, setListaGlobal]     = useState([]);
   const [proveedorEditId, setProveedorEditId] = useState(null);
   const [editForm, setEditForm]           = useState({ nombre: '', telefono: '' });
   const [editErrors, setEditErrors]       = useState({});
   const [editGuardando, setEditGuardando] = useState(false);
 
-  // Se suscribe a TODOS los proveedores globales mientras el modal esté abierto.
   useEffect(() => {
     if (!visible) return undefined;
     const cancelar = suscribirProveedoresGlobales(setListaGlobal);
@@ -768,9 +763,13 @@ export function ModalGestionProveedores({ visible, onClose }) {
     setErrors({});
     setGuardando(true);
     try {
-      await crearProveedorGlobal(form);
+      const creado = await crearProveedorGlobal(form);
+      const id = typeof creado === 'string' ? creado : creado?.id;
+      const datos = { id, nombre: form.nombre, empresa: form.empresa, telefono: form.telefono };
       setForm(FORM_INIT);
-      mostrarExito('Proveedor creado correctamente');
+      // Con el id del proveedor nuevo se continúa directo al flujo de asignación a locales.
+      if (id) setProveedorNuevo(datos);
+      else mostrarExito('Proveedor creado correctamente');
     } catch (err) {
       setErrors(err?.errores ?? { general: 'No se pudo guardar el proveedor. Intenta nuevamente.' });
     } finally {
@@ -825,6 +824,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
   if (!visible) return null;
 
   return (
+    <>
     <div className="inv-modal-overlay" onClick={handleClose}>
       <div className="inv-modal-sheet inv-modal-sheet-tall" onClick={(e) => e.stopPropagation()}>
         <div className="inv-modal-handle" />
@@ -836,12 +836,12 @@ export function ModalGestionProveedores({ visible, onClose }) {
         </div>
 
         <p className="inv-modal-hint-inline" style={{ marginBottom: 14, display: 'block' }}>
-          Datos generales del proveedor. Para asignarlo a un local y definir sus días de visita, usa "Proveedores" dentro de cada local.
+          Datos generales del proveedor. Al guardarlo podrás asignarlo a tus locales y definir sus días de visita.
         </p>
 
         <MensajeExito texto={mensajeExito} />
 
-        {/* Selector de pestaña */}
+        {/* ─── Selector de pestaña ─── */}
         <div className="inv-modal-row" style={{ gap: 8, marginBottom: 16 }}>
           <button
             type="button"
@@ -873,7 +873,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
           </button>
         </div>
 
-        {/* ── Pestaña Nuevo ── */}
+        {/* ─── Pestaña Nuevo ─── */}
         {tab === 'nuevo' && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarNuevo}>
             {errors.general && <p className="inv-modal-errortext" style={{ marginBottom: 10 }}>{errors.general}</p>}
@@ -935,7 +935,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
           </form>
         )}
 
-        {/* ── Pestaña Editar: lista ── */}
+        {/* ─── Pestaña Editar: lista ─── */}
         {tab === 'editar' && !proveedorSeleccionado && (
           <div className="inv-modal-scroll">
             {listaGlobal.length === 0 ? (
@@ -971,7 +971,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
           </div>
         )}
 
-        {/* ── Pestaña Editar: formulario del proveedor seleccionado ── */}
+        {/* ─── Pestaña Editar: formulario del proveedor seleccionado ─── */}
         {tab === 'editar' && proveedorSeleccionado && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarEdicion}>
             <button
@@ -1031,31 +1031,23 @@ export function ModalGestionProveedores({ visible, onClose }) {
         )}
       </div>
     </div>
+
+    {proveedorNuevo && (
+      <AsignarProveedorEnLocalesFlujo
+        proveedor={proveedorNuevo}
+        onTerminar={() => { setProveedorNuevo(null); mostrarExito('Proveedor creado correctamente'); }}
+      />
+    )}
+    </>
   );
 }
 
-// ─── Modal proveedores de un local (asignar existente + editar asignación) ──
-// localFijo: el local desde el que se abrió el formulario (viene del sidebar).
-// Ya NO crea proveedores nuevos ni edita nombre/empresa/telefono: esos datos
-// viven en el nodo global y se gestionan desde ModalGestionProveedores (arriba).
-// Acá solo se maneja la ASIGNACIÓN a este local puntual.
-//
-// Tiene 2 pestañas:
-//  - "Asignar": elige un proveedor del nodo global que aún no esté asignado
-//               a este local, y define sus días de visita.
-//  - "Editar":  lista los proveedores YA asignados a este local (en vivo) y
-//               permite editar solo días de visita y activar/desactivar.
-//
-// onGuardar (opcional): se sigue invocando después de asignar un proveedor,
-// por compatibilidad con quien use este modal para refrescar su propio
-// estado local; el guardado real en la BD ya ocurrió antes de llamarlo.
-// `pantallaCompleta`: en vez de la hoja flotante, se muestra como pantalla completa con el mismo
-// marco que "Gestión de productos" y "Gestión de recetas" (la usa la versión móvil).
+// ─── Modal proveedores de un local ───
 export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pantallaCompleta = false }) {
   const { colors } = useTheme();
-  const [tab, setTab] = useState('asignar'); // 'asignar' | 'editar'
+  const [tab, setTab] = useState('asignar');
 
-  // ── Pestaña "Asignar" ──
+  // ─── Pestaña "Asignar" ───
   const [disponibles, setDisponibles]           = useState([]);
   const [cargandoDisponibles, setCargandoDisponibles] = useState(false);
   const [proveedorAsignarId, setProveedorAsignarId]   = useState(null);
@@ -1063,23 +1055,19 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
   const [erroresAsignar, setErroresAsignar]     = useState({});
   const [guardandoAsignar, setGuardandoAsignar] = useState(false);
 
-  // ── Pestaña "Editar" ──
+  // ─── Pestaña "Editar" ───
   const [listaProveedores, setListaProveedores] = useState([]);
   const [proveedorEditId, setProveedorEditId]   = useState(null);
   const [editForm, setEditForm]     = useState({ dias: [] });
   const [editErrors, setEditErrors] = useState({});
   const [editGuardando, setEditGuardando] = useState(false);
 
-  // Se suscribe a los proveedores YA asignados a este local mientras el modal
-  // esté abierto, así la lista de "Editar" siempre refleja lo que hay en la BD.
   useEffect(() => {
     if (!visible || !localFijo) return undefined;
     const cancelar = suscribirProveedoresPorLocal(localFijo, setListaProveedores);
     return cancelar;
   }, [visible, localFijo]);
 
-  // Carga (una vez, al entrar a la pestaña "Asignar") los proveedores
-  // globales que todavía no están asignados a este local.
   useEffect(() => {
     if (!visible || !localFijo || tab !== 'asignar' || proveedorAsignarId) return undefined;
     let cancelado = false;
@@ -1177,7 +1165,6 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
     try {
       await cambiarEstadoProveedor(localFijo, p.id, !p.activo);
     } catch {
-      // Silencioso: la suscripción en vivo corrige la UI si la escritura falla.
     }
   }
 
@@ -1198,10 +1185,9 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
 
   const col = LOCAL_COLORS[localFijo] || { bg: '#F8F9FA', text: '#7F8C8D' };
 
-  // Contenido compartido por las dos presentaciones (hoja flotante / pantalla completa).
   const cuerpo = (
     <>
-        {/* Selector de pestaña */}
+        {/* ─── Selector de pestaña ─── */}
         <div className="inv-modal-row" style={{ gap: 8, marginBottom: 16 }}>
           <button
             type="button"
@@ -1233,7 +1219,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
           </button>
         </div>
 
-        {/* ── Pestaña Asignar: elegir proveedor ── */}
+        {/* ─── Pestaña Asignar: elegir proveedor ─── */}
         {tab === 'asignar' && !proveedorParaAsignar && (
           <div className="inv-modal-scroll">
             {cargandoDisponibles ? (
@@ -1273,7 +1259,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
           </div>
         )}
 
-        {/* ── Pestaña Asignar: días de visita del proveedor elegido ── */}
+        {/* ─── Pestaña Asignar: días de visita ─── */}
         {tab === 'asignar' && proveedorParaAsignar && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarAsignacion}>
             <button
@@ -1324,7 +1310,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
           </form>
         )}
 
-        {/* ── Pestaña Editar: lista ── */}
+        {/* ─── Pestaña Editar: lista ─── */}
         {tab === 'editar' && !proveedorSeleccionado && (
           <div className="inv-modal-scroll">
             {listaProveedores.length === 0 ? (
@@ -1363,7 +1349,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
           </div>
         )}
 
-        {/* ── Pestaña Editar: formulario del proveedor seleccionado ── */}
+        {/* ─── Pestaña Editar: formulario del proveedor seleccionado ─── */}
         {tab === 'editar' && proveedorSeleccionado && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarEdicion}>
             <button
@@ -1431,7 +1417,6 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
     </>
   );
 
-  // Pantalla completa: mismo marco (barra superior + botón ✕) que Gestión de productos / recetas.
   if (pantallaCompleta) {
     const themeVars = {
       '--gp-bg': colors.bg,
@@ -1494,26 +1479,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
   );
 }
 
-// ─── Modal: Registrar producto (nodo global) ────────────────────────────────
-// Datos base del producto, compartidos por los 3 locales (comida rápida,
-// cafetería y almacén): nombre, categoría, código de barras y unidad de
-// medida. NO incluye estado activo/inactivo ni se asigna a ningún local
-// automáticamente — eso se define después, al registrar el producto DENTRO
-// de un local puntual (ver LocalProductoControl / GestionProductosForms).
-//
-// Tiene 2 pestañas (mismo diseño que ModalGestionProveedores):
-//  - "Nuevo":  crea un producto (flujo en 2 pasos, ver abajo).
-//  - "Editar": lista TODOS los productos globales (en vivo); al tocar uno se
-//              despliega el formulario. Solo se editan nombre y categoría;
-//              el código de barras y la unidad de medida quedan bloqueados.
-//
-// Flujo de la pestaña "Nuevo", en 2 pasos:
-//  1) "codigo": se lee el código con la pistola (a integrar más adelante)
-//     o se ingresa manualmente, y se verifica si ya existe en el nodo
-//     global antes de seguir.
-//  2) "formulario": si el código no existe, se completan los datos base
-//     y se guarda el producto.
-// ─── "Otra categoría": crea una categoría nueva (sin números) y la selecciona ──
+// ─── Nueva categoría ───
 function NuevaCategoria({ onCreada, disabled = false, sugerencia = null }) {
   const [abierto, setAbierto]     = useState(false);
   const [desdeSugerencia, setDesdeSugerencia] = useState(false);
@@ -1521,7 +1487,6 @@ function NuevaCategoria({ onCreada, disabled = false, sugerencia = null }) {
   const [error, setError]         = useState('');
   const [guardando, setGuardando] = useState(false);
 
-  // Si el escaneo trae una categoría que no existe en el sistema, se abre sola con el nombre escrito.
   useEffect(() => {
     if (!sugerencia?.texto) return;
     setTexto(sugerencia.texto.replace(/\p{N}/gu, ''));
@@ -1583,10 +1548,9 @@ function NuevaCategoria({ onCreada, disabled = false, sugerencia = null }) {
           maxLength={40}
           placeholder="Nombre de la nueva categoría"
           value={texto}
-          // No deja escribir números (ni pegarlos)
           onChange={(e) => { setTexto(e.target.value.replace(/\p{N}/gu, '')); setError(''); }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); agregar(); }   // evita enviar el formulario
+            if (e.key === 'Enter') { e.preventDefault(); agregar(); }
             if (e.key === 'Escape') { e.stopPropagation(); cerrar(); }
           }}
         />
@@ -1614,44 +1578,38 @@ function NuevaCategoria({ onCreada, disabled = false, sugerencia = null }) {
   );
 }
 
-// onAbrirInventario({ local, accion: 'registrar', codigo }): lo usa el aviso de "código ya registrado"
-// para llevar al inventario del local con el formulario de asignar producto abierto y el código escrito.
+// ─── Modal: Registrar producto (nodo global) ───
 export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onAbrirInventario }) {
   const FORM_INIT = { nombre: '', categoria: '', codigoBarra: '', unidadMedida: '' };
   const categorias = useCategorias(CATEGORIAS);
 
-  const [tab, setTab] = useState('nuevo'); // 'nuevo' | 'editar'
+  const [tab, setTab] = useState('nuevo');
   const [mensajeExito, mostrarExito, ocultarExito] = useMensajeExito();
 
-  const [paso, setPaso]                       = useState('codigo'); // 'codigo' | 'formulario'
+  const [paso, setPaso]                       = useState('codigo');
   const [codigoInput, setCodigoInput]         = useState('');
   const [verificando, setVerificando]         = useState(false);
-  const [modoGranel, setModoGranel]           = useState(false);  // producto a granel: el código GR-#### se asigna al guardar
-  const [productoCreado, setProductoCreado]   = useState(null);   // dispara el flujo "creado → locales → formularios"
-  const [categoriaPropuesta, setCategoriaPropuesta] = useState(null); // { texto, id } → abre "Otra categoría"
-  const [imagenExterna, setImagenExterna]   = useState(null);          // File sugerido por Open Food Facts
-  const consultaRef = useRef(0);                                         // descarta imágenes de consultas viejas
+  const [modoGranel, setModoGranel]           = useState(false);
+  const [productoCreado, setProductoCreado]   = useState(null);
+  const [categoriaPropuesta, setCategoriaPropuesta] = useState(null);
+  const [imagenExterna, setImagenExterna]   = useState(null);
+  const consultaRef = useRef(0);
   const [errorCodigo, setErrorCodigo]         = useState('');
   const [productoExistente, setProductoExistente] = useState(null);
-  // Estado del producto existente en cada local del usuario: { [local]: true (asignado) | false (sin asignar) }.
-  // null = todavía cargando; {} = no se pudo consultar (se muestra solo el aviso, sin acciones).
   const [estadosLocales, setEstadosLocales] = useState(null);
   const estadosReqRef = useRef(0);
-  // Resultado de la búsqueda externa: { tipo: 'encontrado'|'noEncontrado'|'error', fuente, faltantes: [...] }
   const [avisoBusqueda, setAvisoBusqueda] = useState(null);
 
   const [form, setForm]           = useState(FORM_INIT);
   const [errors, setErrors]       = useState({});
   const [guardando, setGuardando] = useState(false);
 
-  // Locales sobre los que este usuario puede actuar: el administrador tiene los 3; el resto, los asignados
-  // (cajero: uno; supervisor: uno o más).
   const { usuario } = useAuth();
-  const localesUsuario = usuario?.rol === 'admi'
+  const localesUsuario = usuario?.rol === 'admin'
     ? LOCALES_LIST
     : LOCALES_LIST.filter((l) => localesAsignados(usuario?.localAsignado || usuario?.local).includes(l));
 
-  // ── Pestaña "Editar" ──
+  // ─── Pestaña "Editar" ───
   const [listaGlobal, setListaGlobal]         = useState([]);
   const [productoEditId, setProductoEditId]   = useState(null);
   const [editForm, setEditForm]               = useState({ nombre: '', categoria: CATEGORIAS[0] });
@@ -1661,11 +1619,9 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
   const codigoInputRef   = useRef(null);
   const busquedaInputRef = useRef(null);
 
-  // Imágenes elegidas (File) todavía sin subir; se suben al guardar.
   const [imagenNueva, setImagenNueva] = useState(null);
   const [editImagen, setEditImagen]   = useState(null);
 
-  // Se suscribe a TODOS los productos globales mientras el modal esté abierto.
   useEffect(() => {
     if (!visible) return undefined;
     const cancelar = suscribirProductosGlobales(setListaGlobal);
@@ -1680,7 +1636,6 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     : productosOrdenados;
   const productoSeleccionado = listaGlobal.find(p => p.id === productoEditId) ?? null;
 
-  // Acepta dígitos (códigos comerciales) o el formato interno GR-#### (productos a granel)
   const limpiarCodigo = normalizarCodigo;
 
   function handleClose() {
@@ -1704,8 +1659,6 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     onClose();
   }
 
-  // Los botones "Escanear código de barras" solo dejan el foco en el campo de código;
-  // la lectura real la hace <BarcodeScanner> (pistola tipo teclado, termina con Enter).
   function handleEscanearBusqueda() {
     busquedaInputRef.current?.focus();
   }
@@ -1714,9 +1667,6 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     codigoInputRef.current?.focus();
   }
 
-  // Lectura de la pistola según la pestaña/paso visible:
-  //  · Registrar → paso "código": escribe el código y verifica automáticamente
-  //  · Editar → lista: escribe el código en el filtro de búsqueda
   function handleScan(codigoLeido) {
     const codigo = limpiarCodigo(codigoLeido);
     if (!codigo) return;
@@ -1733,9 +1683,6 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     || (tab === 'editar' && !productoSeleccionado && productosOrdenados.length > 0)
   );
 
-  // Producto a granel / sin código de barras (kg, lt o unidad). Se salta la verificación y se va
-  // directo al formulario; el código Code 128 "GR-0000" se asigna al guardar (así no se
-  // gastan números si el usuario cancela).
   function handleRegistrarGranel() {
     setErrorCodigo('');
     setProductoExistente(null);
@@ -1753,9 +1700,6 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     verificarCodigo(codigoInput);
   }
 
-  // Misma lógica que antes del botón "Verificar código", pero recibe el código
-  // explícito (el estado aún no se actualizó cuando llega un escaneo).
-  // ¿En cuáles de los locales del usuario ya está asignado este producto global?
   async function cargarEstadosLocales(existente) {
     const reqId = ++estadosReqRef.current;
     try {
@@ -1768,7 +1712,6 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     }
   }
 
-  // Cierra este modal y abre el inventario del local con el formulario pedido y el código ya escrito.
   function irAlInventario(local, accion) {
     const codigo = productoExistente?.codigoBarra ?? codigoInput;
     handleClose();
@@ -1781,7 +1724,6 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     setProductoExistente(null);
     estadosReqRef.current += 1;
     setEstadosLocales(null);
-    // 1) ¿Es un código válido? (formato y dígito verificador)
     const validacion = validarCodigoBarra(codigo);
     if (!validacion.valido) {
       setErrorCodigo(validacion.motivo);
@@ -1789,26 +1731,19 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     }
     setVerificando(true);
     try {
-      // 2) ¿Ya existe?
       const existente = await obtenerProductoPorCodigoBarra(codigo);
       if (existente) {
         setProductoExistente(existente);
-        await cargarEstadosLocales(existente);   // resumen por local (asignado / sin asignar)
+        await cargarEstadosLocales(existente);
         return;
       }
-      // Los códigos GR-#### los asigna el sistema al registrar un producto a granel.
       if (validacion.granel) {
         setErrorCodigo('Los códigos GR-0000 los asigna el sistema. Usa “Registrar producto a granel” para crear uno nuevo.');
         return;
       }
-      // 3) Válido y no existe → recién ahora se pasa al formulario.
       setModoGranel(false);
-      // No está en el catálogo: se intenta autocompletar desde Open Food Facts.
-      // Lo que no se encuentre queda en blanco, con un aviso, para ingresarlo a mano.
       const interno = esCodigoInterno(codigo);
       const { datos, fallo } = interno ? { datos: null, fallo: false } : await buscarProductoExterno(codigo);
-      // Categoría: 1) igual a una existente en la BD, 2) mapeada a una existente,
-      // 3) si no existe en el sistema, se propone crearla (se abre "Otra categoría" ya escrita).
       let categoriaElegida = '';
       let propuesta = null;
       if (datos) {
@@ -1827,7 +1762,6 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
       const faltantes = ['nombre', 'categoria', 'unidadMedida']
         .filter((campo) => !nuevoForm[campo] && !(campo === 'categoria' && propuesta));
       setForm(prev => ({ ...prev, ...nuevoForm }));
-      // El nombre sugerido por Open Food Facts puede traer símbolos: se avisa para corregirlo
       const errorNombreSugerido = nuevoForm.nombre ? validarNombreProducto(nuevoForm.nombre) : '';
       setErrors(errorNombreSugerido ? { nombre: errorNombreSugerido } : {});
       setCategoriaPropuesta(propuesta);
@@ -1838,13 +1772,12 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
         fuente: datos?.fuente,
         faltantes,
       });
-      // La foto se descarga en segundo plano: el formulario no espera por ella.
       const idConsulta = ++consultaRef.current;
       if (datos?.imagenUrl) {
         descargarImagenExterna(datos.imagenUrl).then((archivo) => {
           if (!archivo || idConsulta !== consultaRef.current || validarImagen(archivo)) return;
           setImagenExterna(archivo);
-          setImagenNueva((actual) => actual ?? archivo);   // no pisa una imagen que el usuario ya eligió
+          setImagenNueva((actual) => actual ?? archivo);
         });
       }
       setPaso('formulario');
@@ -1871,14 +1804,11 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     try {
       let datos = form;
       if (modoGranel) {
-        // Se valida todo ANTES de pedir el código, para no gastar un número GR si hay errores
         validarProducto({ ...form, codigoBarra: 'GR-0000' });
-        // Contador en Firestore (transacción): dos personas nunca reciben el mismo GR-####
         const codigo = await generarCodigoGranel();
         datos = { ...form, codigoBarra: codigo };
       }
       const creado = await crearProductoGlobal(datos, imagenNueva);
-      // El flujo posterior necesita el id del producto: si el controller no lo devuelve, se busca por código
       const completo = creado?.id ? creado : await obtenerProductoPorCodigoBarra(datos.codigoBarra);
       onGuardado?.(completo);
       setProductoCreado({
@@ -1902,7 +1832,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     }
   }
 
-  // ───────────────────────── Editar ─────────────────────────
+  // ─── Editar ───
   function handleSeleccionarProducto(p) {
     setProductoEditId(p.id);
     setEditForm({ nombre: p.nombre, categoria: p.categoria || CATEGORIAS[0] });
@@ -1922,8 +1852,6 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     setEditErrors({});
     setEditGuardando(true);
     try {
-      // El controller valida el producto completo: se reenvían sin cambios
-      // el código de barras y la unidad de medida (no editables).
       await actualizarProductoGlobal(productoSeleccionado.id, {
         nombre:       editForm.nombre,
         categoria:    editForm.categoria,
@@ -1984,7 +1912,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
 
         <MensajeExito texto={mensajeExito} />
 
-        {/* Selector de pestaña */}
+        {/* ─── Selector de pestaña ─── */}
         <div className="inv-modal-row" style={{ gap: 8, marginBottom: 16 }}>
           <button type="button" onClick={() => handleCambiarTab('nuevo')} className="inv-modal-btn" style={estiloTab(tab === 'nuevo')}>
             <FiPlusCircle size={14} /> Nuevo
@@ -1994,7 +1922,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
           </button>
         </div>
 
-        {/* ── Paso 1: verificar código de barras ── */}
+        {/* ─── Paso 1: verificar código de barras ─── */}
         {tab === 'nuevo' && paso === 'codigo' && (
           <form className="inv-modal-scroll" onSubmit={handleVerificar}>
             <button
@@ -2078,7 +2006,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                   </p>
                 )}
 
-                {/* Un solo local (cajero, o supervisor con uno): estado en su local y, si falta, botón para asignarlo */}
+                {/* ─── Un solo local ─── */}
                 {onAbrirInventario && localesUsuario.length === 1 && estadosLocales
                   && localesUsuario[0] in estadosLocales && (() => {
                   const local = localesUsuario[0];
@@ -2103,7 +2031,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                   );
                 })()}
 
-                {/* Varios locales (supervisor con más de uno, o administrador): estado por local y "Asignar" donde falte */}
+                {/* ─── Varios locales ─── */}
                 {onAbrirInventario && localesUsuario.length > 1 && estadosLocales
                   && Object.keys(estadosLocales).length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -2149,7 +2077,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
           </form>
         )}
 
-        {/* ── Paso 2: formulario de datos del producto ── */}
+        {/* ─── Paso 2: formulario de datos del producto ─── */}
         {tab === 'nuevo' && paso === 'formulario' && (
           <form className="inv-modal-scroll" onSubmit={handleGuardar}>
             <button
@@ -2327,7 +2255,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
           </form>
         )}
 
-        {/* ── Pestaña Editar: lista ── */}
+        {/* ─── Pestaña Editar: lista ─── */}
         {tab === 'editar' && !productoSeleccionado && (
           <div className="inv-modal-scroll">
             {productosOrdenados.length > 0 && (
@@ -2405,7 +2333,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
           </div>
         )}
 
-        {/* ── Pestaña Editar: formulario del producto seleccionado ── */}
+        {/* ─── Pestaña Editar: formulario del producto seleccionado ─── */}
         {tab === 'editar' && productoSeleccionado && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarEdicion}>
             <button
@@ -2499,7 +2427,6 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
       </div>
     </div>
 
-    {/* Producto creado → selección de locales → un formulario por local */}
     {productoCreado && (
       <RegistroEnLocalesFlujo producto={productoCreado} onTerminar={() => setProductoCreado(null)} />
     )}
@@ -2507,19 +2434,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
   );
 }
 
-// ─── Modal: Gestión de recetas globales (nodo global) ───────────────────────
-// Plantilla única de ingredientes/cantidades, compartida por todo el sistema.
-// NO almacena precio, estado ni productos de local: eso lo define después
-// cada local por separado. Las cantidades acá son la fuente de verdad que
-// se usará para descontar inventario automáticamente al vender.
-//
-// Tiene 2 pestañas (mismo diseño que ModalGestionProveedores):
-//  - "Nueva":  crea una receta global.
-//  - "Editar": lista las recetas registradas; al tocar una se despliega el
-//              formulario de edición. Solo se pueden modificar el nombre de
-//              la receta y, por ingrediente, la cantidad y la equivalencia.
-
-// Solo dígitos y un único separador decimal (acepta coma o punto).
+// ─── Modal: Gestión de recetas globales (nodo global) ───
 function limpiarCantidad(valor) {
   const soloNumeros = valor.replace(',', '.').replace(/[^0-9.]/g, '');
   const [entero, ...resto] = soloNumeros.split('.');
@@ -2531,24 +2446,23 @@ const EDIT_FORM_INIT = { nombre: '', ingredientes: [] };
 export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
   const FORM_INIT = { nombre: '', ingredientes: [crearIngredienteVacio()] };
 
-  const [tab, setTab] = useState('nuevo'); // 'nuevo' | 'editar'
+  const [tab, setTab] = useState('nuevo');
   const [mensajeExito, mostrarExito, ocultarExito] = useMensajeExito();
   const [recetasExistentes, setRecetasExistentes] = useState([]);
 
-  // ── Pestaña "Nueva" ──
+  // ─── Pestaña "Nueva" ───
   const [form, setForm]           = useState(FORM_INIT);
   const [errors, setErrors]       = useState({});
   const [guardando, setGuardando] = useState(false);
   const [confirmarCreacion, setConfirmarCreacion] = useState(false);
 
-  // ── Pestaña "Editar" ──
+  // ─── Pestaña "Editar" ───
   const [recetaEditId, setRecetaEditId]   = useState(null);
   const [editForm, setEditForm]           = useState(EDIT_FORM_INIT);
   const [editErrors, setEditErrors]       = useState({});
   const [editGuardando, setEditGuardando] = useState(false);
   const [busquedaNombre, setBusquedaNombre] = useState('');
 
-  // Imágenes elegidas (File) todavía sin subir; se suben al guardar.
   const [imagenNueva, setImagenNueva] = useState(null);
   const [editImagen, setEditImagen]   = useState(null);
 
@@ -2572,7 +2486,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
     : recetasOrdenadas;
   const recetaSeleccionada = recetasExistentes.find(r => r.id === recetaEditId) ?? null;
 
-  // ───────────────────────── Nueva ─────────────────────────
+  // ─── Nueva ───
   function handleNombreChange(valor) {
     setForm(prev => ({ ...prev, nombre: valor }));
     setErrors(prev => ({ ...prev, nombre: undefined }));
@@ -2602,8 +2516,6 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
     }));
   }
 
-  // Paso 1: valida el formulario. Si está todo bien, pide confirmación
-  // antes de crear (después no se podrán agregar ni quitar ingredientes).
   function handleGuardar(e) {
     e.preventDefault();
     setErrors({});
@@ -2617,7 +2529,6 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
     setConfirmarCreacion(true);
   }
 
-  // Paso 2: el usuario confirmó; recién ahí se crea la receta.
   async function handleConfirmarCreacion() {
     setConfirmarCreacion(false);
     setErrors({});
@@ -2636,7 +2547,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
     }
   }
 
-  // ───────────────────────── Editar ─────────────────────────
+  // ─── Editar ───
   function handleSeleccionarReceta(receta) {
     setRecetaEditId(receta.id);
     setEditForm({
@@ -2698,7 +2609,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
     }
   }
 
-  // ───────────────────────── Navegación ─────────────────────────
+  // ─── Navegación ───
   function handleClose() {
     setTab('nuevo');
     setForm(FORM_INIT);
@@ -2754,7 +2665,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
 
         <MensajeExito texto={mensajeExito} />
 
-        {/* Selector de pestaña */}
+        {/* ─── Selector de pestaña ─── */}
         <div className="inv-modal-row" style={{ gap: 8, marginBottom: 16 }}>
           <button
             type="button"
@@ -2774,7 +2685,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
           </button>
         </div>
 
-        {/* ── Pestaña Nueva ── */}
+        {/* ─── Pestaña Nueva ─── */}
         {tab === 'nuevo' && (
           <form className="inv-modal-scroll" onSubmit={handleGuardar}>
             {errors.general && <p className="inv-modal-errortext" style={{ marginBottom: 10 }}>{errors.general}</p>}
@@ -2918,7 +2829,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
           </form>
         )}
 
-        {/* ── Pestaña Editar: lista ── */}
+        {/* ─── Pestaña Editar: lista ─── */}
         {tab === 'editar' && !recetaSeleccionada && (
           <div className="inv-modal-scroll">
             {recetasOrdenadas.length > 0 && (
@@ -2978,7 +2889,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
           </div>
         )}
 
-        {/* ── Pestaña Editar: formulario de la receta seleccionada ── */}
+        {/* ─── Pestaña Editar: formulario de la receta seleccionada ─── */}
         {tab === 'editar' && recetaSeleccionada && (
           <form className="inv-modal-scroll" onSubmit={handleGuardarEdicion}>
             <button
@@ -3094,7 +3005,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
         )}
       </div>
 
-      {/* ── Confirmación antes de crear la receta ── */}
+      {/* ─── Confirmación antes de crear la receta ─── */}
       {confirmarCreacion && (
         <div
           onClick={(e) => { e.stopPropagation(); setConfirmarCreacion(false); }}

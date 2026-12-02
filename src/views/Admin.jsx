@@ -63,8 +63,9 @@ const formatearPeriodo = (fecha, periodo) => {
 };
 
 const clavePeriodo = (fecha, periodo) => {
-  if (periodo === 'semanal') return obtenerInicioSemana(fecha).toISOString().slice(0, 10);
-  return fecha.toISOString().slice(0, 10);
+  const claveFecha = fechaClaveChile(fecha);
+  if (periodo === 'semanal') return fechaClaveChile(obtenerInicioSemana(new Date(`${claveFecha}T12:00:00`)));
+  return claveFecha;
 };
 
 const obtenerMonto = (venta) => Number(venta.total || venta.monto || venta.valor || 0);
@@ -98,7 +99,7 @@ const unirCajas = (localesGuardados, remotas) => {
   return [...mapa.values()];
 };
 
-const prepararSeries = (ventas, periodo) => {
+const prepararSeries = (ventas, periodo, desde = '', hasta = '') => {
   const grupos = new Map();
 
   ventas.forEach((venta) => {
@@ -121,10 +122,17 @@ const prepararSeries = (ventas, periodo) => {
     grupos.set(clave, actual);
   });
 
-  return [...grupos.values()].sort((a, b) => a.clave.localeCompare(b.clave)).slice(-8);
+  if (periodo !== 'diario' || !desde || !hasta) return [...grupos.values()].sort((a, b) => a.clave.localeCompare(b.clave)).slice(-8);
+  const serie = [];
+  for (const cursor = new Date(`${desde}T12:00:00`); cursor <= new Date(`${hasta}T12:00:00`); cursor.setDate(cursor.getDate() + 1)) {
+    const clave = fechaClaveChile(cursor);
+    const fecha = new Date(`${clave}T12:00:00`);
+    serie.push(grupos.get(clave) || { clave, fecha, etiqueta: formatearPeriodo(fecha, periodo), almacen: 0, cafeteria: 0, comidaRapida: 0, total: 0 });
+  }
+  return serie;
 };
 
-const prepararSeriesMetodosPago = (ventas, periodo) => {
+const prepararSeriesMetodosPago = (ventas, periodo, desde = '', hasta = '') => {
   const grupos = new Map();
 
   ventas.forEach((venta) => {
@@ -146,7 +154,14 @@ const prepararSeriesMetodosPago = (ventas, periodo) => {
     grupos.set(clave, actual);
   });
 
-  return [...grupos.values()].sort((a, b) => a.clave.localeCompare(b.clave)).slice(-8);
+  if (periodo !== 'diario' || !desde || !hasta) return [...grupos.values()].sort((a, b) => a.clave.localeCompare(b.clave)).slice(-8);
+  const serie = [];
+  for (const cursor = new Date(`${desde}T12:00:00`); cursor <= new Date(`${hasta}T12:00:00`); cursor.setDate(cursor.getDate() + 1)) {
+    const clave = fechaClaveChile(cursor);
+    const fecha = new Date(`${clave}T12:00:00`);
+    serie.push(grupos.get(clave) || { clave, fecha, etiqueta: formatearPeriodo(fecha, periodo), debito: 0, efectivo: 0, transferencia: 0, junaeb: 0, pluxe: 0 });
+  }
+  return serie;
 };
 
 const fechaClaveChile = (valor) => {
@@ -162,8 +177,8 @@ const coincidePeriodoReporte = (valorFecha, { periodo, fecha, mes, anio }) => {
   if (periodo === 'anual') return !anio || Number(clave.slice(0, 4)) === Number(anio);
   if (periodo === 'semanal') {
     if (!fecha) return true;
-    return obtenerInicioSemana(new Date(`${clave}T12:00:00`)).toISOString().slice(0, 10)
-      === obtenerInicioSemana(new Date(`${fecha}T12:00:00`)).toISOString().slice(0, 10);
+    return fechaClaveChile(obtenerInicioSemana(new Date(`${clave}T12:00:00`)))
+      === fechaClaveChile(obtenerInicioSemana(new Date(`${fecha}T12:00:00`)));
   }
   return !fecha || clave === fecha;
 };
@@ -173,14 +188,13 @@ const prepararSerieAutoconsumosDiarios = (registros, desde = '', hasta = '') => 
   const hoy = fechaClaveChile(new Date());
   const fechaFin = new Date(`${hasta || hoy}T12:00:00`);
   const ultimoDiaVisible = Number.isNaN(fechaFin.getTime()) ? new Date(`${hoy}T12:00:00`) : fechaFin;
-  const fechaInicioUltimosOcho = new Date(ultimoDiaVisible);
-  fechaInicioUltimosOcho.setDate(fechaInicioUltimosOcho.getDate() - 7);
-  const fechaSolicitadaInicio = desde ? new Date(`${desde}T12:00:00`) : fechaInicioUltimosOcho;
-  const primerDiaVisible = fechaSolicitadaInicio > fechaInicioUltimosOcho ? fechaSolicitadaInicio : fechaInicioUltimosOcho;
+  const fechaInicio = new Date(`${desde || hoy}T12:00:00`);
+  if (!desde) fechaInicio.setDate(fechaInicio.getDate() - 6);
+  const primerDiaVisible = Number.isNaN(fechaInicio.getTime()) ? new Date(`${hoy}T12:00:00`) : fechaInicio;
 
   registros.forEach((registro) => {
     const clave = fechaClaveChile(registro.fecha || registro.createdAt || registro.date || registro.dia);
-    if (!clave || clave < fechaClaveChile(primerDiaVisible) || clave > fechaClaveChile(ultimoDiaVisible) || (desde && clave < desde)) return;
+    if (!clave || clave < fechaClaveChile(primerDiaVisible) || clave > fechaClaveChile(ultimoDiaVisible)) return;
     const fecha = new Date(`${clave}T12:00:00`);
     const actual = grupos.get(clave) || { clave, etiqueta: fecha.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit' }), total: 0 };
     actual.total += Number(registro.total || 0);
@@ -287,6 +301,22 @@ function Admin({ notify = () => {} }) {
   const [fechaInicioGrafico, setFechaInicioGrafico] = useState('');
   const [fechaFinGrafico, setFechaFinGrafico] = useState('');
   const [trabajadorConsumo, setTrabajadorConsumo] = useState(null);
+
+  const cambiarPeriodoReporte = (nuevoPeriodo) => {
+    setReportePeriodo(nuevoPeriodo);
+    setFechaReporte('');
+    setMesReporte('');
+    setAnioReporte(String(ahora.getFullYear()));
+  };
+  const restablecerFechasGrafico = () => {
+    setFechaInicioGrafico('');
+    setFechaFinGrafico('');
+  };
+
+  const fechaFinGraficoEfectiva = fechaFinGrafico || fechaClaveChile(ahora);
+  const inicioPredeterminadoGrafico = new Date(`${fechaFinGraficoEfectiva}T12:00:00`);
+  inicioPredeterminadoGrafico.setDate(inicioPredeterminadoGrafico.getDate() - 6);
+  const fechaInicioGraficoEfectiva = fechaInicioGrafico || fechaClaveChile(inicioPredeterminadoGrafico);
 
   const buscarFirmaRegistro = (registro, firmas = firmasAutoconsumo) => firmas.find((firma) => {
     if (String(firma.trabajadorId) !== String(registro.trabajadorId) || !firma.aceptada || !firma.firmaDigital) return false;
@@ -449,15 +479,15 @@ function Admin({ notify = () => {} }) {
   })).filter((venta) => esAdminGlobal || idsLocalesPermitidos.includes(venta.localNormalizado));
   const ventasRangoGrafico = ventasNormalizadas.filter((venta) => {
     const fecha = fechaClaveChile(venta.fecha || venta.createdAt || venta.date || venta.dia);
-    return (!fechaInicioGrafico || fecha >= fechaInicioGrafico) && (!fechaFinGrafico || fecha <= fechaFinGrafico);
+    return fecha >= fechaInicioGraficoEfectiva && fecha <= fechaFinGraficoEfectiva;
   });
   const ventasFiltradas =
     localActivo === 'general'
       ? ventasRangoGrafico
       : ventasRangoGrafico.filter((venta) => venta.localNormalizado === localActivo);
-  const datosGeneral = prepararSeries(ventasRangoGrafico, periodo);
-  const datosLocal = prepararSeries(ventasFiltradas, periodo);
-  const datosMetodosPago = prepararSeriesMetodosPago(ventasFiltradas, periodo);
+  const datosGeneral = prepararSeries(ventasRangoGrafico, periodo, fechaInicioGraficoEfectiva, fechaFinGraficoEfectiva);
+  const datosLocal = prepararSeries(ventasFiltradas, periodo, fechaInicioGraficoEfectiva, fechaFinGraficoEfectiva);
+  const datosMetodosPago = prepararSeriesMetodosPago(ventasFiltradas, periodo, fechaInicioGraficoEfectiva, fechaFinGraficoEfectiva);
   const nombreLocalActivo = opcionesLocales.find((local) => local.id === localActivo)?.nombre || 'General';
   const datosVentasActivas = localActivo === 'general' ? datosGeneral : datosLocal;
   const camposVentasActivas =
@@ -507,7 +537,7 @@ function Admin({ notify = () => {} }) {
   const autoconsumosReporte = autoconsumosVisibles
     .filter((registro) => reporteLocal === 'todos' || normalizarLocal(registro) === reporteLocal)
     .filter((registro) => coincidePeriodoReporte(registro.fecha || registro.createdAt || registro.date || registro.dia, filtrosPeriodoReporte));
-  const serieAutoconsumosDiarios = prepararSerieAutoconsumosDiarios(autoconsumosVisibles, fechaInicioGrafico, fechaFinGrafico);
+  const serieAutoconsumosDiarios = prepararSerieAutoconsumosDiarios(autoconsumosVisibles, fechaInicioGraficoEfectiva, fechaFinGraficoEfectiva);
   const ventasPorLocalHoy = localesVisibles.map((local) => {
     const ventasLocal = ventasHoy.filter((venta) => venta.localNormalizado === local.id);
     return {
@@ -572,8 +602,8 @@ function Admin({ notify = () => {} }) {
         if (reportePeriodo === 'anual') return !anioReporte || fechaVenta.getFullYear() === Number(anioReporte);
         if (reportePeriodo === 'semanal') {
           if (!fechaReporte) return true;
-          return obtenerInicioSemana(fechaVenta).toISOString().slice(0, 10)
-            === obtenerInicioSemana(new Date(`${fechaReporte}T00:00:00`)).toISOString().slice(0, 10);
+          return fechaClaveChile(obtenerInicioSemana(new Date(`${fechaClaveChile(fechaVenta)}T12:00:00`)))
+            === fechaClaveChile(obtenerInicioSemana(new Date(`${fechaReporte}T12:00:00`)));
         }
 
         return !fechaReporte || fechaVentaTexto === fechaReporte;
@@ -594,10 +624,10 @@ function Admin({ notify = () => {} }) {
   const controlesReporteCompartidos = () => (
     <div className="report-options report-options-extra">
       <div className="report-field">
-        <h4>Periodo</h4>
+        <h4>Período</h4>
         <div className="period-toggle">
           {[['diario', 'Diario'], ['semanal', 'Semanal'], ['mensual', 'Mensual'], ['anual', 'Anual']].map(([id, label]) => (
-            <button type="button" className={reportePeriodo === id ? 'active' : ''} onClick={() => setReportePeriodo(id)} key={id}>{label}</button>
+            <button type="button" className={reportePeriodo === id ? 'active' : ''} onClick={() => cambiarPeriodoReporte(id)} key={id}>{label}</button>
           ))}
         </div>
         <h4 className="report-date-heading">Seleccionar fecha</h4>
@@ -606,6 +636,11 @@ function Admin({ notify = () => {} }) {
           {reportePeriodo === 'mensual' ? <input type="month" value={mesReporte} onChange={(evento) => setMesReporte(evento.target.value)} className="field" />
             : reportePeriodo === 'anual' ? <select value={anioReporte} onChange={(evento) => setAnioReporte(evento.target.value)} className="field">{aniosReporte.map((anio) => <option value={anio} key={anio}>{anio}</option>)}</select>
               : <input type="date" value={fechaReporte} onChange={(evento) => setFechaReporte(evento.target.value)} className="field" />}
+          <button type="button" className="btn btn-secondary" onClick={() => {
+            setFechaReporte('');
+            setMesReporte('');
+            setAnioReporte(String(ahora.getFullYear()));
+          }}>Restablecer fecha</button>
         </div>
         <p className="report-selected-period">Reporte seleccionado: {descripcionFiltroReporte()}</p>
       </div>
@@ -709,7 +744,7 @@ function Admin({ notify = () => {} }) {
       doc.text('RESUMEN DE AUTOCONSUMO', margen, 12);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
-      doc.text(`Periodo: ${periodo} · Trabajador: ${trabajador}`, margen, 20);
+      doc.text(`Período: ${periodo} · Trabajador: ${trabajador}`, margen, 20);
       doc.setTextColor(15, 23, 42);
       y = 36;
     };
@@ -779,7 +814,7 @@ function Admin({ notify = () => {} }) {
     if (resumenCajasReporte.length === 0) {
       documento.setFont('helvetica', 'normal');
       documento.setTextColor(100, 116, 139);
-      documento.text('No hay cajas registradas para el periodo y local seleccionados.', margen, 64);
+      documento.text('No hay cajas registradas para el período y local seleccionados.', margen, 64);
     } else {
       let y = 61;
       resumenCajasReporte.forEach((caja) => {
@@ -848,7 +883,7 @@ function Admin({ notify = () => {} }) {
           },
           {
             target: '[data-tour="admin-reporte"]',
-            content: 'Descarga un reporte en PDF eligiendo el periodo (diario, semanal, mensual o anual) y el local.',
+            content: 'Descarga un reporte en PDF eligiendo el período (diario, semanal, mensual o anual) y el local.',
           },
         ]}
       />
@@ -936,7 +971,7 @@ function Admin({ notify = () => {} }) {
       </section>
 
       <section data-tour="admin-autoconsumo" className="analytics-panel autoconsumo-dashboard">
-        <div className="analytics-head"><div><p className="eyebrow">Autoconsumo personal</p><h2>Control y trazabilidad del día</h2><p className="muted">Registros identificados por trabajador, credencial y firma digital.</p></div><button type="button" className="btn btn-secondary" onClick={() => generarPDFAutoconsumo(autoconsumosReporte, 'general', descripcionFiltroReporte())}>Descargar autoconsumos PDF</button></div>
+        <div className="analytics-head"><div><p className="eyebrow">Autoconsumo personal</p><h2>Control y trazabilidad del día</h2><p className="muted">Registros identificados por trabajador, credencial y firma digital.</p></div></div>
         <div className="autoconsumo-kpis">
           <div><span>Autoconsumos hoy</span><strong>{autoconsumosHoy.length}</strong></div>
           <div><span>Monto referencial</span><strong>${totalAutoconsumosHoy.toLocaleString('es-CL')}</strong></div>
@@ -946,11 +981,11 @@ function Admin({ notify = () => {} }) {
           {autoconsumosPorLocalHoy.map((local) => <div className="daily-local-row" key={local.id}><span>{local.nombre}</span><small>{local.cantidad} registros</small><strong>${local.total.toLocaleString('es-CL')}</strong></div>)}
         </div>
         <div className="autoconsumo-chart">
-          <div className="chart-title"><h3>Gráfico de consumo diario</h3><span>Últimos 8 días del rango seleccionado</span></div>
+        <div className="chart-title"><h3>Gráfico de consumo diario</h3><span>{fechaInicioGrafico || fechaFinGrafico ? 'Rango seleccionado' : 'Últimos 7 días, incluido hoy'}</span></div>
           <div className="report-date-control chart-date-filter">
-            <label>Desde <input type="date" value={fechaInicioGrafico} max={fechaFinGrafico || undefined} onChange={(evento) => setFechaInicioGrafico(evento.target.value)} className="field" /></label>
-            <label>Hasta <input type="date" value={fechaFinGrafico} min={fechaInicioGrafico || undefined} onChange={(evento) => setFechaFinGrafico(evento.target.value)} className="field" /></label>
-            {(fechaInicioGrafico || fechaFinGrafico) && <button type="button" className="btn btn-secondary" onClick={() => { setFechaInicioGrafico(''); setFechaFinGrafico(''); }}>Limpiar fechas</button>}
+            <label>Desde <input type="date" value={fechaInicioGraficoEfectiva} max={fechaFinGraficoEfectiva || undefined} onChange={(evento) => setFechaInicioGrafico(evento.target.value)} className="field" /></label>
+            <label>Hasta <input type="date" value={fechaFinGraficoEfectiva} min={fechaInicioGraficoEfectiva || undefined} onChange={(evento) => setFechaFinGrafico(evento.target.value)} className="field" /></label>
+            <button type="button" className="btn btn-secondary" onClick={restablecerFechasGrafico}>Restablecer fechas</button>
           </div>
           <Barras datos={serieAutoconsumosDiarios} campos={[{ id: 'total', nombre: 'Autoconsumo', className: 'bar-autoconsumo' }]} />
         </div>
@@ -965,6 +1000,9 @@ function Admin({ notify = () => {} }) {
           <div className="analytics-head"><div><p className="eyebrow">Reportes</p><h2>Descargar reporte de Autoconsumo en PDF</h2></div></div>
           {controlesReporteCompartidos()}
         </section>
+        <button type="button" className="btn btn-primary report-download autoconsumo-pdf-download" onClick={() => generarPDFAutoconsumo(autoconsumosReporte, 'general', descripcionFiltroReporte())}>
+          Descargar autoconsumos PDF
+        </button>
       </section>
 
       {trabajadorConsumo && (() => {
@@ -1063,7 +1101,7 @@ function Admin({ notify = () => {} }) {
           <div>
             <p className="eyebrow">Gráficos de ventas</p>
             <h2>Resumen por local</h2>
-            <p className="muted">Compara ventas por local y método de pago. Elige un periodo y un rango de fechas.</p>
+            <p className="muted">Compara ventas por local y método de pago. Elige un período y un rango de fechas.</p>
           </div>
           <div className="period-toggle">
             <button className={periodo === 'diario' ? 'active' : ''} onClick={() => setPeriodo('diario')}>
@@ -1096,9 +1134,9 @@ function Admin({ notify = () => {} }) {
               ))}
             </div>
             <div className="report-date-control chart-date-filter">
-              <label>Desde <input type="date" value={fechaInicioGrafico} max={fechaFinGrafico || undefined} onChange={(evento) => setFechaInicioGrafico(evento.target.value)} className="field" /></label>
-              <label>Hasta <input type="date" value={fechaFinGrafico} min={fechaInicioGrafico || undefined} onChange={(evento) => setFechaFinGrafico(evento.target.value)} className="field" /></label>
-              {(fechaInicioGrafico || fechaFinGrafico) && <button type="button" className="btn btn-secondary" onClick={() => { setFechaInicioGrafico(''); setFechaFinGrafico(''); }}>Limpiar fechas</button>}
+              <label>Desde <input type="date" value={fechaInicioGraficoEfectiva} max={fechaFinGraficoEfectiva || undefined} onChange={(evento) => setFechaInicioGrafico(evento.target.value)} className="field" /></label>
+              <label>Hasta <input type="date" value={fechaFinGraficoEfectiva} min={fechaInicioGraficoEfectiva || undefined} onChange={(evento) => setFechaFinGrafico(evento.target.value)} className="field" /></label>
+              <button type="button" className="btn btn-secondary" onClick={restablecerFechasGrafico}>Restablecer fechas</button>
             </div>
             <Barras datos={datosVentasActivas} campos={camposVentasActivas} />
             <div className="chart-legend">
@@ -1130,9 +1168,9 @@ function Admin({ notify = () => {} }) {
               ))}
             </div>
             <div className="report-date-control chart-date-filter">
-              <label>Desde <input type="date" value={fechaInicioGrafico} max={fechaFinGrafico || undefined} onChange={(evento) => setFechaInicioGrafico(evento.target.value)} className="field" /></label>
-              <label>Hasta <input type="date" value={fechaFinGrafico} min={fechaInicioGrafico || undefined} onChange={(evento) => setFechaFinGrafico(evento.target.value)} className="field" /></label>
-              {(fechaInicioGrafico || fechaFinGrafico) && <button type="button" className="btn btn-secondary" onClick={() => { setFechaInicioGrafico(''); setFechaFinGrafico(''); }}>Limpiar fechas</button>}
+              <label>Desde <input type="date" value={fechaInicioGraficoEfectiva} max={fechaFinGraficoEfectiva || undefined} onChange={(evento) => setFechaInicioGrafico(evento.target.value)} className="field" /></label>
+              <label>Hasta <input type="date" value={fechaFinGraficoEfectiva} min={fechaInicioGraficoEfectiva || undefined} onChange={(evento) => setFechaFinGrafico(evento.target.value)} className="field" /></label>
+              <button type="button" className="btn btn-secondary" onClick={restablecerFechasGrafico}>Restablecer fechas</button>
             </div>
             <Barras datos={datosMetodosPago} campos={camposMetodosActivos} />
             <div className="payment-summary compact">
@@ -1152,18 +1190,18 @@ function Admin({ notify = () => {} }) {
                 </div>
               </div>
               <div className="report-field">
-                  <h4>Periodo</h4>
+                  <h4>Período</h4>
                   <div className="period-toggle">
-                    <button className={reportePeriodo === 'diario' ? 'active' : ''} onClick={() => setReportePeriodo('diario')}>
+                    <button className={reportePeriodo === 'diario' ? 'active' : ''} onClick={() => cambiarPeriodoReporte('diario')}>
                       Diario
                     </button>
-                    <button className={reportePeriodo === 'semanal' ? 'active' : ''} onClick={() => setReportePeriodo('semanal')}>
+                    <button className={reportePeriodo === 'semanal' ? 'active' : ''} onClick={() => cambiarPeriodoReporte('semanal')}>
                       Semanal
                     </button>
-                    <button className={reportePeriodo === 'mensual' ? 'active' : ''} onClick={() => setReportePeriodo('mensual')}>
+                    <button className={reportePeriodo === 'mensual' ? 'active' : ''} onClick={() => cambiarPeriodoReporte('mensual')}>
                       Mensual
                     </button>
-                    <button className={reportePeriodo === 'anual' ? 'active' : ''} onClick={() => setReportePeriodo('anual')}>
+                    <button className={reportePeriodo === 'anual' ? 'active' : ''} onClick={() => cambiarPeriodoReporte('anual')}>
                       Anual
                     </button>
                   </div>
@@ -1209,12 +1247,11 @@ function Admin({ notify = () => {} }) {
                         className="field"
                       />
                     )}
-                    {(reportePeriodo === 'mensual' && mesReporte) && (
-                      <button type="button" className="btn btn-secondary" onClick={() => setMesReporte('')}>Limpiar mes</button>
-                    )}
-                    {((reportePeriodo === 'diario' || reportePeriodo === 'semanal') && fechaReporte) && (
-                      <button type="button" className="btn btn-secondary" onClick={() => setFechaReporte('')}>Limpiar fecha</button>
-                    )}
+                    <button type="button" className="btn btn-secondary" onClick={() => {
+                      setFechaReporte('');
+                      setMesReporte('');
+                      setAnioReporte(String(ahora.getFullYear()));
+                    }}>Restablecer fecha</button>
                   </div>
                   <p className="report-selected-period">Reporte seleccionado: {descripcionFiltroReporte()}</p>
                 </div>

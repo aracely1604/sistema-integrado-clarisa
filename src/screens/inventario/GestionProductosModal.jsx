@@ -4,6 +4,7 @@ import BarcodeScanner from '../../components/BarcodeScanner';
 import { normalizarCodigo } from './codigoBarraUtils';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../controllers/AuthContext';
+import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import {
   CATEGORIAS,
   getStockStatus, formatStock, unidadBaseDesdeUnidadMedida,
@@ -23,15 +24,24 @@ import {
   transferirProductoEntreLocales, registrarMovimientoStock, sincronizarProveedoresDeProducto,
 } from '../../controllers/LocalProductoControl';
 import { suscribirProveedoresPorLocal } from '../../controllers/ProveedorControl';
-import { suscribirUltimaReposicionProducto } from '../../controllers/HistorialStockControl';
+import { suscribirUltimaReposicionProducto, suscribirUltimoProveedorPorProducto } from '../../controllers/HistorialStockControl';
+import { nombreProveedor } from '../../models/ProveedorModel';
 import { diasHastaVencimiento, formatFechaVencimiento } from './VencimientoUtils';
 import { DIAS_VENCIMIENTO_MAX } from './inventarioHelpers';
 import { LOCAL_LABELS, LOCALES_LIST } from './inventarioData';
 import '../../css/GestionProductos.css';
 
+// ─── Constantes y utilidades ───
 const DESKTOP_BREAKPOINT = 768;
 
-// Hook simple para saber el ancho de la ventana (equivalente a useWindowDimensions de RN)
+const SIN_PROVEEDOR = '__sin_proveedor__';
+const ESTADO_SIN_STOCK = 'sin_stock';
+const ESTADO_INACTIVO  = 'inactivo';
+const OPCIONES_ESTADO = [
+  { value: ESTADO_SIN_STOCK, label: 'Sin stock' },
+  { value: ESTADO_INACTIVO,  label: 'Inactivo' },
+];
+
 function useWindowWidth() {
   const [width, setWidth] = useState(window.innerWidth);
   useEffect(() => {
@@ -42,8 +52,7 @@ function useWindowWidth() {
   return width;
 }
 
-// ─── Tarjeta de producto ──────────────────────────────────────────────────────
-
+// ─── Tarjeta de producto ───
 function TarjetaProducto({ item, onClick, selected = false }) {
   const status = getStockStatus(item.stock, item.minimo);
 
@@ -86,10 +95,7 @@ function TarjetaProductoGrid({ item, onClick, selected = false }) {
   );
 }
 
-// ─── Componente principal ─────────────────────────────────────────────────────
-
-// autoAbrirRegistro / autoAbrirStock: abren directo el formulario de registrar producto o de ingreso de stock.
-// codigoInicial: código de barras que se escribe (y busca) en ese formulario, para completar solo los demás datos.
+// ─── Componente principal ───
 export default function GestionProductosModal({
   onClose, local, localLabel, autoAbrirRegistro = false, autoAbrirStock = false, codigoInicial = '',
 }) {
@@ -97,34 +103,29 @@ export default function GestionProductosModal({
   const { usuario } = useAuth();
   const width = useWindowWidth();
   const isDesktop = width >= DESKTOP_BREAKPOINT;
-  const categorias = useCategorias(CATEGORIAS); // incluye las creadas con "Otra categoría"
+  const categorias = useCategorias(CATEGORIAS);
 
-  // ── Productos EN TIEMPO REAL ─────────────────────────────────────────────
-  // locales/{local}/productos vive el stock/precio/activo de este local;
-  // productos (global) vive nombre/categoría/código/unidad. Se combinan acá.
+  // ─── Productos EN TIEMPO REAL ───
   const [productosLocalRaw, setProductosLocalRaw] = useState([]);
   const [cargandoProductos, setCargandoProductos] = useState(true);
   const [busqueda, setBusqueda] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState(null);
   const [filtroProveedor, setFiltroProveedor] = useState(null);
-  const [pickerVisible, setPickerVisible] = useState(false); // 'categoria' | 'proveedor' | false
-  const [vista, setVista] = useState('list'); // 'list' | 'grid'
+  const [filtroEstado, setFiltroEstado] = useState(null);
+  const [pickerVisible, setPickerVisible] = useState(false);
+  const [vista, setVista] = useState('list');
   const buscadorRef = useRef(null);
 
-  // Modales
   const [modalDetalle, setModalDetalle] = useState(false);
   const [modalActualizar, setModalActualizar] = useState(false);
   const [modalRegistrar, setModalRegistrar] = useState(false);
   const [modalTransferir, setModalTransferir] = useState(false);
 
-  // Mensaje final centrado con botón Aceptar: { tipo: 'exito' | 'error', titulo?, texto } o null
   const [aviso, setAviso] = useState(null);
   const mostrarAviso = (texto, tipo = 'exito', titulo) => setAviso({ texto, tipo, titulo });
 
-  // Producto seleccionado
   const [productoActual, setProductoActual] = useState(null);
 
-  // Formulario actualizar stock (movimientos: reposición / transferencia / devolución)
   const [updCodigo, setUpdCodigo] = useState('');
   const [updCantidad, setUpdCantidad] = useState('');
   const [updTipoMovimiento, setUpdTipoMovimiento] = useState('');
@@ -135,18 +136,15 @@ export default function GestionProductosModal({
   const [updGuardando, setUpdGuardando] = useState(false);
   const [updErrors, setUpdErrors] = useState({});
 
-  // Proveedores asignados a ESTE local (para el select de Reposición)
   const [proveedoresLocal, setProveedoresLocal] = useState([]);
+  const [ultimoProveedorPorProducto, setUltimoProveedorPorProducto] = useState(() => new Map());
 
-  // Formulario transferencia (desde el panel de detalle)
   const [transCantidad, setTransCantidad] = useState('');
   const [transLocal, setTransLocal] = useState('');
   const [transValorTotal, setTransValorTotal] = useState('');
   const [transGuardando, setTransGuardando] = useState(false);
   const [transErrors, setTransErrors] = useState({});
 
-  // Formulario registrar (busca/selecciona un producto del catálogo GLOBAL
-  // y solo pide los datos propios de este local: stock mínimo y precio de venta)
   const [regCodigo, setRegCodigo] = useState('');
   const [regBuscando, setRegBuscando] = useState(false);
   const [regErrorBusqueda, setRegErrorBusqueda] = useState('');
@@ -156,23 +154,26 @@ export default function GestionProductosModal({
   const [regPrecioVenta, setRegPrecioVenta] = useState('');
   const [regPrecioOferta, setRegPrecioOferta] = useState('');
   const [regUsoReceta, setRegUsoReceta] = useState(false);
-  const [regVenta, setRegVenta] = useState(false);   // solo aplica si regUsoReceta: ¿activarlo también para la venta?
+  const [regVenta, setRegVenta] = useState(false);
   const [regGuardando, setRegGuardando] = useState(false);
   const [regErrors, setRegErrors] = useState({});
 
-  // Catálogo global de productos (para el desplegable de selección y el merge)
   useEffect(() => {
     const unsubscribe = suscribirProductosGlobales(setProductosGlobales);
     return () => unsubscribe?.();
   }, []);
 
-  // Proveedores asignados a este local (para el select de Reposición)
   useEffect(() => {
     const unsubscribe = suscribirProveedoresPorLocal(local, setProveedoresLocal);
     return () => unsubscribe?.();
   }, [local]);
 
-  // Productos de ESTE local, en tiempo real
+  useEffect(() => {
+    setUltimoProveedorPorProducto(new Map());
+    const unsubscribe = suscribirUltimoProveedorPorProducto(local, setUltimoProveedorPorProducto);
+    return () => unsubscribe?.();
+  }, [local]);
+
   useEffect(() => {
     setCargandoProductos(true);
     const unsubscribe = suscribirProductosLocal(local, (lista) => {
@@ -182,7 +183,6 @@ export default function GestionProductosModal({
     return () => unsubscribe?.();
   }, [local]);
 
-  // Merge: producto "completo" = datos base globales + stock/precio/activo local
   const globalesPorId = useMemo(
     () => new Map(productosGlobales.map((p) => [p.id, p])),
     [productosGlobales]
@@ -196,7 +196,7 @@ export default function GestionProductosModal({
       codigo: global?.codigoBarra ?? '',
       categoria: global?.categoria ?? '',
       unidadMedida: global?.unidadMedida ?? 'unidad',
-      proveedor: 'Sin proveedor',
+      idUltimoProveedor: ultimoProveedorPorProducto.get(lp.idProducto) ?? null,
       precio: lp.precioVenta,
       stock: lp.stockActual,
       minimo: lp.stockMinimo,
@@ -206,13 +206,12 @@ export default function GestionProductosModal({
       ofertaActiva: lp.ofertaActiva,
       usoReceta: lp.usoReceta,
       venta: lp.venta,
-      idsProveedores: lp.idsProveedores, // proveedores que ya repusieron este producto (null = sin reconstruir)
+      idsProveedores: lp.idsProveedores,
       ultima: lp.actualizadoEn ? new Date(lp.actualizadoEn).toLocaleDateString('es-CL') : '—',
       imagen: null,
     };
-  }), [productosLocalRaw, globalesPorId]);
+  }), [productosLocalRaw, globalesPorId, ultimoProveedorPorProducto]);
 
-  // Mantiene el panel de detalle sincronizado si el producto cambia en vivo
   useEffect(() => {
     if (!productoActual) return;
     const actualizado = productos.find((p) => p.id === productoActual.id);
@@ -220,7 +219,6 @@ export default function GestionProductosModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productos]);
 
-  // Cerrar con tecla Escape (si hay un aviso abierto, Escape cierra solo el aviso)
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== 'Escape') return;
@@ -230,8 +228,6 @@ export default function GestionProductosModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose, aviso]);
 
-  // Si se solicitó desde afuera, abrir directo el formulario de registrar producto o el de ingreso de stock,
-  // con el código de barras ya escrito.
   useEffect(() => {
     const codigo = normalizarCodigo(codigoInicial ?? '');
     if (autoAbrirRegistro) {
@@ -245,26 +241,26 @@ export default function GestionProductosModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoAbrirRegistro, autoAbrirStock, codigoInicial]);
 
-  // ── Filtrado ────────────────────────────────────────────────────────────────
-  const proveedores = [...new Set(productos.map((p) => p.proveedor))];
+  // ─── Filtrado ───
+  const opcionesProveedor = useMemo(() => [
+    ...proveedoresLocal
+      .map((p) => ({ value: p.id, label: nombreProveedor(p) }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'es')),
+    { value: SIN_PROVEEDOR, label: 'Sin proveedor' },
+  ], [proveedoresLocal]);
+  const etiquetaFiltroProveedor = opcionesProveedor.find((o) => o.value === filtroProveedor)?.label ?? null;
 
-  // Producto encontrado en modal actualizar (para condicionar campos)
   const productoUpdCodigo = productos.find((p) => p.codigo === updCodigo.trim()) || null;
 
-  // Productos anteriores al campo `idsProveedores`: se reconstruye UNA vez desde su historial de
-  // reposiciones para poder mostrar arriba los proveedores sugeridos (el listado en vivo se actualiza solo).
   useEffect(() => {
     if (!modalActualizar || !productoUpdCodigo || productoUpdCodigo.idsProveedores !== null) return;
     sincronizarProveedoresDeProducto(local, productoUpdCodigo.id)
       .catch((error) => console.error('[proveedores] No se pudieron reconstruir los del producto:', error));
   }, [modalActualizar, productoUpdCodigo?.id, productoUpdCodigo?.idsProveedores, local]);
 
-  // Producto al que se le va a mover stock en el formulario abierto: el encontrado por
-  // código ("Actualizar stock") o el del panel de detalle ("Transferir a otro local").
   const productoMovimiento = modalActualizar ? productoUpdCodigo : (modalTransferir ? productoActual : null);
   const idProductoMov = productoMovimiento?.id ?? null;
 
-  // Vencimiento vigente de ese producto. Solo se consulta mientras hay un formulario abierto.
   const [ultimaRepoMov, setUltimaRepoMov] = useState(null);
   useEffect(() => {
     if (!idProductoMov) { setUltimaRepoMov(null); return undefined; }
@@ -273,13 +269,6 @@ export default function GestionProductosModal({
     return () => unsubscribe?.();
   }, [local, idProductoMov]);
 
-  // Estado de vencimiento del producto en ESTE LOCAL (solo si venció o vence en ≤ DIAS_VENCIMIENTO_MAX días).
-  //  · tipo 'vencido':   con stock no se puede reponer ni transferir (hasta darlo de baja);
-  //                      vencido (con o sin stock) no se puede devolver.
-  //  · tipo 'porVencer': con stock no se puede reponer (hay que terminar el stock actual).
-  // `conStock` dice si le queda stock. (El controlador también lo valida; esto solo adelanta
-  // el aviso. Que el DESTINO de una transferencia tenga stock vencido solo lo detecta el
-  // controlador, y el mensaje sale bajo "Local destino".)
   const bloqueoVencido = useMemo(() => {
     if (!productoMovimiento) return null;
     const dias = diasHastaVencimiento(ultimaRepoMov?.vencimiento);
@@ -298,19 +287,19 @@ export default function GestionProductosModal({
       p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
       p.codigo.includes(busqueda);
     const matchCategoria = !filtroCategoria || p.categoria === filtroCategoria;
-    const matchProveedor = !filtroProveedor || p.proveedor === filtroProveedor;
-    return matchBusqueda && matchCategoria && matchProveedor;
+    const matchProveedor = !filtroProveedor
+      || (filtroProveedor === SIN_PROVEEDOR ? !p.idUltimoProveedor : p.idUltimoProveedor === filtroProveedor);
+    const matchEstado = !filtroEstado
+      || (filtroEstado === ESTADO_SIN_STOCK ? Number(p.stock) <= 0 : p.activo === false);
+    return matchBusqueda && matchCategoria && matchProveedor && matchEstado;
   });
 
-  // ── Acciones ────────────────────────────────────────────────────────────────
+  // ─── Acciones ───
   function abrirDetalle(producto) {
     setProductoActual(producto);
     setModalDetalle(true);
   }
 
-  // Actualiza solo stock mínimo y/o precio de venta de ESTE local (se llama desde
-  // el panel de detalle tras confirmar el resumen de cambios). Lanza Error con un
-  // mensaje legible para que el panel lo muestre dentro del mensaje de confirmación.
   async function actualizarMinimoPrecio({ minimo, precio, oferta }) {
     let stockMinimo = productoActual.minimo;
     let precioVenta = productoActual.precio;
@@ -321,7 +310,6 @@ export default function GestionProductosModal({
       if (isNaN(minimoIngresado) || minimoIngresado < 0) {
         throw new Error('Revisa el stock mínimo');
       }
-      // El usuario lo ingresa en kg/L (unidad de compra): se convierte a g/ml
       stockMinimo = convertirACantidadBase(minimoIngresado, productoActual.unidad);
     }
     if (precio !== undefined) {
@@ -347,12 +335,6 @@ export default function GestionProductosModal({
     }
   }
 
-  // Pistola lectora (se comporta como teclado y termina con Enter).
-  // El destino depende de qué pantalla esté abierta:
-  //  · Actualizar stock  → escribe el código en el formulario
-  //  · Registrar producto → escribe el código y busca en el catálogo global
-  //  · Detalle (móvil) / Transferir / filtros → se ignora
-  //  · Pantalla principal → escribe el código en el buscador
   function manejarEscaneo(codigo) {
     if (modalActualizar) { setUpdCodigo(normalizarCodigo(codigo)); return; }
     if (modalRegistrar) {
@@ -394,8 +376,6 @@ export default function GestionProductosModal({
     setTransErrors({});
   }
 
-  // Busca el código en el catálogo GLOBAL y verifica que no esté ya
-  // registrado en este local antes de dejar completar el formulario.
   async function buscarProductoGlobalPorCodigo(codigoParam) {
     const codigo = (codigoParam ?? regCodigo).trim();
     if (!codigo) {
@@ -425,7 +405,6 @@ export default function GestionProductosModal({
     }
   }
 
-  // Selección directa desde el desplegable del catálogo global
   async function seleccionarProductoGlobal(producto) {
     setRegErrorBusqueda('');
     setRegBuscando(true);
@@ -445,9 +424,6 @@ export default function GestionProductosModal({
     }
   }
 
-  // Guarda el producto DENTRO de este local: stockActual parte en 0,
-  // stockMinimo y precioVenta vienen del formulario. No hace falta tocar el
-  // estado local a mano: la suscripción en tiempo real lo refleja solita.
   async function guardarProducto() {
     if (!regProductoGlobal) return;
     setRegErrors({});
@@ -472,11 +448,6 @@ export default function GestionProductosModal({
     }
   }
 
-  // La validación "real" (obligatoriedad de proveedor/fecha/local destino,
-  // cálculo de stockNuevo, stock suficiente para transferir, etc.) vive en
-  // registrarMovimientoStock (controller). Acá solo se resuelven los dos
-  // datos que la vista es la única que puede resolver: el código de barras
-  // escaneado/ingresado → idProducto, y el disparo de la llamada.
   async function confirmarActualizacion() {
     if (!updCodigo.trim()) {
       mostrarAviso('Ingresa o escanea un código de barras.', 'error', 'Falta el código');
@@ -491,8 +462,6 @@ export default function GestionProductosModal({
     try {
       const unidadBase = productoUpdCodigo.unidad;
       const esCostoRelevante = updTipoMovimiento === 'reposicion' || updTipoMovimiento === 'transferencia';
-      // El usuario ingresa el costo TOTAL de la compra; el costo por kg/L/unidad
-      // sale de dividirlo por la cantidad ingresada (misma unidad de compra).
       const cantidadIngresada = Number(updCantidad) || 0;
       const valorUnitarioIngreso = cantidadIngresada > 0 ? Number(updValorTotal) / cantidadIngresada : 0;
 
@@ -533,7 +502,6 @@ export default function GestionProductosModal({
     const nuevoUso = !productoActual.usoReceta;
     try {
       await cambiarUsoRecetaProductoLocal(local, productoActual.id, nuevoUso);
-      // Al marcarlo como ingrediente sale de la venta (venta = false); al desmarcarlo vuelve a la venta.
       setProductoActual((prev) => (prev ? { ...prev, usoReceta: nuevoUso, venta: !nuevoUso } : prev));
     } catch (err) {
       mostrarAviso('No se pudo actualizar el uso para receta. Intenta nuevamente.', 'error', 'No se pudo actualizar');
@@ -562,9 +530,6 @@ export default function GestionProductosModal({
     }
   }
 
-  // Este botón (desde el panel de detalle) usa la MISMA transferirProductoEntreLocales
-  // que "Actualizar Stock → Transferencia", así que también queda registrado
-  // en historialStock — por eso ahora también pide el costo total de lo transferido.
   async function confirmarTransferencia() {
     const errores = {};
     const cant = Number(transCantidad);
@@ -587,8 +552,6 @@ export default function GestionProductosModal({
     setTransGuardando(true);
     try {
       const unidadBase = productoActual.unidad;
-      // El usuario ingresa el costo TOTAL de lo transferido; el costo por
-      // kg/L/unidad sale de dividirlo por la cantidad ingresada.
       const valorUnitarioIngreso = cant > 0 ? valorTotalNum / cant : 0;
 
       await transferirProductoEntreLocales(productoActual.id, local, transLocal, convertirACantidadBase(cant, unidadBase), {
@@ -606,7 +569,7 @@ export default function GestionProductosModal({
     }
   }
 
-  // ── Variables CSS de tema ────────────────────────────────────────────────────
+  // ─── Variables CSS de tema ───
   const themeVars = {
     '--gp-bg': colors.bg,
     '--gp-surface': colors.surface,
@@ -622,10 +585,11 @@ export default function GestionProductosModal({
 
   return (
     <div className="gp-overlay" style={themeVars}>
+      <SessionWarningBanner />
 
       <BarcodeScanner onScan={manejarEscaneo} enabled={!aviso} minLength={6} bloquearEnter />
 
-      {/* Header */}
+      {/* ─── Header ─── */}
       <div className="gp-topbar">
         <div className="gp-topbar-row">
           <div>
@@ -642,7 +606,7 @@ export default function GestionProductosModal({
         </div>
       </div>
 
-      {/* Buscador */}
+      {/* ─── Buscador ─── */}
       <div className="gp-search-wrap">
         <div className="gp-search-row">
           <input
@@ -659,7 +623,7 @@ export default function GestionProductosModal({
         </div>
       </div>
 
-      {/* Filtros */}
+      {/* ─── Filtros ─── */}
       <div className="gp-filter-wrap">
         <button
           className={`gp-filter-dropdown${filtroCategoria ? ' active' : ''}`}
@@ -676,13 +640,23 @@ export default function GestionProductosModal({
           onClick={() => setPickerVisible('proveedor')}
         >
           <span className={`gp-filter-dropdown-text${filtroProveedor ? ' active' : ''}`}>
-            {filtroProveedor ?? 'Proveedor'}
+            {etiquetaFiltroProveedor ?? 'Último proveedor'}
           </span>
           <span className={`gp-filter-dropdown-arrow${filtroProveedor ? ' active' : ''}`}>▾</span>
         </button>
 
-        {(filtroCategoria || filtroProveedor) && (
-          <button className="gp-filter-clear" onClick={() => { setFiltroCategoria(null); setFiltroProveedor(null); }} aria-label="Limpiar filtros">
+        <button
+          className={`gp-filter-dropdown${filtroEstado ? ' active' : ''}`}
+          onClick={() => setPickerVisible('estado')}
+        >
+          <span className={`gp-filter-dropdown-text${filtroEstado ? ' active' : ''}`}>
+            {OPCIONES_ESTADO.find((o) => o.value === filtroEstado)?.label ?? 'Estado'}
+          </span>
+          <span className={`gp-filter-dropdown-arrow${filtroEstado ? ' active' : ''}`}>▾</span>
+        </button>
+
+        {(filtroCategoria || filtroProveedor || filtroEstado) && (
+          <button className="gp-filter-clear" onClick={() => { setFiltroCategoria(null); setFiltroProveedor(null); setFiltroEstado(null); }} aria-label="Limpiar filtros">
             ✕
           </button>
         )}
@@ -707,25 +681,26 @@ export default function GestionProductosModal({
         </div>
       </div>
 
-      {/* Picker de filtros */}
+      {/* ─── Picker de filtros ─── */}
       <FiltroPickerModal
         isDesktop={isDesktop}
         tipo={pickerVisible}
-        valorActual={pickerVisible === 'categoria' ? filtroCategoria : filtroProveedor}
-        opciones={pickerVisible === 'categoria' ? categorias : proveedores}
+        valorActual={pickerVisible === 'categoria' ? filtroCategoria : pickerVisible === 'estado' ? filtroEstado : filtroProveedor}
+        opciones={pickerVisible === 'categoria' ? categorias : pickerVisible === 'estado' ? OPCIONES_ESTADO : opcionesProveedor}
         onSelect={(opcion) => {
           if (pickerVisible === 'categoria') setFiltroCategoria(opcion);
+          else if (pickerVisible === 'estado') setFiltroEstado(opcion);
           else setFiltroProveedor(opcion);
           setPickerVisible(false);
         }}
         onClose={() => setPickerVisible(false)}
       />
 
-      {/* ── Layout desktop: master-detail en fila ────────────────────────────── */}
+      {/* ─── Layout desktop ─── */}
       {isDesktop ? (
         <div className="gp-master-detail">
 
-          {/* Panel izquierdo: lista */}
+          {/* ─── Panel izquierdo: lista ─── */}
           <div className={`gp-master-panel${productoActual ? ' has-selection' : ''}`}>
             {vista === 'grid' ? (
               <div className="gp-grid">
@@ -746,7 +721,7 @@ export default function GestionProductosModal({
             </div>
           </div>
 
-          {/* Panel derecho: detalle */}
+          {/* ─── Panel derecho: detalle ─── */}
           <div className={`gp-detail-panel${productoActual ? ' has-selection' : ''}`}>
             {productoActual ? (
               <>
@@ -773,7 +748,6 @@ export default function GestionProductosModal({
 
         </div>
       ) : (
-        /* ── Layout móvil: lista + FABs ──────────────────────────────────────── */
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           {vista === 'grid' ? (
             <div className="gp-grid">
@@ -795,7 +769,7 @@ export default function GestionProductosModal({
         </div>
       )}
 
-      {/* ── Modal: Detalle (solo móvil) ───────────────────────────────────────── */}
+      {/* ─── Modal: Detalle (solo móvil) ─── */}
       <DetalleModal
         isDesktop={isDesktop}
         visible={modalDetalle}
@@ -810,7 +784,7 @@ export default function GestionProductosModal({
         local={local}
       />
 
-      {/* ── Modal: Actualizar stock ────────────────────────────────────────── */}
+      {/* ─── Modal: Actualizar stock ─── */}
       <ActualizarStockModal
         isDesktop={isDesktop}
         visible={modalActualizar}
@@ -832,7 +806,7 @@ export default function GestionProductosModal({
         errors={updErrors}
       />
 
-      {/* ── Modal: Registrar producto ──────────────────────────────────────── */}
+      {/* ─── Modal: Registrar producto ─── */}
       <RegistrarModal
         isDesktop={isDesktop}
         visible={modalRegistrar}
@@ -854,7 +828,7 @@ export default function GestionProductosModal({
         errors={regErrors}
       />
 
-      {/* ── Modal: Transferir a otro local ──────────────────────────────────── */}
+      {/* ─── Modal: Transferir a otro local ─── */}
       <TransferirModal
         isDesktop={isDesktop}
         visible={modalTransferir}
@@ -871,8 +845,7 @@ export default function GestionProductosModal({
         errors={transErrors}
       />
 
-
-      {/* ── Aviso final centrado (reemplaza a window.alert) ─────────────────── */}
+      {/* ─── Aviso final ─── */}
       <AvisoFlotante aviso={aviso} onAceptar={() => setAviso(null)} />
 
     </div>

@@ -1,24 +1,20 @@
-// context/AuthContext.js
-
 import { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, doc, getDoc, onSnapshot, query, where, limit, getDocs, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { logoutEmpleado, actualizarPresencia } from './AuthControl';
-import { obtenerHorarioLocal, LOCAL_POR_DEFECTO } from '../controllers/LocalControl'; // TODO: ajustar la ruta según donde guardes LocalControl.jsx
-import { normalizarRol, localesDeUsuario, rolTieneTurno } from '../models/authModel';
+import { obtenerHorarioLocal, LOCAL_POR_DEFECTO } from '../controllers/LocalControl';
+import { normalizarRol, localesDeUsuario, localHorarioDeUsuario, rolTieneTurno } from '../models/authModel';
 
+// ─── Constantes ───
 const AuthContext = createContext(null);
 const NODO = 'usuarios';
 
+// ─── Utilidades de turno ───
 function tipoTurnoKey(turno) {
   return turno === 'noche' ? 'turnoNoche' : 'turnoDia';
 }
 
-/**
- * @param {string} turno - 'dia' | 'noche'
- * @param {import('../models/LocalModel').LocalModel} horarioLocal - horario del local asignado
- */
 function estaDentroDelTurno(turno, horarioLocal) {
   if (!horarioLocal) return true;
 
@@ -37,7 +33,7 @@ function estaDentroDelTurno(turno, horarioLocal) {
   return minutosActuales >= inicio && minutosActuales < fin;
 }
 
-/** Un admin/supervisor (o el antiguo 'administrador') nunca queda sujeto a la restricción de turno. */
+// ─── Roles ───
 function esAdministrador(datos) {
   return ['admin', 'supervisor'].includes(normalizarRol(datos?.rol));
 }
@@ -46,12 +42,7 @@ function estaExentoDeRestriccionTurno(datos) {
   return esAdministrador(datos) || normalizarRol(datos?.rol) === 'cocinero';
 }
 
-
-/**
-
- * @param {object} localAsignado
- * @returns {string[]}
- */
+// ─── Locales asignados ───
 export function localesAsignados(localAsignado) {
   const normalizarLocal = (valor) => {
     const clave = String(valor || '').trim().toLowerCase().replaceAll(' ', '_');
@@ -71,11 +62,7 @@ export function localesAsignados(localAsignado) {
     .filter(Boolean);
 }
 
-/**
- * @param {string} turno - 'dia' | 'noche'
- * @param {import('../models/LocalModel').LocalModel} horarioLocal - horario del local asignado
- * @returns {number|null} minutos restantes, o null si no hay restricción horaria
- */
+// ─── Tiempo restante de turno ───
 export function minutosHastaFinTurno(turno, horarioLocal) {
   if (!horarioLocal) return null;
 
@@ -98,12 +85,8 @@ export function minutosHastaFinTurno(turno, horarioLocal) {
   return minActual < fin ? fin - minActual : 0;
 }
 
-function getLocalInicial(datosUsuario) {
-  const locales = localesAsignados(datosUsuario?.localAsignado);
-  return locales.length > 0 ? locales[0] : 'comida';
-}
-
-const UMBRAL_PRESENCIA_MS = 90 * 1000; // 90s de margen sobre el intervalo de 30s
+// ─── Presencia ───
+const UMBRAL_PRESENCIA_MS = 90 * 1000;
 
 export function estaRealmenteEnLinea(usuario) {
   if (!usuario?.sesionActiva || !usuario?.ultimaConexion) return false;
@@ -111,7 +94,10 @@ export function estaRealmenteEnLinea(usuario) {
   return Date.now() - ultima < UMBRAL_PRESENCIA_MS;
 }
 
+// ─── Proveedor de autenticación ───
 export function AuthProvider({ children }) {
+
+  // ─── Estado ───
   const [usuario,     setUsuario]     = useState(null);
   const [cargando,    setCargando]    = useState(true);
   const [localActivo, setLocalActivo] = useState('comidaRapida');
@@ -120,6 +106,7 @@ export function AuthProvider({ children }) {
   const advertenciaRef = useRef(null);
   const cierreDeshabilitadoRef = useRef(false);
 
+  // ─── Temporizadores ───
   function limpiarTimers() {
     if (cierreAutoRef.current)  clearTimeout(cierreAutoRef.current);
     if (advertenciaRef.current) clearTimeout(advertenciaRef.current);
@@ -127,8 +114,7 @@ export function AuthProvider({ children }) {
     advertenciaRef.current = null;
   }
 
-  // ── Auth listener ──────────────────────────────────────────────────────────
-
+  // ─── Auth listener ───
   useEffect(() => {
     let unsubDB = null;
 
@@ -143,12 +129,11 @@ export function AuthProvider({ children }) {
         return;
       }
 
+      setCargando(true);
+
       let usuarioRef = doc(db, NODO, firebaseUser.uid);
       let snap = await getDoc(usuarioRef);
 
-      // Some older accounts were saved with an auto-generated Firestore ID.
-      // Resolve those profiles by email too, as Login does, so a restored
-      // Firebase session does not fall back to the login screen.
       if (!snap.exists() && firebaseUser.email) {
         for (const campo of ['user', 'email', 'correo']) {
           const usuarios = await getDocs(query(
@@ -186,7 +171,7 @@ export function AuthProvider({ children }) {
 
         const restriccionHorario = datos.restriccionHorario ?? rolTieneTurno(datos.rol);
         const turno = datos.turno || (restriccionHorario ? 'dia' : null);
-        if (restriccionHorario && !estaExentoDeRestriccionTurno(datos)) {
+        if (restriccionHorario && !esAdministrador(datos)) {
           const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
           const horario = await obtenerHorarioLocal(nombreLocal);
           if (!estaDentroDelTurno(turno, horario)) {
@@ -211,7 +196,7 @@ export function AuthProvider({ children }) {
 
             let horarioLocal = null;
 
-            if (restriccionHorario && !estaExentoDeRestriccionTurno(datos)) {
+            if (restriccionHorario && !esAdmin) {
               const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
               horarioLocal = await obtenerHorarioLocal(nombreLocal);
               if (!estaDentroDelTurno(turno, horarioLocal)) {
@@ -233,10 +218,8 @@ export function AuthProvider({ children }) {
               restriccionHorario,
             };
             setUsuario(nuevoUsuario);
-            // Inicializar localActivo con el primer local asignado al usuario
             setLocalActivo(prev => {
               const locales = localesDeUsuario(datos);
-              // Solo actualizar si el local actual no pertenece al usuario
               if (locales.length > 0 && !locales.includes(prev)) {
                 return locales[0];
               }
@@ -263,22 +246,19 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  // Presencia periódica
-
+  // ─── Presencia periódica ───
   useEffect(() => {
     if (!usuario) return;
     actualizarPresencia();
-    const intervalo = setInterval(actualizarPresencia, 30 * 1000); // cada 30s
+    const intervalo = setInterval(actualizarPresencia, 30 * 1000);
     return () => clearInterval(intervalo);
   }, [usuario?.uid]);
 
-  // Cierre automático al fin de turno 
-
+  // ─── Cierre automático al fin de turno ───
   useEffect(() => {
     limpiarTimers();
 
-
-    if (!usuario || usuario.esAdmin || normalizarRol(usuario.rol) === 'cocinero' || !usuario.restriccionHorario || !usuario.turno) return;
+    if (!usuario || usuario.esAdmin || !usuario.restriccionHorario || !usuario.turno) return;
 
 
     const minsRestantes = minutosHastaFinTurno(usuario.turno, usuario.horarioLocal);
@@ -290,12 +270,10 @@ export function AuthProvider({ children }) {
     const msRestantes    = Math.max(0, minsRestantes * 60 * 1000 - new Date().getSeconds() * 1000 - new Date().getMilliseconds());
     const MS_ADVERTENCIA = 15 * 60 * 1000;
 
-    // Programar aviso visual (lo maneja SessionWarningBanner por su cuenta)
     if (msRestantes > MS_ADVERTENCIA) {
       advertenciaRef.current = setTimeout(() => {}, msRestantes - MS_ADVERTENCIA);
     }
 
-    // Programar cierre automático
     cierreAutoRef.current = setTimeout(async () => {
       await logoutEmpleado(usuario.perfilId).catch(() => {});
     }, msRestantes);
@@ -303,8 +281,7 @@ export function AuthProvider({ children }) {
     return () => limpiarTimers();
   }, [usuario?.uid, usuario?.restriccionHorario, usuario?.turno, usuario?.esAdmin, usuario?.horarioLocal]);
 
-  //Valor del contexto
-
+  // ─── Valor del contexto ───
   return (
     <AuthContext.Provider value={{ usuario, cargando, localActivo, setLocalActivo }}>
       {children}
@@ -312,6 +289,7 @@ export function AuthProvider({ children }) {
   );
 }
 
+// ─── Hook ───
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth debe usarse dentro de <AuthProvider>');

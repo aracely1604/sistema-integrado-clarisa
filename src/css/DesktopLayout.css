@@ -1,5 +1,4 @@
-/* screens/inventario/DesktopLayout.css */
-
+/* ─── Pantalla ───────────────────────────────────────────────────────────── */
 .dl-screen {
   display: flex;
   flex-direction: row;
@@ -17,8 +16,6 @@
   background-color: var(--c-surface, #FFFFFF);
   border-right: 0.5px solid var(--c-border, #E2E6EA);
   height: 100vh;
-  /* `backwards`: la animación solo actúa antes/durante; al terminar no deja transform ni
-     opacity puestos (así los modales position:fixed de adentro siguen cubriendo la pantalla). */
   animation: dl-slide-in-left 0.45s cubic-bezier(0.22, 0.8, 0.3, 1) backwards;
 }
 
@@ -156,7 +153,7 @@
   transform: scale(1.35);
 }
 
-/* Flecha del desplegable: una sola, que gira al abrir/cerrar */
+/* Flecha del desplegable */
 .dl-sb-chevron {
   flex-shrink: 0;
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -166,7 +163,7 @@
   transform: rotate(180deg);
 }
 
-/* Colores fijos por local (no dependen del tema claro/oscuro) */
+/* Colores fijos por local */
 .dl-local-comidaRapida       { background-color: #E6F1FB; border-color: #0C447C !important; color: #0C447C !important; font-weight: 600; }
 .dl-local-almacen      { background-color: #EAF3DE; border-color: #27500A !important; color: #27500A !important; font-weight: 600; }
 .dl-local-cafeteria    { background-color: #FAEEDA; border-color: #633806 !important; color: #633806 !important; font-weight: 600; }
@@ -174,8 +171,7 @@
 .dl-local-dot-almacen   { background-color: #639922 !important; }
 .dl-local-dot-cafeteria { background-color: #BA7517 !important; }
 
-/* Desplegable de un local: SIEMPRE está en el DOM y se anima la altura (0fr → 1fr).
-   Cerrado queda `visibility: hidden` (con retardo) para que sus botones no reciban foco. */
+/* Desplegable de un local */
 .dl-subitems-collapse {
   display: grid;
   grid-template-rows: 0fr;
@@ -200,7 +196,7 @@
 }
 
 .dl-subitems-wrap {
-  min-height: 0;          /* permite que la fila de la grilla colapse a 0 */
+  min-height: 0;
   overflow: hidden;
   border-left: 1.5px solid var(--c-border, #E2E6EA);
   padding-left: 8px;
@@ -360,7 +356,6 @@
   to   { opacity: 1; transform: none; }
 }
 
-/* Los locales de la barra aparecen escalonados al cargar */
 .dl-sb-locales > div {
   animation: dl-fade-up 0.4s ease backwards;
 }
@@ -369,7 +364,6 @@
 .dl-sb-locales > div:nth-of-type(3) { animation-delay: 0.29s; }
 .dl-sb-locales > div:nth-of-type(4) { animation-delay: 0.36s; }
 
-/* Respeta la preferencia "reducir movimiento" del sistema */
 @media (prefers-reduced-motion: reduce) {
   .dl-screen *,
   .dl-screen *::before,

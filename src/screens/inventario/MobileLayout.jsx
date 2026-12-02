@@ -1,16 +1,18 @@
 import { useState, useEffect } from 'react';
 import {
   FiMenu, FiBox, FiBookOpen, FiTruck, FiArrowRight,
-  FiCheckCircle, FiUserPlus, FiFileText, FiLogOut,
+  FiCheckCircle, FiUserPlus, FiFileText, FiArrowLeft,
   FiPlusCircle, FiPrinter,
 } from 'react-icons/fi';
 
+import { useNavigate } from 'react-router-dom';
 import { useAuth, localesAsignados } from '../../controllers/AuthContext';
-import { logoutEmpleado } from '../../controllers/AuthControl';
 import { useTheme } from '../../context/ThemeContext';
+import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import GestionProductosModal from './GestionProductosModal';
 import GestionRecetasModal from './GestionRecetasModal';
 import CodigosBarrasGranel from './CodigosBarrasGranel';
+import ReporteRentabilidad from './ReporteRentabilidad';
 
 import { Badge, ToggleSwitch } from './InventarioShared';
 import {
@@ -26,6 +28,7 @@ import {
 import {
   Subseccion, FilaStockConVencimiento, TituloConAyuda, resumenEstadoLocal,
   DetalleMetricas, DetalleRecetas, resumenMetricasLocal, colorPreparables, textoUnidades, textoLimitante,
+  crearFiltroInactivos,
 } from './AlertasInventarioShared';
 import { useRecetasLocal } from './UseRecetasLocal';
 import {
@@ -33,14 +36,21 @@ import {
 } from './inventarioData';
 import { getLevel, getVencLevel, nextVisitOffset, formatearPrecioCorto } from './inventarioHelpers';
 import { useInventarioAlertas } from './useInventarioAlertas';
+import { useProveedoresLocal } from './useProveedoresLocal';
 import { LOCAL_ICON_COMPONENTS } from './localIcons';
 
 import '../../css/MobileLayout.css';
 
+// ─── Constantes ───
+const RUTA_PORTAL = '/portal';
+
+// ─── Componente ───
 export default function MobileLayout({ state, actions }) {
   const { usuario } = useAuth();
+  const navigate = useNavigate();
   const { colors, isDark, toggle } = useTheme();
 
+  // ─── Estado ───
   const [drawerOpen,      setDrawerOpen]      = useState(false);
   const [agendaHoyModal,  setAgendaHoyModal]  = useState(false);
   const [kpiMetricas,     setKpiMetricas]     = useState(false);
@@ -48,21 +58,16 @@ export default function MobileLayout({ state, actions }) {
   const [kpiProveedores,  setKpiProveedores]  = useState(false);
   const [reporteModal,    setReporteModal]    = useState(false);
   const [proveedoresGlobalVisible, setProveedoresGlobalVisible] = useState(false);
-  // Códigos de barras para imprimir (productos a granel)
   const [codigosGranelVisible, setCodigosGranelVisible] = useState(false);
-  // Local que disparó el modal de nuevo proveedor o reporte desde el drawer
+  const [reporteRentabilidadVisible, setReporteRentabilidadVisible] = useState(false);
   const [localDelModal,   setLocalDelModal]   = useState(null);
-  // Modal del nodo global de productos (datos base: nombre, categoría, código, unidad)
   const [modalProductoGlobal, setModalProductoGlobal] = useState(false);
-  // Modal de creación de receta global (plantilla única para todo el sistema)
   const [modalRecetaGlobalVisible, setModalRecetaGlobalVisible] = useState(false);
-  // Modal de gestión de productos: { local, autoAbrirRegistro } o null si está cerrado
   const [modalProductosGestion, setModalProductosGestion] = useState(null);
-  // Modal de gestión de recetas: { local } o null si está cerrado
   const [modalRecetasGestion,   setModalRecetasGestion]   = useState(null);
 
   const {
-    activeLocal, activeTab, proveedores, modalStock, modalVenc, modalProv, modalNuevoProv,
+    activeLocal, activeTab, modalStock, modalVenc, modalProv, modalNuevoProv,
     productosData, inventarioReciente,
     visitanHoyVisible, visitanHoyDismissedToday,
   } = state;
@@ -72,53 +77,60 @@ export default function MobileLayout({ state, actions }) {
     setVisitanHoyVisible, setVisitanHoyDismissedToday,
   } = actions;
 
-  // ── Permisos según rol ──
+  // ─── Proveedores del local ───
+  const proveedores = useProveedoresLocal(activeLocal);
+
+  // ─── Permisos según rol ───
   const esCajero        = usuario?.rol === 'cajero';
+  const esSupervisor    = usuario?.rol === 'supervisor';
   const localesUsuario  = localesAsignados(usuario?.localAsignado || usuario?.local);
   const localesVisibles = LOCALES_LIST.filter(l => localesUsuario.includes(l));
 
-  // Iniciales y rol para el drawer
   const inicialesUsuario = (usuario?.nombre ?? '')
     .split(' ').slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase() || '?';
   const rolLabel = {
+    supervisor: 'Supervisor',
     admin:   'Administrador',
+    administrador: 'Administrador',
     cajero:  'Cajero',
     gerente: 'Gerente',
   }[usuario?.rol] ?? (usuario?.rol ?? '');
 
-  // Stock / vencimiento / ingresados hoy: EN VIVO desde Firestore
+  // ─── Alertas del local ───
   const {
-    stockData: stockLocal, vencimientosData: vencLocal, inventarioReciente: recienteLocal,
+    stockData: stockTodo, vencimientosData: vencTodo, inventarioReciente: recienteLocal,
     ofertasActivas, productosLocal, avisos, agregarAviso, descartarAviso,
   } = useInventarioAlertas(activeLocal);
 
-  // Recetas REALES del local (recetario global + asignaciones), con el stock en vivo.
+  // Productos desactivados (activo:false): fuera de las alertas; en métricas y recetas van con etiqueta.
+  const { estaInactivo, marcarInactivos } = crearFiltroInactivos(productosLocal);
+  const stockLocal = stockTodo.filter(i => !estaInactivo(i));
+  const vencLocal  = vencTodo.filter(i => !estaInactivo(i));
+
   const { resumen: resumenRecetas, cargando: cargandoRecetas } = useRecetasLocal(activeLocal, productosLocal);
 
-  // ── Derivados ──
+  // ─── Derivados ───
   const criticos       = stockLocal.filter(i => ['critical', 'out'].includes(getLevel(i)));
   const bajos          = stockLocal.filter(i => getLevel(i) === 'low');
-  // Del más urgente al menos: primero los ya vencidos, después los que están por vencer.
   const vencimientosOrdenados = [...vencLocal].sort((a, b) => a.vence - b.vence);
   const vencidos       = vencimientosOrdenados.filter(i => getVencLevel(i.vence) === 'expired');
   const porVencer      = vencimientosOrdenados.filter(i => getVencLevel(i.vence) !== 'expired');
   const estadoLocal    = resumenEstadoLocal(stockLocal, vencLocal);
-  const metricas       = resumenMetricasLocal(vencLocal, ofertasActivas);
+  const metricas       = resumenMetricasLocal(vencTodo, ofertasActivas);
 
-  // Productos en alerta de stock que además están vencidos (reposición bloqueada hasta
-  // eliminar su stock) o por vencer (solo se recomienda priorizar su venta al reponer).
   const vencPorId = new Map(vencLocal.map(i => [i.id, i]));
 
-  // Ítems de los modales de detalle, EN VIVO (no la copia que se guardó al presionar):
-  // reflejan al instante una oferta activada y se cierran solos si el producto sale de la lista.
   const itemVencimiento = modalVenc ? (vencLocal.find(i => i.id === modalVenc.id) ?? null) : null;
   const itemStockModal  = modalStock
     ? { ...(stockLocal.find(i => i.id === modalStock.id) ?? modalStock), venc: vencPorId.get(modalStock.id) ?? null }
     : null;
+
+  // ─── Sincronización de modales ───
   useEffect(() => {
     if (modalVenc && !itemVencimiento) setModalVenc(null);
   }, [modalVenc, itemVencimiento, setModalVenc]);
 
+  // ─── Render de alertas de stock ───
   const renderAlertaStock = (item) => {
     const card = <StockAlertCard item={item} onVerDetalle={setModalStock} />;
     const venc = vencPorId.get(item.id);
@@ -133,11 +145,13 @@ export default function MobileLayout({ state, actions }) {
       </FilaStockConVencimiento>
     );
   };
+
+  // ─── Proveedores y visitas ───
   const provLocal      = proveedores.filter(p => p.locales.includes(activeLocal));
   const provHoy        = provLocal.filter(p => p.dias.includes(HOY_IDX));
   const provProximos   = [...provLocal].sort((a, b) => nextVisitOffset(a.dias) - nextVisitOffset(b.dias));
 
-  // Tabs: cajero ve Inventario y Proveedores
+  // ─── Tabs ───
   const TABS = esCajero
     ? [
         { id: 'inventario',  label: 'Inventario',  icon: FiBox },
@@ -149,17 +163,19 @@ export default function MobileLayout({ state, actions }) {
         { id: 'proveedores', label: 'Proveedores', icon: FiTruck },
       ];
 
-  // Locales del selector de píldoras: solo los asignados al usuario
   const LOCALES_KPI = localesVisibles.map(id => ({ id, label: LOCAL_LABELS[id] }));
 
+  // ─── Recordatorio de proveedores ───
   useEffect(() => {
     if (provHoy.length > 0 && !visitanHoyDismissedToday) {
       setVisitanHoyVisible(true);
+    } else {
+      setVisitanHoyVisible(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeLocal]);
+  }, [activeLocal, provHoy.length, visitanHoyDismissedToday]);
 
-  // Variables CSS de tema para todo el layout
+  // ─── Variables CSS de tema ───
   const themeVars = {
     '--c-bg': colors.bg,
     '--c-surface': colors.surface,
@@ -173,19 +189,20 @@ export default function MobileLayout({ state, actions }) {
     '--c-accentText': colors.accentText,
   };
 
+  // ─── Render ───
   return (
     <div className="ml-screen" style={themeVars}>
 
-      {/* Overlay drawer */}
+      {/* ─── Overlay drawer ─── */}
       <div
         className={`ml-drawer-overlay ${drawerOpen ? 'ml-drawer-overlay-open' : ''}`}
         onClick={() => setDrawerOpen(false)}
         aria-hidden="true"
       />
 
-      {/* ── Drawer ── */}
+      {/* ─── Drawer ─── */}
       <div className={`ml-drawer ${drawerOpen ? 'ml-drawer-open' : 'ml-drawer-closed'}`} aria-hidden={!drawerOpen}>
-        {/* Perfil dinámico */}
+        {/* ─── Perfil dinámico ─── */}
         <div className="ml-drawer-profile">
           <div className="ml-drawer-avatar">{inicialesUsuario}</div>
           <p className="ml-drawer-name">{usuario?.nombre ?? ''}</p>
@@ -197,8 +214,8 @@ export default function MobileLayout({ state, actions }) {
 
         <div className="ml-drawer-scroll">
 
-          {/* LOCAL · acciones del local seleccionado (el menú NO se cierra al presionar) */}
-          {!esCajero && (
+          {/* ─── Acciones del local ─── */}
+          {!esCajero && !esSupervisor && (
             <div className="ml-drawer-section">
               <p className="ml-drawer-section-label">LOCAL · {LOCAL_LABELS[activeLocal].toUpperCase()}</p>
               <button
@@ -215,7 +232,7 @@ export default function MobileLayout({ state, actions }) {
             </div>
           )}
 
-          {/* GESTIÓN GLOBAL — igual que el menú inferior de la versión desktop */}
+          {/* ─── Gestión global ─── */}
           <div className="ml-drawer-section">
             <p className="ml-drawer-section-label">GESTIÓN GLOBAL</p>
 
@@ -266,16 +283,16 @@ export default function MobileLayout({ state, actions }) {
           </div>
           <button
             type="button"
-            className="ml-drawer-btn ml-drawer-logout"
-            onClick={async () => { await logoutEmpleado(); }}
+            className="ml-drawer-btn"
+            onClick={() => navigate(RUTA_PORTAL)}
           >
-            <FiLogOut size={15} color="#E24B4A" />
-            <span style={{ color: '#E24B4A' }}>Cerrar sesión</span>
+            <FiArrowLeft size={15} />
+            <span>Volver al portal</span>
           </button>
         </div>
       </div>
 
-      {/* ── Header ── */}
+      {/* ─── Header ─── */}
       <div className="ml-header">
         <button data-tour="inv-m-menu" type="button" onClick={() => setDrawerOpen(true)} className="ml-menu-btn">
           <FiMenu size={16} />
@@ -303,8 +320,9 @@ export default function MobileLayout({ state, actions }) {
         <div className="ml-header-spacer" />
       </div>
 
+      <SessionWarningBanner />
 
-      {/* ── Selector de local ── */}
+      {/* ─── Selector de local ─── */}
       <div data-tour="inv-m-locales" className="ml-local-bar">
         {LOCALES_KPI.map(loc => {
           const isActive  = activeLocal === loc.id;
@@ -334,7 +352,7 @@ export default function MobileLayout({ state, actions }) {
         })}
       </div>
 
-      {/* ── Métricas KPI ── */}
+      {/* ─── Métricas KPI ─── */}
       <div data-tour="inv-m-metricas" className="ml-metrics-row">
           {[
             { label: 'Stock bajo',      value: criticos.length + bajos.length, color: criticos.length > 0 ? '#E24B4A' : '#BA7517', onPress: () => setKpiMetricas(true) },
@@ -349,7 +367,6 @@ export default function MobileLayout({ state, actions }) {
                 className="ml-metric-value"
                 style={{
                   color: m.color, whiteSpace: 'nowrap', maxWidth: '100%',
-                  // montos ($12.500, $1,3 M): se achican un poco en vez de pisar al vecino
                   ...(typeof m.value === 'string' ? { fontSize: 'clamp(12px, 3.6vw, 17px)' } : null),
                 }}
               >
@@ -359,7 +376,7 @@ export default function MobileLayout({ state, actions }) {
           ))}
       </div>
 
-      {/* ── Tabs ── */}
+      {/* ─── Tabs ─── */}
       <div data-tour="inv-m-tabs" className="ml-tab-bar">
           {TABS.map(tab => {
             const TabIcon = tab.icon;
@@ -380,10 +397,10 @@ export default function MobileLayout({ state, actions }) {
           })}
       </div>
 
-      {/* ── Contenido ── */}
+      {/* ─── Contenido ─── */}
       <div className="ml-scroll">
 
-          {/* TAB INVENTARIO */}
+          {/* ─── Tab Inventario ─── */}
           {activeTab === 'inventario' && (
             <div className="ml-tab-content">
               <div data-tour="inv-m-gestion" className="ml-nav-card">
@@ -450,7 +467,7 @@ export default function MobileLayout({ state, actions }) {
             </div>
           )}
 
-          {/* TAB RECETAS (oculto para cajero) */}
+          {/* ─── Tab Recetas ─── */}
           {activeTab === 'recetas' && !esCajero && (
             <div className="ml-tab-content">
               <div data-tour="inv-m-gestion" className="ml-nav-card">
@@ -475,8 +492,8 @@ export default function MobileLayout({ state, actions }) {
                   { label: 'Total', value: cargandoRecetas ? '…' : resumenRecetas.total, color: 'var(--c-textPrimary)' },
                   { label: 'Preparables', value: cargandoRecetas ? '…' : `${resumenRecetas.preparables}/${resumenRecetas.activas}`,
                     color: resumenRecetas.activas > resumenRecetas.preparables ? '#E24B4A' : '#639922' },
-                  { label: 'Más usado', value: cargandoRecetas ? '…' : (resumenRecetas.ingredienteClave?.nombre ?? '—'),
-                    color: 'var(--c-textPrimary)' },
+                  { label: 'Incompletas', value: cargandoRecetas ? '…' : resumenRecetas.incompletas,
+                    color: resumenRecetas.incompletas > 0 ? '#BA7517' : 'var(--c-textPrimary)' },
                 ].map((m, i) => (
                   <button type="button" key={i} onClick={() => setKpiRecetas(true)} className="ml-metric-card">
                     <span className="ml-metric-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{m.label}</span>
@@ -484,7 +501,6 @@ export default function MobileLayout({ state, actions }) {
                       className="ml-metric-value"
                       style={{
                         color: m.color, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%',
-                        // textos largos (nombre de ingrediente): más chicos, con "…" si aun así no caben
                         ...(String(m.value).length > 5 ? { fontSize: 'clamp(12px, 3.6vw, 17px)' } : null),
                       }}
                     >
@@ -522,7 +538,9 @@ export default function MobileLayout({ state, actions }) {
                           {' · '}{textoLimitante(r)}
                         </p>
                       </div>
-                      <Badge label={r.activa ? 'Activa' : 'Inactiva'} level={r.activa ? 'ok' : 'info'} />
+                      {r.activa && r.incompleta
+                        ? <Badge label="Incompleta" level="low" />
+                        : <Badge label={r.activa ? 'Activa' : 'Inactiva'} level={r.activa ? 'ok' : 'info'} />}
                     </button>
                   ))}
                 </div>
@@ -530,7 +548,7 @@ export default function MobileLayout({ state, actions }) {
             </div>
           )}
 
-          {/* TAB PROVEEDORES */}
+          {/* ─── Tab Proveedores ─── */}
           {activeTab === 'proveedores' && (
             <div className="ml-tab-content">
               <div data-tour="inv-m-gestion" className="ml-nav-card">
@@ -579,10 +597,17 @@ export default function MobileLayout({ state, actions }) {
           )}
       </div>
 
-      {/* ── Modales ── */}
+      {/* ─── Modales ─── */}
       <ModalRegistrarProductoGlobal
         visible={modalProductoGlobal}
         onClose={() => setModalProductoGlobal(false)}
+        onAbrirInventario={({ local, accion, codigo }) => setModalProductosGestion({
+          local,
+          autoAbrirRegistro: accion === 'registrar',
+          autoAbrirStock: accion === 'stock',
+          codigoInicial: codigo,
+          nonce: Date.now(),
+        })}
       />
 
       <ModalRecetaGlobal
@@ -611,13 +636,30 @@ export default function MobileLayout({ state, actions }) {
         pantallaCompleta
       />
 
-      {/* ── Flotantes ── */}
+      {/* ─── Flotantes ─── */}
       <FloatingReporte
         visible={reporteModal}
         onClose={() => setReporteModal(false)}
         activeLocal={localDelModal ?? activeLocal}
         localLabels={LOCAL_LABELS}
+        onGenerarReporteRentabilidad={() => {
+          setReporteModal(false);
+          setReporteRentabilidadVisible(true);
+        }}
       />
+
+      {reporteRentabilidadVisible && (
+        <FloatingSheet
+          visible={reporteRentabilidadVisible}
+          onClose={() => setReporteRentabilidadVisible(false)}
+          title="Reporte de rentabilidad"
+        >
+          <ReporteRentabilidad
+            activeLocal={localDelModal ?? activeLocal}
+            localLabels={LOCAL_LABELS}
+          />
+        </FloatingSheet>
+      )}
 
       <FloatingSheet
         visible={codigosGranelVisible}
@@ -630,9 +672,9 @@ export default function MobileLayout({ state, actions }) {
       <FloatingSheet
         visible={kpiMetricas}
         onClose={() => setKpiMetricas(false)}
-        title={`Valor en riesgo y ofertas · ${LOCAL_LABELS[activeLocal]}`}
+        title={`Productos · ${LOCAL_LABELS[activeLocal]}`}
       >
-        <DetalleMetricas vencLocal={vencLocal} ofertasActivas={ofertasActivas} />
+        <DetalleMetricas vencLocal={marcarInactivos(vencTodo)} ofertasActivas={marcarInactivos(ofertasActivas)} />
       </FloatingSheet>
 
       <FloatingSheet
@@ -691,10 +733,13 @@ export default function MobileLayout({ state, actions }) {
 
       {modalProductosGestion && (
         <GestionProductosModal
+          key={`${modalProductosGestion.local}-${modalProductosGestion.nonce ?? 0}`}
           onClose={() => setModalProductosGestion(null)}
           local={modalProductosGestion.local}
           localLabel={LOCAL_LABELS[modalProductosGestion.local]}
           autoAbrirRegistro={modalProductosGestion.autoAbrirRegistro}
+          autoAbrirStock={modalProductosGestion.autoAbrirStock}
+          codigoInicial={modalProductosGestion.codigoInicial}
         />
       )}
 

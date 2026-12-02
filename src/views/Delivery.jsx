@@ -36,6 +36,44 @@ const modalidadPedido = (pedido) => {
     : 'delivery';
 };
 
+function obtenerDireccionPedido(pedido, ...clientes) {
+  const origenes = [pedido, ...clientes, pedido?.entrega, pedido?.datosEntrega, pedido?.ubicacion, pedido?.cliente]
+    .filter((valor) => valor && typeof valor === 'object' && !Array.isArray(valor));
+  const registros = [...origenes, ...origenes.flatMap((origen) => [
+    origen.direccion, origen.direccionSeleccionada, origen.direccionPrincipal,
+    ...(Array.isArray(origen.direcciones) ? origen.direcciones : []),
+    ...(Array.isArray(origen.addresses) ? origen.addresses : []),
+  ]).filter((valor) => valor && typeof valor === 'object' && !Array.isArray(valor))];
+  const etiquetas = new Set(['casa', 'hogar', 'home', 'trabajo', 'work', 'oficina', 'local']);
+  const esDireccion = (valor) => typeof valor === 'string' && valor.trim() && !etiquetas.has(valor.trim().toLocaleLowerCase('es-CL'));
+  const camposCompletos = ['direccionCompleta', 'direccionEntrega', 'direccionEnvio', 'direccionDespacho', 'direccionCliente', 'direccionReal', 'direccionDetallada', 'direccionTexto', 'direccionFormateada', 'direccionSeleccionada', 'fullAddress', 'formattedAddress', 'formatted_address', 'addressLine', 'streetAddress', 'addressText', 'selectedAddress'];
+
+  // Prefer the full delivery address over a label such as "casa" or "trabajo".
+  for (const registro of registros) {
+    for (const campo of camposCompletos) {
+      if (esDireccion(registro[campo])) return registro[campo].trim();
+    }
+  }
+  for (const registro of registros) {
+    for (const campo of ['direccion', 'domicilio', 'address', 'texto', 'ubicacionTexto']) {
+      if (esDireccion(registro[campo])) return registro[campo].trim();
+    }
+  }
+  for (const registro of registros) {
+    const partes = [
+      registro.calle || registro.street || registro.streetName,
+      registro.numero || registro.numeroCasa || registro.number || registro.streetNumber,
+      registro.depto || registro.departamento || registro.apartment,
+      registro.block || registro.villa || registro.poblacion || registro.neighborhood,
+      registro.comuna || registro.commune || registro.ciudad || registro.city,
+      registro.region,
+      registro.referencia || registro.complemento || registro.reference,
+    ].filter((parte) => typeof parte === 'string' || typeof parte === 'number').map(String).map((parte) => parte.trim()).filter(Boolean);
+    if (partes.length) return [...new Set(partes)].join(', ');
+  }
+  return 'Dirección no registrada';
+}
+
 const obtenerIndiceEstado = (estado) => Math.max(0, estadosPedido.findIndex((item) => item.id === normalizarEstado(estado)));
 
 const formatearFechaHora = (valor) => {
@@ -75,6 +113,7 @@ function Delivery({ notify }) {
   const navigate = useNavigate();
   const { usuario: sesion } = useAuth();
   const [pedidos, setPedidos] = useState([]);
+  const [clientesMap, setClientesMap] = useState({});
   const [actualizandoId, setActualizandoId] = useState('');
   const [codigosFinales, setCodigosFinales] = useState({});
   const [vehiculoAbierto, setVehiculoAbierto] = useState(false);
@@ -84,6 +123,9 @@ function Delivery({ notify }) {
     // No se ordena desde Firestore: pedidos creados por el portal antiguo no
     // siempre tienen `creadoEn` y quedaban invisibles para el repartidor.
     const consulta = query(collection(db, 'pedidos'));
+    const cancelarClientes = onSnapshot(query(collection(db, 'clientes')), (resultado) => {
+      setClientesMap(Object.fromEntries(resultado.docs.map((documento) => [documento.id, documento.data()])));
+    }, (error) => console.warn('No se pudieron cargar los nombres de clientes:', error));
     const cancelarEscucha = onSnapshot(
       consulta,
       (resultado) => {
@@ -92,7 +134,7 @@ function Delivery({ notify }) {
             const datos = documento.data();
             return { ...datos, numeroPedido: datos.codigo || datos.codigoPedido || datos.numeroPedido || datos.id || documento.id, id: documento.id, firestoreId: documento.id };
           })
-          .filter((pedido) => normalizarEstado(pedido.estado) !== 'entregado')
+          .filter((pedido) => normalizarEstado(pedido.estado) !== 'entregado' && modalidadPedido(pedido) === 'delivery')
           .sort((a, b) => fechaPedido(b) - fechaPedido(a));
         setPedidos(pedidosActualizados);
       },
@@ -102,7 +144,7 @@ function Delivery({ notify }) {
       },
     );
 
-    return () => cancelarEscucha();
+    return () => { cancelarEscucha(); cancelarClientes(); };
   }, [notify]);
 
   if (!sesion) {
@@ -331,14 +373,20 @@ function Delivery({ notify }) {
           <div className="delivery-order-list">
             {pedidosVisibles.map((pedido) => {
               const indiceEstado = obtenerIndiceEstado(pedido.estado);
-              const cliente = pedido.entrega || {};
-              const datosCliente = pedido.cliente && typeof pedido.cliente === 'object' ? pedido.cliente : {};
+              const clienteDirecto = pedido.cliente && typeof pedido.cliente === 'object'
+                ? pedido.cliente
+                : pedido.entrega || pedido.datosCliente || pedido.usuario || {};
+              const idCliente = pedido.clienteId || pedido.uid || pedido.idUsuario || pedido.usuarioId
+                || clienteDirecto.uid || clienteDirecto.id || (typeof pedido.cliente === 'string' ? pedido.cliente : '');
+              const perfilCliente = clientesMap[idCliente] || {};
+              const cliente = { ...perfilCliente, ...clienteDirecto };
               const nombreCliente = [
-                cliente.nombre || cliente.nombres || datosCliente.nombre || datosCliente.nombres || pedido.nombre || pedido.nombres,
-                cliente.apellido || cliente.apellidos || datosCliente.apellido || datosCliente.apellidos || pedido.apellido || pedido.apellidos,
+                cliente.nombre || cliente.nombres || pedido.nombre || pedido.nombres,
+                cliente.apellido || cliente.apellidos || pedido.apellido || pedido.apellidos,
               ].filter(Boolean).join(' ') || (typeof pedido.cliente === 'string' ? pedido.cliente : 'Cliente');
-              const direccionCliente = cliente.direccion || pedido.direccion || pedido.domicilio || 'Dirección no registrada';
-              const telefonoCliente = cliente.telefono || datosCliente.telefono || pedido.telefono || '-';
+              const nombreClienteVisible = cliente.nombreCompleto || cliente.nombreCliente || pedido.nombreCliente || pedido.clienteNombre || nombreCliente;
+              const direccionCliente = obtenerDireccionPedido(pedido, clienteDirecto, perfilCliente);
+              const telefonoCliente = cliente.telefono || pedido.telefono || '-';
               const totalCobrar = Number(pedido.total || pedido.totales?.total || pedido.montoTotal || 0);
               const metodoPago = normalizarEstado(pedido.pago?.metodo || pedido.metodoPago || '');
               const montoEfectivo = Number(pedido.pago?.montoEfectivo ?? pedido.montoEfectivo ?? 0);
@@ -360,8 +408,8 @@ function Delivery({ notify }) {
               return (
                 <article data-tour="rep-pedido" className="delivery-order" key={pedido.id}>
                   <div className="delivery-order-main">
-                    <span className="delivery-order-code">#{pedido.numeroPedido || pedido.id.slice(-6).toUpperCase()}</span>
-                    <h3>{nombreCliente}</h3>
+                    <span className="delivery-order-code">#{pedido.codigo || pedido.codigoPedido || pedido.numeroPedido || pedido.folio || pedido.id.slice(0, 6).toUpperCase()}</span>
+                    <h3>{nombreClienteVisible}</h3>
                     <p>{direccionCliente}</p>
                     <small>{telefonoCliente} · {formatearFechaHora(pedido.creadoEn || pedido.createdAt || pedido.fecha)}</small>
                     <small className="delivery-payment-note">{indicacionPago}</small>

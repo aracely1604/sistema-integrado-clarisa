@@ -8,15 +8,13 @@ import { svgCode128 } from './code128';
 import { esCodigoGranel } from './codigoBarraUtils';
 import '../../css/CodigosBarrasGranel.css';
 
+// ─── Constantes ───
 const COPIAS_MAX = 50;
 
 const NOMBRE_UNIDAD = { g: 'Kilogramos', ml: 'Litros' };
 const VENTA_POR     = { g: 'Venta por kg', ml: 'Venta por lt' };
 
-// Deja el código listo para imprimir:
-//  · "GR-0000" (granel nuevo) → Code 128, tal cual
-//  · cualquier otro (EAN-13 antiguos "29…") → EAN-13, con la normalización de siempre
-// Devuelve la misma forma que normalizarEan13 más `tipo`.
+// ─── Preparación del código ───
 function prepararCodigo(codigo) {
   const c = String(codigo ?? '').trim();
   if (esCodigoGranel(c)) {
@@ -34,9 +32,7 @@ const escaparHtml = (texto) =>
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
 
-// Documento que se abre en otra pestaña y se manda a imprimir.
-//  · 'hoja'     → hoja A4 con etiquetas de 62×36 mm (3 columnas)
-//  · 'etiqueta' → una etiqueta de 50×30 mm por página (impresoras térmicas)
+// ─── Documento de impresión ───
 function construirDocumentoImpresion(items, formato) {
   const etiquetas = items.map((p) => `
     <div class="etiqueta">
@@ -71,6 +67,7 @@ function construirDocumentoImpresion(items, formato) {
 <body><div class="hoja">${etiquetas}</div></body></html>`;
 }
 
+// ─── Componente ───
 export default function CodigosBarrasGranel() {
   const [productos, setProductos] = useState([]);
   const [cargando, setCargando]   = useState(true);
@@ -88,7 +85,6 @@ export default function CodigosBarrasGranel() {
     return () => cancelar?.();
   }, []);
 
-  // Productos a granel = los que se venden por kilo o por litro
   const granel = useMemo(() => productos
     .map((p) => ({
       id: p.id,
@@ -137,7 +133,6 @@ export default function CodigosBarrasGranel() {
     setAviso('');
     if (elegidos.length === 0) return;
 
-    // Cada producto se repite `copias` veces
     const items = elegidos.flatMap((p) => Array.from({ length: copias }, () => p));
     const ventana = window.open('', '_blank');
     if (!ventana) {
@@ -158,7 +153,7 @@ export default function CodigosBarrasGranel() {
         imprime la etiqueta y pégala en el producto o en su estante para escanearlo en caja.
       </p>
 
-      {/* Opciones de impresión */}
+      {/* ─── Opciones de impresión ─── */}
       <div className="cbg-opciones">
         <div className="cbg-campo">
           <label htmlFor="cbg-formato">Formato</label>
@@ -181,7 +176,7 @@ export default function CodigosBarrasGranel() {
         </div>
       </div>
 
-      {/* Búsqueda */}
+      {/* ─── Búsqueda ─── */}
       <div className="cbg-busqueda">
         <FiSearch size={14} />
         <input

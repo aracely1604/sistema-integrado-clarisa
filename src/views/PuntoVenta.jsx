@@ -88,6 +88,7 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
     nombre: '', categoria: '', unidadMedida: 'unidad', precioVenta: '', stockInicial: '1',
   });
   const [autoconsumo, setAutoconsumo] = useState([]);
+  const [busquedaAutoconsumo, setBusquedaAutoconsumo] = useState('');
   const [granelId, setGranelId] = useState(null);     // producto a granel abierto en la pestaña flotante
   const [granelMonto, setGranelMonto] = useState('');  // monto ($) escrito en la pestaña flotante
   const [seccionProductoActiva, setSeccionProductoActiva] = useState(SECCION_UNITARIOS);
@@ -280,22 +281,37 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
   };
 
   const agregarAutoconsumo = (producto) => {
+    const cantidadSeleccionada = autoconsumo.find((item) => (
+      item.id && producto.id ? item.id === producto.id : item.nombre === producto.nombre
+    ))?.cantidad || 0;
+    const stockDisponible = Math.max(0, Number(producto.stockActual) || 0);
+    if (cantidadSeleccionada >= stockDisponible) {
+      notify(`No se puede elegir ${producto.nombre} porque no tiene stock disponible.`, 'error');
+      return;
+    }
     setAutoconsumo((actual) => {
-      const indice = actual.findIndex((item) => item.nombre === producto.nombre);
+      const indice = actual.findIndex((item) => (item.id && producto.id ? item.id === producto.id : item.nombre === producto.nombre));
       return indice === -1
         ? [...actual, { ...producto, cantidad: 1 }]
         : actual.map((item, index) => index === indice ? { ...item, cantidad: item.cantidad + 1 } : item);
     });
   };
 
-  const quitarAutoconsumo = (nombreProducto) => {
+  const quitarAutoconsumo = (producto) => {
     setAutoconsumo((actual) => actual.flatMap((item) => {
-      if (item.nombre !== nombreProducto) return [item];
+      const esMismoProducto = item.id && producto.id ? item.id === producto.id : item.nombre === producto.nombre;
+      if (!esMismoProducto) return [item];
       return item.cantidad > 1 ? [{ ...item, cantidad: item.cantidad - 1 }] : [];
     }));
   };
 
   const totalAutoconsumo = autoconsumo.reduce((suma, item) => suma + item.precio * item.cantidad, 0);
+  const consultaAutoconsumo = busquedaAutoconsumo.trim().toLocaleLowerCase('es');
+  const productosAutoconsumoVisibles = productos.filter((producto) => {
+    if (esGranel(producto)) return false;
+    const codigo = String(producto.codigoBarra ?? producto.codigo ?? producto.codigoDeBarras ?? '').toLocaleLowerCase('es');
+    return !consultaAutoconsumo || String(producto.nombre || '').toLocaleLowerCase('es').includes(consultaAutoconsumo) || codigo.includes(consultaAutoconsumo);
+  });
   const identificadorTrabajador = trabajador?.uid || trabajador?.rut || usuario;
   const diaLocalChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
   const consumosPersonalesHoy = (JSON.parse(localStorage.getItem('autoconsumos')) || []).filter((registro) => (
@@ -1085,11 +1101,33 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
           <section className="modal-card autoconsumo-modal" role="dialog" aria-modal="true">
             <div className="modal-head"><h2>Registrar autoconsumo</h2><button className="icon-btn" onClick={() => setMostrarAutoconsumo(false)}>×</button></div>
             <p className="muted">Elige tus productos. Este registro no se suma a una venta de cliente.</p>
+            <label className="autoconsumo-search">Buscar producto
+              <input className="field" type="search" value={busquedaAutoconsumo} onChange={(evento) => setBusquedaAutoconsumo(evento.target.value)} placeholder="Nombre o código de barras" />
+            </label>
             <div className="autoconsumo-products">
-              {productos.filter((producto) => !esGranel(producto)).map((producto) => <button type="button" className="product-button" key={producto.nombre} onClick={() => agregarAutoconsumo(producto)}><span>{producto.nombre}</span><strong>${producto.precio.toLocaleString('es-CL')}</strong></button>)}
+              {productosAutoconsumoVisibles.map((producto) => {
+                const cantidadSeleccionada = autoconsumo.find((item) => (item.id && producto.id ? item.id === producto.id : item.nombre === producto.nombre))?.cantidad || 0;
+                const stockDisponible = Math.max(0, Number(producto.stockActual) || 0);
+                const sinStock = stockDisponible <= 0;
+                const limiteSeleccionado = cantidadSeleccionada >= stockDisponible;
+                const deshabilitado = sinStock || limiteSeleccionado;
+                return <button
+                  type="button"
+                  className="product-button autoconsumo-product-button"
+                  key={producto.id || producto.nombre}
+                  onClick={() => agregarAutoconsumo(producto)}
+                  disabled={deshabilitado}
+                  title={deshabilitado ? `No se puede elegir ${producto.nombre}: ${sinStock ? 'sin stock' : 'ya seleccionaste todo el stock disponible'}.` : `Stock disponible: ${stockDisponible - cantidadSeleccionada}`}
+                >
+                  <span>{producto.nombre}</span>
+                  <strong>${producto.precio.toLocaleString('es-CL')}</strong>
+                  <small className="product-stock">{sinStock ? 'Sin stock' : `Stock disponible: ${stockDisponible - cantidadSeleccionada}`}</small>
+                </button>;
+              })}
+              {productosAutoconsumoVisibles.length === 0 && <p className="muted autoconsumo-no-results">No se encontraron productos.</p>}
             </div>
             <div className="autoconsumo-selected">
-              {autoconsumo.length === 0 ? <p className="muted">Sin productos seleccionados.</p> : autoconsumo.map((item) => <div key={item.nombre}><span>{item.nombre} ×{item.cantidad}</span><button type="button" className="btn btn-secondary btn-small" onClick={() => quitarAutoconsumo(item.nombre)}>Quitar uno</button></div>)}
+              {autoconsumo.length === 0 ? <p className="muted">Sin productos seleccionados.</p> : autoconsumo.map((item) => <div key={item.id || item.nombre}><span>{item.nombre} ×{item.cantidad}</span><button type="button" className="btn btn-secondary btn-small" onClick={() => quitarAutoconsumo(item)}>Quitar uno</button></div>)}
               <strong>Total referencial: ${totalAutoconsumo.toLocaleString('es-CL')}</strong>
             </div>
             <div className="credential-rut-summary"><strong>Credencial virtual</strong><span>RUT: {trabajador?.rut || 'Sin RUT registrado'}</span></div>
@@ -1197,7 +1235,7 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
 
       <section data-tour="caja-autoconsumo" className="personal-consumption-panel">
         <div><p className="eyebrow">Consumo personal</p><h2>Autoconsumo del trabajador</h2><p className="muted">Tu credencial virtual corresponde a tu RUT. Firma tu resumen al terminar el turno.</p></div>
-        <div className="personal-consumption-actions"><button className="btn btn-secondary" onClick={() => setMostrarAutoconsumo(true)}>Registrar autoconsumo</button><button className="btn btn-primary" onClick={() => setMostrarFirma(true)}>Firmar resumen diario</button></div>
+        <div className="personal-consumption-actions"><button className="btn btn-secondary" onClick={() => { setBusquedaAutoconsumo(''); setMostrarAutoconsumo(true); }}>Registrar autoconsumo</button><button className="btn btn-primary" onClick={() => setMostrarFirma(true)}>Firmar resumen diario</button></div>
       </section>
 
       <section className="pos-layout">

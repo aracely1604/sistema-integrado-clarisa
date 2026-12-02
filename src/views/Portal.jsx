@@ -5,9 +5,12 @@ import { logoutEmpleado } from '../controllers/AuthControl';
 import { useAuth } from '../controllers/AuthContext';
 import {
   cerrarSesion, obtenerVistaInicial, normalizarRol,
+  ROL_ADMIN, ROL_SUPERVISOR, esAdministrador, puedeGestionarCuentas, puedeAsignarRol, etiquetaRol,
   ROLES, TURNOS, LOCALES_LIST, LOCAL_LABELS, LOCAL_COLORS,
   localesAsignados, localesDeUsuario, construirLocalAsignado, rolUsaUnSoloLocal, rolTieneTurno,
 } from '../models/authModel';
+import { registrarAltaDeCuenta } from '../controllers/HistorialCambiosControl';
+import { TIPOS_CAMBIO } from '../models/HistorialCambiosModel';
 import PersonalModal, { RolIcon, LocalIcon, TurnoIcon } from '../screens/PersonalScreen';
 import LocalesModal from '../screens/LocalesScreen';
 import '../styles/views/portal.css';
@@ -19,10 +22,13 @@ import TourGuiado from '../components/TourGuiado';
 const PASOS_TOUR_SOLICITUDES = [
   { target: '[data-tour="sol-lista"]', content: 'Aquí aparecen las cuentas nuevas que esperan aprobación. Si no hay ninguna, verás el aviso "No hay solicitudes pendientes".' },
   { target: '[data-tour="sol-datos"]', content: 'Revisa los datos de quien se registró: nombre, RUT, correo y teléfono.' },
-  { target: '[data-tour="sol-rol"]', content: 'Elige el rol, el local asignado y el turno que tendrá esta persona. Cajero, Cocinero y Delivery tienen un solo local y turno; Administrador y Supervisor pueden tener varios locales y no tienen turno.' },
+  { target: '[data-tour="sol-rol"]', content: 'Elige el rol, el local asignado y el turno que tendrá esta persona. Cajero, Cocinero y Delivery tienen un solo local y turno; Administrador y Supervisor no tienen turno. Solo el Administrador puede asignar el rol Supervisor.' },
   { target: '[data-tour="sol-acciones"]', content: '"Aceptar" activa la cuenta con el rol elegido y "No aceptar" rechaza la solicitud.' },
   { target: '[data-tour="sol-botones"]', content: 'Las solicitudes se actualizan solas en tiempo real. "Cerrar" te devuelve al panel principal.' },
 ];
+// La jerarquía de roles (quién puede asignar qué) vive en authModel.js y es la misma para toda la app.
+const ROLES_CON_ACCESO_PORTAL = [ROL_ADMIN, ROL_SUPERVISOR, 'cajero'];
+
 // Asignación por defecto que se muestra en cada solicitud pendiente (igual que al crear un empleado en Personal).
 const ASIGNACION_INICIAL = {
   rol: 'cajero',
@@ -46,10 +52,10 @@ function Portal({ navigate, notify }) {
   // transición inmediatamente después de iniciar sesión.
   const sesion = usuario || sesionGuardada;
 
-  // Admin y supervisor entran al Portal con las mismas opciones; el supervisor no ve "Horarios de locales".
+  // Administrador y supervisor entran al Portal con las mismas opciones; el supervisor no ve "Horarios de locales".
   const rolSesion = normalizarRol(sesion?.rol);
-  const esAdminPortal = rolSesion === 'admin';
-  const gestionaCuentas = rolSesion === 'admin' || rolSesion === 'supervisor';
+  const esAdminPortal = esAdministrador(rolSesion);
+  const gestionaCuentas = puedeGestionarCuentas(rolSesion);
 
   // Activación automática: se abre solo si ya cargó el usuario real de Firestore y aún no tiene
   // registrado el tutorial como visto. "Ver tutorial" lo abre de forma manual en cualquier momento.
@@ -85,7 +91,7 @@ function Portal({ navigate, notify }) {
       return;
     }
 
-    if (!['admin', 'supervisor', 'cajero'].includes(rolSesion)) navigate(obtenerVistaInicial(sesion));
+    if (!ROLES_CON_ACCESO_PORTAL.includes(rolSesion)) navigate(obtenerVistaInicial(sesion));
   }, [sesion, rolSesion, navigate]);
 
   useEffect(() => {
@@ -125,6 +131,7 @@ function Portal({ navigate, notify }) {
   const cambiarRol = (id, rol) => {
     const actual = asignacionDe(id);
     let locales = localesAsignados(actual.localAsignado);
+    if (rol === 'admin') locales = [];
     // Los roles de un solo local conservan como máximo uno.
     if (rolUsaUnSoloLocal(rol) && locales.length > 1) locales = locales.slice(0, 1);
     actualizarAsignacion(id, {
@@ -152,12 +159,17 @@ function Portal({ navigate, notify }) {
       notify('Selecciona un rol para esta cuenta.', 'error');
       return;
     }
-    if (asignacion.rol === 'admin' && !esAdminPortal) {
-      notify('Solo un administrador puede crear otro administrador.', 'error');
+    if (!puedeAsignarRol(rolSesion, asignacion.rol)) {
+      notify(
+        rolSesion === ROL_SUPERVISOR && asignacion.rol === ROL_SUPERVISOR
+          ? 'Un supervisor no puede asignar el rol de supervisor.'
+          : 'No tienes permisos para asignar este rol.',
+        'error',
+      );
       return;
     }
     if (rolUsaUnSoloLocal(asignacion.rol) && locales.length === 0) {
-      notify(`Selecciona el local asignado para el rol ${infoRol.label}.`, 'error');
+      notify(`Selecciona el local asignado para el rol ${etiquetaRol(asignacion.rol)}.`, 'error');
       return;
     }
 
@@ -187,7 +199,7 @@ function Portal({ navigate, notify }) {
       // `estado` de la solicitud (pendiente | aceptada | rechazada) es el flujo de la solicitud, no de la cuenta.
       await updateDoc(doc(db, 'solicitudesUsuarios', solicitud.id), {
         estado: 'aceptada',
-        rolAsignado: infoRol.label,
+        rolAsignado: etiquetaRol(asignacion.rol),
         rolAsignadoValue: asignacion.rol,
         localAsignado,
         turno,
@@ -195,6 +207,13 @@ function Portal({ navigate, notify }) {
         aprobadaPor: sesion.user || sesion.email || 'administrador',
       });
       await marcarNotificacionLeida(solicitud.uid);
+      try {
+        await registrarAltaDeCuenta({
+          uid: solicitud.uid, cuenta: usuarioAprobado, realizadoPor: usuario ?? sesion, tipo: TIPOS_CAMBIO.APROBACION,
+        });
+      } catch (errHistorial) {
+        console.error('No se pudo registrar el historial de la cuenta:', errHistorial);
+      }
 
       const usuariosLocales = JSON.parse(localStorage.getItem('usuarios')) || [];
       const usuariosSinDuplicado = usuariosLocales.filter((usuario) => usuario.uid !== solicitud.uid && usuario.user !== solicitud.user);
@@ -222,7 +241,7 @@ function Portal({ navigate, notify }) {
     }
   };
 
-  if (!sesion || !['admin', 'supervisor', 'cajero'].includes(rolSesion)) return null;
+  if (!sesion || !ROLES_CON_ACCESO_PORTAL.includes(rolSesion)) return null;
   const esCajero = rolSesion === 'cajero';
   const localSesion = localesDeUsuario(sesion)[0] || 'almacen';
   const rutaCaja = localSesion; // las rutas de caja usan los mismos nombres: almacen | cafeteria | comidaRapida
@@ -277,7 +296,7 @@ function Portal({ navigate, notify }) {
             <p className="eyebrow">Panel principal</p>
             <h1>Sistema Integrado</h1>
             <p className="muted">
-              Bienvenido/a, <b>{sesion.nombre || sesion.user || sesion.email}</b> ({esCajero ? `cajero · ${etiquetaLocal}` : (ROLES[rolSesion]?.label || 'administrador').toLowerCase()})
+              Bienvenido/a, <b>{sesion.nombre || sesion.user || sesion.email}</b> ({esCajero ? `cajero · ${etiquetaLocal}` : etiquetaRol(rolSesion).toLowerCase()})
             </p>
           </div>
           <button
@@ -393,14 +412,14 @@ function Portal({ navigate, notify }) {
                       <div>
                         <strong style={{ fontSize: 13 }}>Rol</strong>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-                          {Object.entries(ROLES).filter(([key]) => key !== 'admin' || esAdminPortal).map(([key, r]) => {
+                          {Object.entries(ROLES).filter(([key]) => puedeAsignarRol(rolSesion, key)).map(([key, r]) => {
                             const sel = asig.rol === key;
                             return (
                               <button key={key} type="button" onClick={() => cambiarRol(solicitud.id, key)}
                                 className="ps-toggle-btn"
                                 style={sel ? { backgroundColor: r.bg, borderColor: r.text } : { borderColor: '#E2E6EA', backgroundColor: '#FAFBFC' }}>
                                 <RolIcon rol={key} size={14} color={sel ? r.text : '#7F8C8D'} />
-                                <span className="ps-toggle-btn-text" style={{ color: sel ? r.text : '#7F8C8D', fontWeight: sel ? 600 : 400 }}>{r.label}</span>
+                                <span className="ps-toggle-btn-text" style={{ color: sel ? r.text : '#7F8C8D', fontWeight: sel ? 600 : 400 }}>{etiquetaRol(key)}</span>
                               </button>
                             );
                           })}
@@ -408,7 +427,7 @@ function Portal({ navigate, notify }) {
                       </div>
 
                       {/* Local(es) asignado(s) */}
-                      <div>
+                      {asig.rol !== 'admin' && <div>
                         <strong style={{ fontSize: 13 }}>{rolUsaUnSoloLocal(asig.rol) ? 'Local asignado' : 'Locales asignados'}</strong>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                           {LOCALES_LIST.map((loc) => {
@@ -424,7 +443,7 @@ function Portal({ navigate, notify }) {
                             );
                           })}
                         </div>
-                      </div>
+                      </div>}
 
                       {/* Turno (administrador y supervisor no tienen) */}
                       {rolTieneTurno(asig.rol) && (

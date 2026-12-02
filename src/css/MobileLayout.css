@@ -1,5 +1,4 @@
-/* screens/inventario/MobileLayout.css */
-
+/* ─── Pantalla ───────────────────────────────────────────────────────────── */
 .ml-screen {
   position: relative;
   display: flex;
@@ -16,7 +15,6 @@
   inset: 0;
   background-color: rgba(0, 0, 0, 0.4);
   z-index: 99;
-  /* Siempre montado: aparece y desaparece con fundido en vez de cortarse de golpe */
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.3s ease;
@@ -53,7 +51,7 @@
               visibility 0s;
 }
 
-/* Cerrado: fuera de pantalla Y oculto (con retardo, para ver la salida) → no recibe foco */
+/* Cerrado: fuera de pantalla Y oculto */
 .ml-drawer-closed {
   transform: translateX(-100%);
   visibility: hidden;
@@ -471,7 +469,7 @@
   border-top-color: var(--c-accentText, #185FA5);
 }
 
-/* Filas de listas KPI flotantes (compartidas con desktop, prefijo distinto por si difieren) */
+/* Filas de listas KPI flotantes */
 .ml-kpi-item-row {
   display: flex;
   align-items: center;
@@ -551,7 +549,6 @@
   to   { opacity: 1; transform: none; }
 }
 
-/* Respeta la preferencia "reducir movimiento" del sistema */
 @media (prefers-reduced-motion: reduce) {
   .ml-drawer,
   .ml-drawer-overlay,

@@ -1,3 +1,4 @@
+/* ─── Credencial virtual ─────────────────────────────────────────────────── */
 .virtual-credential {
   display: flex;
   justify-content: space-between;
@@ -11,6 +12,7 @@
   background: linear-gradient(120deg, #eff6ff, #f0fdfa);
 }
 
+/* ─── Acceso a la credencial ─────────────────────────────────────────────── */
 .credential-access {
   display: flex;
   justify-content: space-between;
@@ -27,6 +29,7 @@
 .virtual-credential span { display: block; }
 .virtual-credential span { color: #475569; margin-top: 4px; font-size: 14px; }
 
+/* ─── Código de barras ───────────────────────────────────────────────────── */
 .credential-code {
   display: grid;
   place-items: center;
@@ -42,6 +45,7 @@
 .credential-code small { background: #fff; padding: 1px 5px; }
 .credential-code small { font-size: 10px; font-weight: 800; }
 
+/* ─── Firma ──────────────────────────────────────────────────────────────── */
 .credential-signature {
   width: fit-content;
   margin-top: 10px !important;
@@ -54,6 +58,7 @@
 .credential-signature.signed { color: #166534; background: #dcfce7; }
 .credential-signature.pending { color: #9a3412; background: #ffedd5; }
 
+/* ─── Responsive ─────────────────────────────────────────────────────────── */
 @media (max-width: 760px) {
   .virtual-credential { align-items: flex-start; }
 }
