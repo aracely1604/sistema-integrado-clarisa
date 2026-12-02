@@ -55,6 +55,37 @@ export function getInitials(nombre) {
 }
 
 
+// ─── Duplicados ──────────────────────────────────────────────────────────────
+// Compara sin mayúsculas, tildes, signos ni espacios repetidos: "Distribuidora  Central S.p.A" = "distribuidora central spa".
+export function claveEmpresa(empresa) {
+  return (empresa ?? '')
+    .toString()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Devuelve { empresa?, telefono? } si algún proveedor de la lista ya usa esa empresa o ese teléfono.
+export function detectarDuplicados(proveedores, { empresa, telefono }, idExcluir = null) {
+  const errores = {};
+  const claveNueva = claveEmpresa(empresa);
+  const telNuevo = limpiarTelefono(telefono);
+
+  (proveedores ?? []).forEach((p) => {
+    if (idExcluir && p.id === idExcluir) return;
+    if (claveNueva && !errores.empresa && claveEmpresa(p.empresa) === claveNueva) {
+      errores.empresa = 'Ya existe un proveedor con ese nombre de empresa';
+    }
+    if (telNuevo && !errores.telefono && limpiarTelefono(p.telefono) === telNuevo) {
+      errores.telefono = `Ese teléfono ya está registrado (${nombreProveedor(p)})`;
+    }
+  });
+  return errores;
+}
+
 // ─── Validaciones de proveedor ───────────────────────────────────────────────
 export function validarDatosContacto({ nombre, telefono }) {
   const errores = {};

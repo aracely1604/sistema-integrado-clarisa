@@ -165,22 +165,25 @@ export default function DesktopInventarioView({
         <div className="div-kpi-row">
 
           {/* ─── KPI Métricas ─── */}
-          <button data-tour="inv-metricas" type="button" onClick={() => setKpiMetricas(true)} className="div-kpi-card">
-            <span className="div-section-label">MÉTRICAS</span>
+          <button data-tour="inv-metricas" type="button" onClick={() => setKpiMetricas(true)} className="div-kpi-card div-kpi-productos">
+            <span className="div-section-label">PRODUCTOS</span>
             <div className="div-metric-grid">
               {[
-                { label: 'Stock bajo',      value: criticos.length + bajos.length, color: criticos.length > 0 ? '#E24B4A' : '#BA7517' },
                 { label: 'En riesgo',       value: formatearPrecioCorto(metricas.valorRiesgo),
                   color: metricas.valorVencido > 0 ? '#E24B4A' : metricas.valorPorVencer > 0 ? '#BA7517' : 'var(--c-textPrimary)' },
+                { label: 'Stock bajo',      value: criticos.length + bajos.length, color: criticos.length > 0 ? '#E24B4A' : '#BA7517' },
                 { label: 'Ofertas',         value: metricas.nOfertas, color: metricas.nOfertas > 0 ? '#639922' : 'var(--c-textPrimary)' },
               ].map((m, i) => (
-                <div key={i} className="div-metric-card">
+                <div key={i} className={`div-metric-card${typeof m.value === 'string' ? ' div-metric-card-wide' : ''}`}>
                   <span className="div-metric-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{m.label}</span>
                   <span
                     className="div-metric-value"
                     style={{
                       color: m.color, whiteSpace: 'nowrap', maxWidth: '100%',
-                      ...(typeof m.value === 'string' ? { fontSize: 'clamp(12px, 1.6vw, 17px)' } : null),
+                      // Montos largos: letra más chica según la cantidad de caracteres
+                      ...(typeof m.value === 'string'
+                        ? { fontSize: m.value.length <= 8 ? 18 : m.value.length <= 10 ? 16 : m.value.length <= 12 ? 14 : 12 }
+                        : null),
                     }}
                   >
                     {m.value}
@@ -195,7 +198,7 @@ export default function DesktopInventarioView({
           </button>
 
           {/* ─── KPI Recetas ─── */}
-          <button data-tour="inv-recetas" type="button" onClick={() => setKpiRecetas(true)} className="div-kpi-card">
+          <button data-tour="inv-recetas" type="button" onClick={() => setKpiRecetas(true)} className="div-kpi-card div-kpi-recetas">
             <span className="div-section-label">RECETAS</span>
             <div className="div-metric-grid">
               {[
@@ -226,7 +229,7 @@ export default function DesktopInventarioView({
           </button>
 
           {/* ─── KPI Proveedores ─── */}
-          <button data-tour="inv-proveedores" type="button" onClick={() => setKpiProveedores(true)} className="div-kpi-card">
+          <button data-tour="inv-proveedores" type="button" onClick={() => setKpiProveedores(true)} className="div-kpi-card div-kpi-proveedores">
             <span className="div-section-label">PROVEEDORES</span>
             <div className="div-metric-grid">
               {[
@@ -356,7 +359,7 @@ export default function DesktopInventarioView({
       <FloatingSheet
         visible={kpiMetricas}
         onClose={() => setKpiMetricas(false)}
-        title={`Valor en riesgo y ofertas · ${LOCAL_LABELS[activeLocal]}`}
+        title={`Productos · ${LOCAL_LABELS[activeLocal]}`}
       >
         <DetalleMetricas vencLocal={vencLocalMarcado} ofertasActivas={ofertasMarcadas} />
       </FloatingSheet>

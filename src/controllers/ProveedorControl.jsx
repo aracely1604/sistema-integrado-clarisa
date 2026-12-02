@@ -4,7 +4,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import {
-  ProveedorModel, validarProveedorGlobal, validarDatosContacto, validarDias, limpiarTelefono,
+  ProveedorModel, validarProveedorGlobal, validarDatosContacto, validarDias, limpiarTelefono, detectarDuplicados,
 } from '../models/ProveedorModel';
 import {
   proveedoresColRef, proveedorAsignadoDocRef, proveedorGlobalDocRef, proveedorGlobalColRef,
@@ -23,6 +23,10 @@ export async function crearProveedorGlobal({ nombre, empresa, telefono }) {
   const errores = validarProveedorGlobal({ nombre, empresa, telefono });
   if (Object.keys(errores).length > 0) throw new ProveedorInvalidoError(errores);
 
+  // Empresa y teléfono no pueden repetirse entre proveedores
+  const duplicados = detectarDuplicados(await obtenerProveedoresGlobales(), { empresa, telefono });
+  if (Object.keys(duplicados).length > 0) throw new ProveedorInvalidoError(duplicados);
+
   const nuevoRef = doc(proveedorGlobalColRef());
   const id = nuevoRef.id;
   const datos = { nombre: nombre.trim(), empresa: empresa.trim(), telefono: limpiarTelefono(telefono) };
@@ -34,6 +38,10 @@ export async function crearProveedorGlobal({ nombre, empresa, telefono }) {
 export async function actualizarProveedorGlobal(id, { nombre, telefono }) {
   const errores = validarDatosContacto({ nombre, telefono });
   if (Object.keys(errores).length > 0) throw new ProveedorInvalidoError(errores);
+
+  // El teléfono tampoco puede coincidir con el de otro proveedor (la empresa no se edita)
+  const duplicados = detectarDuplicados(await obtenerProveedoresGlobales(), { telefono }, id);
+  if (Object.keys(duplicados).length > 0) throw new ProveedorInvalidoError(duplicados);
 
   await updateDoc(proveedorGlobalDocRef(id), {
     nombre: nombre.trim(),

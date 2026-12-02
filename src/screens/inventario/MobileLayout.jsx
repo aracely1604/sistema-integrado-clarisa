@@ -672,7 +672,7 @@ export default function MobileLayout({ state, actions }) {
       <FloatingSheet
         visible={kpiMetricas}
         onClose={() => setKpiMetricas(false)}
-        title={`Valor en riesgo y ofertas · ${LOCAL_LABELS[activeLocal]}`}
+        title={`Productos · ${LOCAL_LABELS[activeLocal]}`}
       >
         <DetalleMetricas vencLocal={marcarInactivos(vencTodo)} ofertasActivas={marcarInactivos(ofertasActivas)} />
       </FloatingSheet>

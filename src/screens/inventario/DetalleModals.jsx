@@ -9,6 +9,7 @@ import {
 } from 'react-icons/fi';
 import { Badge, LocalChip, ToggleSwitch } from './InventarioShared';
 import { EtiquetaDesactivado } from './AlertasInventarioShared';
+import AsignarProveedorEnLocalesFlujo from './AsignarProveedorEnLocalesFlujo';
 import { LOCAL_LABELS, LOCAL_COLORS, LOCALES_LIST, DIAS, DIAS_SEMANA, HOY_IDX } from './inventarioData';
 import { getLevel, getPct, getVencLevel, formatearPrecio } from './inventarioHelpers';
 import {
@@ -732,6 +733,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
   const [form, setForm]           = useState(FORM_INIT);
   const [errors, setErrors]       = useState({});
   const [guardando, setGuardando] = useState(false);
+  const [proveedorNuevo, setProveedorNuevo] = useState(null);
 
   // ─── Pestaña "Editar" ───
   const [listaGlobal, setListaGlobal]     = useState([]);
@@ -761,9 +763,13 @@ export function ModalGestionProveedores({ visible, onClose }) {
     setErrors({});
     setGuardando(true);
     try {
-      await crearProveedorGlobal(form);
+      const creado = await crearProveedorGlobal(form);
+      const id = typeof creado === 'string' ? creado : creado?.id;
+      const datos = { id, nombre: form.nombre, empresa: form.empresa, telefono: form.telefono };
       setForm(FORM_INIT);
-      mostrarExito('Proveedor creado correctamente');
+      // Con el id del proveedor nuevo se continúa directo al flujo de asignación a locales.
+      if (id) setProveedorNuevo(datos);
+      else mostrarExito('Proveedor creado correctamente');
     } catch (err) {
       setErrors(err?.errores ?? { general: 'No se pudo guardar el proveedor. Intenta nuevamente.' });
     } finally {
@@ -818,6 +824,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
   if (!visible) return null;
 
   return (
+    <>
     <div className="inv-modal-overlay" onClick={handleClose}>
       <div className="inv-modal-sheet inv-modal-sheet-tall" onClick={(e) => e.stopPropagation()}>
         <div className="inv-modal-handle" />
@@ -829,7 +836,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
         </div>
 
         <p className="inv-modal-hint-inline" style={{ marginBottom: 14, display: 'block' }}>
-          Datos generales del proveedor. Para asignarlo a un local y definir sus días de visita, usa "Proveedores" dentro de cada local.
+          Datos generales del proveedor. Al guardarlo podrás asignarlo a tus locales y definir sus días de visita.
         </p>
 
         <MensajeExito texto={mensajeExito} />
@@ -1024,6 +1031,14 @@ export function ModalGestionProveedores({ visible, onClose }) {
         )}
       </div>
     </div>
+
+    {proveedorNuevo && (
+      <AsignarProveedorEnLocalesFlujo
+        proveedor={proveedorNuevo}
+        onTerminar={() => { setProveedorNuevo(null); mostrarExito('Proveedor creado correctamente'); }}
+      />
+    )}
+    </>
   );
 }
 
