@@ -40,6 +40,13 @@
   margin-bottom: 8px;
 }
 
+.cash-closing-modal { width: min(100%, 560px); }
+.cash-close-summary { display: grid; gap: 4px; margin: 16px 0; padding: 12px 14px; border-radius: 10px; background: #f8fafc; }
+.cash-close-summary p { display: flex; justify-content: space-between; gap: 16px; margin: 0; padding: 6px 0; color: #475569; }
+.cash-close-summary strong { color: #0f172a; }
+.cash-close-difference { margin: 14px 0 0; color: #b91c1c; font-weight: 700; }
+.cash-close-difference.balanced { color: #047857; }
+
 .cash-opening-actions {
   margin-top: 22px;
 }

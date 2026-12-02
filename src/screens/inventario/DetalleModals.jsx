@@ -44,7 +44,7 @@ import '../../css/DetalleModals.css';
 import '../../css/GestionProductos.css'; // marco de pantalla completa (gp-overlay, gp-topbar...)
 
 // ─── Mensaje de éxito reutilizable (banner verde con auto-ocultado) ─────────
-function useMensajeExito(duracion = 4000) {
+function useMensajeExito(duracion = 8000) {
   const [mensaje, setMensaje] = useState('');
   const timerRef = useRef(null);
 

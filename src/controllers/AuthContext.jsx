@@ -42,6 +42,10 @@ function esAdministrador(datos) {
   return ['admin', 'supervisor'].includes(normalizarRol(datos?.rol));
 }
 
+function estaExentoDeRestriccionTurno(datos) {
+  return esAdministrador(datos) || normalizarRol(datos?.rol) === 'cocinero';
+}
+
 
 /**
 
@@ -182,7 +186,7 @@ export function AuthProvider({ children }) {
 
         const restriccionHorario = datos.restriccionHorario ?? rolTieneTurno(datos.rol);
         const turno = datos.turno || (restriccionHorario ? 'dia' : null);
-        if (restriccionHorario && !esAdministrador(datos)) {
+        if (restriccionHorario && !estaExentoDeRestriccionTurno(datos)) {
           const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
           const horario = await obtenerHorarioLocal(nombreLocal);
           if (!estaDentroDelTurno(turno, horario)) {
@@ -207,7 +211,7 @@ export function AuthProvider({ children }) {
 
             let horarioLocal = null;
 
-            if (restriccionHorario && !esAdmin) {
+            if (restriccionHorario && !estaExentoDeRestriccionTurno(datos)) {
               const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
               horarioLocal = await obtenerHorarioLocal(nombreLocal);
               if (!estaDentroDelTurno(turno, horarioLocal)) {
@@ -274,7 +278,7 @@ export function AuthProvider({ children }) {
     limpiarTimers();
 
 
-    if (!usuario || usuario.esAdmin || !usuario.restriccionHorario || !usuario.turno) return;
+    if (!usuario || usuario.esAdmin || normalizarRol(usuario.rol) === 'cocinero' || !usuario.restriccionHorario || !usuario.turno) return;
 
 
     const minsRestantes = minutosHastaFinTurno(usuario.turno, usuario.horarioLocal);

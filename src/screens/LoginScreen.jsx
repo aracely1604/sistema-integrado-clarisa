@@ -15,7 +15,7 @@ function Login() {
   const notify = (message, type = 'info') => {
     setToast({ message, type });
     window.clearTimeout(window.__loginToastTimer);
-    window.__loginToastTimer = window.setTimeout(() => setToast(null), 3200);
+    window.__loginToastTimer = window.setTimeout(() => setToast(null), 8000);
   };
 
   const handleLogin = async () => {

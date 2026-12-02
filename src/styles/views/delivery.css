@@ -83,6 +83,11 @@
   color: #64748b;
 }
 
+.delivery-order-main .delivery-payment-note {
+  color: #0f766e;
+  font-weight: 800;
+}
+
 .delivery-order-main p,
 .delivery-order-main small,
 .delivery-products span,

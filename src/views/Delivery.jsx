@@ -11,7 +11,11 @@ import TourGuiado from '../components/TourGuiado';
 
 const estadosPedido = [
   { id: 'pendiente', nombre: 'Pendiente' },
+  { id: 'preparando', nombre: 'En preparación' },
+  { id: 'listo_cocina', nombre: 'Preparación terminada · espera caja' },
+  { id: 'listo_para_retiro', nombre: 'Listo para retiro' },
   { id: 'listo_despacho', nombre: 'Listo para despacho' },
+  { id: 'listo_para_despacho', nombre: 'Listo para despacho' },
   { id: 'recibido', nombre: 'Recibido' },
   { id: 'en_camino', nombre: 'En camino' },
   { id: 'entregado', nombre: 'Entregado' },
@@ -23,6 +27,14 @@ const normalizarEstado = (estado) => String(estado || 'recibido')
   .replaceAll(' ', '_')
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '');
+
+const modalidadPedido = (pedido) => {
+  const valores = [pedido.modalidad, pedido.modalidadEntrega, pedido.tipoEntrega, pedido.entrega?.modalidad, pedido.entrega?.tipo, pedido.metodoEntrega, pedido.tipo]
+    .map(normalizarEstado);
+  return valores.some((valor) => ['presencial', 'local', 'pickup', 'takeaway'].includes(valor) || valor.includes('retiro') || valor.includes('presencial'))
+    ? 'retiro'
+    : 'delivery';
+};
 
 const obtenerIndiceEstado = (estado) => Math.max(0, estadosPedido.findIndex((item) => item.id === normalizarEstado(estado)));
 
@@ -54,10 +66,11 @@ const PASOS_TOUR_REPARTOS = [
   { target: '[data-tour="perfil"]', content: 'Tu perfil: toca tu foto para cambiarla y para editar tu correo y tu teléfono.' },
   { target: '[data-tour="rep-vehiculo"]', content: 'Tu vehículo de reparto: marca, color y patente. "Editar vehículo" los actualiza. Si aún no los completas, el sistema te los pide al tomar tu primer pedido.' },
   { target: '[data-tour="rep-lista"]', content: 'Pedidos activos en tiempo real, con la cantidad de pedidos que hay ahora. Si no hay ninguno, verás el aviso "No hay pedidos pendientes por ahora".' },
-  { target: '[data-tour="rep-pedido"]', content: 'Cada pedido muestra su código, el cliente, la dirección, el teléfono, los productos y el total. "Tomar pedido" te lo asigna (uno a la vez). Cuando sale a reparto marcas "En camino", y al entregar ingresas el código final de 4 dígitos y presionas "Completar entrega".' },
+  { target: '[data-tour="rep-pedido"]', content: 'Cada pedido muestra el cliente, la dirección, el teléfono, los productos y cómo cobrar. Al tomar un pedido disponible queda asignado y pasa a En camino. Al llegar al domicilio, marca la llegada y luego ingresa el código que te entrega el cliente.' },
 ];
 
 const esPedidoPendiente = (estado) => ['recibido', 'recibidos', 'pendiente', 'pendientes'].includes(normalizarEstado(estado));
+const puedeTomarDelivery = (pedido) => ['listo_despacho', 'listo_para_despacho'].includes(normalizarEstado(pedido.estado));
 function Delivery({ notify }) {
   const navigate = useNavigate();
   const { usuario: sesion } = useAuth();
@@ -75,7 +88,10 @@ function Delivery({ notify }) {
       consulta,
       (resultado) => {
         const pedidosActualizados = resultado.docs
-          .map((documento) => ({ id: documento.id, ...documento.data() }))
+          .map((documento) => {
+            const datos = documento.data();
+            return { ...datos, numeroPedido: datos.codigo || datos.codigoPedido || datos.numeroPedido || datos.id || documento.id, id: documento.id, firestoreId: documento.id };
+          })
           .filter((pedido) => normalizarEstado(pedido.estado) !== 'entregado')
           .sort((a, b) => fechaPedido(b) - fechaPedido(a));
         setPedidos(pedidosActualizados);
@@ -97,12 +113,10 @@ function Delivery({ notify }) {
   const datosAutoCompletos = Boolean(sesion.patente && sesion.colorAuto && sesion.marcaAuto);
 
   const repartidorId = sesion.uid || sesion.user;
-  const pedidoEnCurso = pedidos.find((pedido) => (
-    pedido.repartidorId === repartidorId
-    && ['listo_despacho', 'en_camino'].includes(normalizarEstado(pedido.estado))
-  ));
   const pedidosVisibles = pedidos.filter((pedido) => (
-    pedido.repartidorId === repartidorId || !pedido.repartidorId
+    modalidadPedido(pedido) === 'delivery'
+    && (pedido.repartidorId === repartidorId
+      || (!pedido.repartidorId && puedeTomarDelivery(pedido)))
   ));
 
   const datosRepartidor = {
@@ -120,20 +134,17 @@ function Delivery({ notify }) {
     try {
 
 
-      if (pedidoEnCurso) {
-        notify('Ya tienes un pedido asignado. Completa ese antes de tomar otro.', 'info');
-        return;
-      }
-
       await runTransaction(db, async (transaccion) => {
-        const referencia = doc(db, 'pedidos', pedido.id);
+        const referencia = doc(db, 'pedidos', pedido.firestoreId || pedido.id);
         const captura = await transaccion.get(referencia);
 
         if (!captura.exists()) throw new Error('El pedido ya no existe.');
 
         const pedidoActual = captura.data();
-        if (!esPedidoPendiente(pedidoActual.estado)) {
-          throw new Error('Este pedido ya no está pendiente.');
+        if (!puedeTomarDelivery(pedidoActual)) {
+          throw new Error(normalizarEstado(pedidoActual.estado) === 'listo_cocina'
+            ? 'Cocina terminó el pedido. Espera a que caja confirme el despacho antes de tomarlo.'
+            : 'Solo puedes tomar pedidos confirmados por caja como listos para despacho.');
         }
         if (pedidoActual.repartidorId && pedidoActual.repartidorId !== repartidorId) {
           throw new Error('Otro repartidor ya tomó este pedido.');
@@ -141,15 +152,16 @@ function Delivery({ notify }) {
         if (pedidoActual.repartidorId === repartidorId) throw new Error('Este pedido ya está asignado a tu cuenta.');
 
         transaccion.update(referencia, {
-          estado: 'listo_despacho',
+          estado: 'en_camino',
+          repartidorEnDomicilio: false,
           tomadoEn: serverTimestamp(),
           actualizadoEn: serverTimestamp(),
-          historialEstados: agregarEventoHistorial(pedidoActual, { estado: 'listo_despacho', fecha: new Date().toISOString(), actorNombre: datosRepartidor.repartidorNombre, actorRol: 'delivery' }),
+          historialEstados: agregarEventoHistorial(pedidoActual, { estado: 'en_camino', fecha: new Date().toISOString(), actorNombre: datosRepartidor.repartidorNombre, actorRol: 'delivery' }),
           ...datosRepartidor,
         });
       });
 
-      notify('Pedido tomado. Márcalo En camino cuando inicies el despacho.', 'success');
+      notify('Pedido tomado y marcado En camino. Marca la llegada al domicilio para ingresar el código.', 'success');
     } catch (error) {
       console.error('No se pudo actualizar pedido:', error);
       notify(error.message || 'No se pudo tomar el pedido en Firebase.', 'error');
@@ -184,12 +196,12 @@ function Delivery({ notify }) {
     setActualizandoId(pedido.id);
     try {
       await runTransaction(db, async (transaccion) => {
-        const referencia = doc(db, 'pedidos', pedido.id);
+        const referencia = doc(db, 'pedidos', pedido.firestoreId || pedido.id);
         const captura = await transaccion.get(referencia);
         if (!captura.exists()) throw new Error('El pedido ya no existe.');
         const actual = captura.data();
         if (actual.repartidorId !== repartidorId) throw new Error('Este pedido no está asignado a tu cuenta.');
-        if (normalizarEstado(actual.estado) !== 'listo_despacho') throw new Error('El pedido ya no está listo para despacho.');
+        if (!puedeTomarDelivery(actual)) throw new Error('El pedido ya no está listo para despacho.');
         transaccion.update(referencia, {
           estado: 'en_camino', actualizadoEn: serverTimestamp(), ...datosRepartidor,
           historialEstados: agregarEventoHistorial(actual, { estado: 'en_camino', fecha: new Date().toISOString(), actorNombre: datosRepartidor.repartidorNombre, actorRol: 'delivery' }),
@@ -201,11 +213,35 @@ function Delivery({ notify }) {
     } finally { setActualizandoId(''); }
   };
 
+  const marcarLlegadaDomicilio = async (pedido) => {
+    setActualizandoId(pedido.id);
+    try {
+      await runTransaction(db, async (transaccion) => {
+        const referencia = doc(db, 'pedidos', pedido.firestoreId || pedido.id);
+        const captura = await transaccion.get(referencia);
+        if (!captura.exists()) throw new Error('El pedido ya no existe.');
+        const actual = captura.data();
+        if (actual.repartidorId !== repartidorId) throw new Error('Este pedido no está asignado a tu cuenta.');
+        if (normalizarEstado(actual.estado) !== 'en_camino') throw new Error('El pedido debe estar en camino para registrar la llegada.');
+        transaccion.update(referencia, {
+          repartidorEnDomicilio: true,
+          llegadaDomicilioEn: serverTimestamp(),
+          actualizadoEn: serverTimestamp(),
+        });
+      });
+      notify('Llegada registrada. Solicita al cliente el código de entrega.', 'success');
+    } catch (error) {
+      notify(error.message || 'No se pudo registrar la llegada al domicilio.', 'error');
+    } finally {
+      setActualizandoId('');
+    }
+  };
+
 
   const completarPedido = async (pedido) => {
     const codigoIngresado = String(codigosFinales[pedido.id] || '').trim();
 
-    if (codigoIngresado !== String(pedido.codigoFinal || '').trim()) {
+    if (codigoIngresado.toUpperCase() !== String(pedido.codigoFinal || '').trim().toUpperCase()) {
       notify('El código final no coincide. Pídeselo al cliente y vuelve a intentar.', 'error');
       return;
     }
@@ -213,7 +249,7 @@ function Delivery({ notify }) {
     setActualizandoId(pedido.id);
     try {
       await runTransaction(db, async (transaccion) => {
-        const referencia = doc(db, 'pedidos', pedido.id);
+        const referencia = doc(db, 'pedidos', pedido.firestoreId || pedido.id);
         const captura = await transaccion.get(referencia);
 
         if (!captura.exists()) throw new Error('El pedido ya no existe.');
@@ -221,6 +257,9 @@ function Delivery({ notify }) {
         const pedidoActual = captura.data();
         if (pedidoActual.repartidorId !== repartidorId) {
           throw new Error('Este pedido esta tomado por otro repartidor.');
+        }
+        if (pedidoActual.repartidorEnDomicilio !== true) {
+          throw new Error('Registra primero la llegada al domicilio antes de ingresar el código.');
         }
 
         transaccion.update(referencia, {
@@ -293,24 +332,39 @@ function Delivery({ notify }) {
             {pedidosVisibles.map((pedido) => {
               const indiceEstado = obtenerIndiceEstado(pedido.estado);
               const cliente = pedido.entrega || {};
+              const datosCliente = pedido.cliente && typeof pedido.cliente === 'object' ? pedido.cliente : {};
               const nombreCliente = [
-                cliente.nombre || pedido.nombre || pedido.nombres,
-                cliente.apellido || pedido.apellido || pedido.apellidos,
+                cliente.nombre || cliente.nombres || datosCliente.nombre || datosCliente.nombres || pedido.nombre || pedido.nombres,
+                cliente.apellido || cliente.apellidos || datosCliente.apellido || datosCliente.apellidos || pedido.apellido || pedido.apellidos,
               ].filter(Boolean).join(' ') || (typeof pedido.cliente === 'string' ? pedido.cliente : 'Cliente');
               const direccionCliente = cliente.direccion || pedido.direccion || pedido.domicilio || 'Dirección no registrada';
-              const telefonoCliente = cliente.telefono || pedido.telefono || '-';
+              const telefonoCliente = cliente.telefono || datosCliente.telefono || pedido.telefono || '-';
+              const totalCobrar = Number(pedido.total || pedido.totales?.total || pedido.montoTotal || 0);
+              const metodoPago = normalizarEstado(pedido.pago?.metodo || pedido.metodoPago || '');
+              const montoEfectivo = Number(pedido.pago?.montoEfectivo ?? pedido.montoEfectivo ?? 0);
+              const esPagoEfectivo = metodoPago.includes('efectivo');
+              const requiereMaquina = ['tarjeta', 'debito', 'credito', 'redcompra'].some((metodo) => metodoPago.includes(metodo));
+              const indicacionPago = esPagoEfectivo
+                ? (montoEfectivo > 0
+                  ? `Efectivo: recibe $${montoEfectivo.toLocaleString('es-CL')} · vuelto $${Math.max(0, montoEfectivo - totalCobrar).toLocaleString('es-CL')}`
+                  : `Cobrar $${totalCobrar.toLocaleString('es-CL')} en efectivo`)
+                : requiereMaquina
+                  ? `Llevar máquina · cobrar $${totalCobrar.toLocaleString('es-CL')} con tarjeta`
+                  : `Pago: ${pedido.pago?.metodo || pedido.metodoPago || 'No indicado'} · total $${totalCobrar.toLocaleString('es-CL')}`;
 
               const asignadoAMi = pedido.repartidorId === repartidorId;
               const esPedidoEnCurso = normalizarEstado(pedido.estado) === 'en_camino' && asignadoAMi;
+              const llegoAlDomicilio = pedido.repartidorEnDomicilio === true;
 
 
               return (
                 <article data-tour="rep-pedido" className="delivery-order" key={pedido.id}>
                   <div className="delivery-order-main">
-                    <span className="delivery-order-code">#{pedido.id.slice(0, 6).toUpperCase()}</span>
+                    <span className="delivery-order-code">#{pedido.numeroPedido || pedido.id.slice(-6).toUpperCase()}</span>
                     <h3>{nombreCliente}</h3>
                     <p>{direccionCliente}</p>
                     <small>{telefonoCliente} · {formatearFechaHora(pedido.creadoEn || pedido.createdAt || pedido.fecha)}</small>
+                    <small className="delivery-payment-note">{indicacionPago}</small>
                   </div>
 
                   <div className="delivery-products">
@@ -323,20 +377,23 @@ function Delivery({ notify }) {
 
                   <div className="delivery-state">
                     <span className={esPedidoPendiente(pedido.estado) ? 'delivery-pending-state' : ''}>{esPedidoPendiente(pedido.estado) ? 'Pendiente' : estadosPedido[indiceEstado]?.nombre || 'Pendiente'}</span>
-                    <strong>${Number(pedido.total || 0).toLocaleString('es-CL')}</strong>
+                    <strong>${totalCobrar.toLocaleString('es-CL')}</strong>
                     {asignadoAMi ? (
                       <>
-                        {normalizarEstado(pedido.estado) === 'listo_despacho' && <button className="btn btn-secondary" disabled={actualizandoId === pedido.id} onClick={() => iniciarDespacho(pedido)}>En camino</button>}
-                        {esPedidoEnCurso && <>
+                        {puedeTomarDelivery(pedido) && <button className="btn btn-secondary" disabled={actualizandoId === pedido.id} onClick={() => iniciarDespacho(pedido)}>En camino</button>}
+                        {esPedidoEnCurso && !llegoAlDomicilio && <button className="btn btn-secondary" disabled={actualizandoId === pedido.id} onClick={() => marcarLlegadaDomicilio(pedido)}>Llegué al domicilio</button>}
+                        {esPedidoEnCurso && llegoAlDomicilio && <>
                           <input
                           className="field delivery-code-field"
-                          inputMode="numeric"
-                          maxLength="4"
-                          placeholder="Código final"
+                          type="text"
+                          inputMode="text"
+                          autoCapitalize="characters"
+                          maxLength="12"
+                          placeholder="Código de entrega"
                           value={codigosFinales[pedido.id] || ''}
                           onChange={(evento) => setCodigosFinales({
                             ...codigosFinales,
-                            [pedido.id]: evento.target.value.replace(/\D/g, '').slice(0, 4),
+                            [pedido.id]: evento.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 12),
                           })}
                           />
                           <button
@@ -348,10 +405,10 @@ function Delivery({ notify }) {
                           </button>
                         </>}
                       </>
-                    ) : (
+                    ) : puedeTomarDelivery(pedido) ? (
                       <button
                         className="btn btn-primary"
-                        disabled={actualizandoId === pedido.id || Boolean(pedidoEnCurso)}
+                        disabled={actualizandoId === pedido.id}
                         onClick={() => {
                           if (!datosAutoCompletos) {
                             setVehiculo({ patente: '', marcaAuto: '', colorAuto: '' });
@@ -361,8 +418,10 @@ function Delivery({ notify }) {
                           tomarPedido(pedido);
                         }}
                       >
-                        {pedidoEnCurso ? 'Completa el pedido en curso' : datosAutoCompletos ? 'Tomar pedido' : 'Completa tu vehículo'}
+                        {datosAutoCompletos ? 'Tomar pedido · En camino' : 'Completa tu vehículo'}
                       </button>
+                    ) : (
+                      <small className="muted">{normalizarEstado(pedido.estado) === 'listo_cocina' ? 'Esperando confirmación de caja' : 'Disponible para delivery cuando caja confirme el despacho'}</small>
                     )}
                   </div>
                 </article>

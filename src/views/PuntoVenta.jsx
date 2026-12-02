@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { collection, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../controllers/AuthContext';
 import { suscribirProductosVenta, suscribirRecetasVenta, registrarVentaConStock, registrarAutoconsumoConStock } from '../controllers/VentaControl.jsx';
@@ -72,6 +72,9 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
   const [metodoPago, setMetodoPago] = useState(metodosPago[0] || '');
   const [montoEfectivo, setMontoEfectivo] = useState('');
   const [efectivoInicial, setEfectivoInicial] = useState('');
+  const [mostrarCierreTurno, setMostrarCierreTurno] = useState(false);
+  const [efectivoContadoCierre, setEfectivoContadoCierre] = useState('');
+  const [guardandoCierre, setGuardandoCierre] = useState(false);
   const [cajaSincronizada, setCajaSincronizada] = useState(false);
   const [mostrarAlertaInicio, setMostrarAlertaInicio] = useState(false);
   const [alertaInicialMostrada, setAlertaInicialMostrada] = useState(false);
@@ -195,6 +198,36 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
   const montoPagado = Number(montoEfectivo);
   const vuelto = metodoPago === 'Efectivo' && montoPagado >= total ? montoPagado - total : 0;
 
+  const ventasCajaActual = cajaActual?.id
+    ? (JSON.parse(localStorage.getItem('ventas')) || []).filter((venta) => venta.cajaId === cajaActual.id && venta.tipo !== 'autoconsumo')
+    : [];
+  const normalizarMetodoPago = (valor) => String(valor || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const ventasEfectivoCaja = ventasCajaActual.filter((venta) => normalizarMetodoPago(venta.metodoPago) === 'efectivo');
+  const totalVentasEfectivoCaja = ventasEfectivoCaja.reduce((suma, venta) => suma + Number(venta.total || 0), 0);
+  const resumenMetodosPago = Object.values(ventasCajaActual.reduce((resumen, venta) => {
+    const metodo = String(venta.metodoPago || 'No indicado').trim() || 'No indicado';
+    const clave = normalizarMetodoPago(metodo) || 'no indicado';
+    resumen[clave] = { metodo, total: (resumen[clave]?.total || 0) + Number(venta.total || 0), cantidad: (resumen[clave]?.cantidad || 0) + 1 };
+    return resumen;
+  }, {}));
+  const metodosCierre = [...new Map([...metodosPago, ...resumenMetodosPago.map((item) => item.metodo)]
+    .map((metodo) => [normalizarMetodoPago(metodo) || 'no indicado', metodo])).values()]
+    .map((metodo) => resumenMetodosPago.find((item) => normalizarMetodoPago(item.metodo) === normalizarMetodoPago(metodo)) || { metodo, total: 0, cantidad: 0 });
+  const totalVentasCaja = ventasCajaActual.reduce((suma, venta) => suma + Number(venta.total || 0), 0);
+  const autoconsumosCajaActual = cajaActual?.id
+    ? (JSON.parse(localStorage.getItem('autoconsumos')) || []).filter((registro) => (
+      registro.cajaId === cajaActual.id
+      || (!registro.cajaId
+        && registro.local === localId
+        && registro.trabajadorId === (trabajador?.uid || trabajador?.rut || usuario)
+        && new Date(registro.fecha || 0).getTime() >= new Date(cajaActual.abiertaDesde || 0).getTime())
+    ))
+    : [];
+  const totalAutoconsumoCierre = autoconsumosCajaActual.reduce((suma, registro) => suma + Number(registro.total || 0), 0);
+  const efectivoEsperadoCierre = Number(cajaActual?.efectivoInicial || 0) + totalVentasEfectivoCaja;
+  const efectivoIngresadoCierre = efectivoContadoCierre === '' ? null : Number(efectivoContadoCierre);
+  const diferenciaCierre = efectivoIngresadoCierre === null ? null : efectivoIngresadoCierre - efectivoEsperadoCierre;
+
   const guardarCajas = (cajas) => {
     localStorage.setItem('cajas', JSON.stringify(cajas));
     window.dispatchEvent(new Event('cajas-actualizadas'));
@@ -304,6 +337,7 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
       trabajadorRut: trabajador?.rut || '',
       local: localId,
       localNombre,
+      cajaId: cajaActual?.id || null,
       productos: autoconsumo,
       total: totalAutoconsumo,
       usuario: identificadorTrabajador,
@@ -429,27 +463,76 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
       return;
     }
 
+    setEfectivoContadoCierre('');
+    setMostrarCierreTurno(true);
+  };
+
+  const confirmarCierreTurno = async () => {
+    if (efectivoContadoCierre === '' || !Number.isFinite(efectivoIngresadoCierre) || efectivoIngresadoCierre < 0) {
+      notify('Ingresa el efectivo contado para realizar el cuadre.', 'error');
+      return;
+    }
     const cajas = JSON.parse(localStorage.getItem('cajas')) || [];
     const cajaParaCerrar = cajaActual || cajas.find((caja) => caja.local === localId && caja.usuario === usuario);
-    const cajasActualizadas = cajas.filter((caja) => !(caja.local === localId && caja.usuario === usuario));
+    if (!cajaParaCerrar?.id) {
+      notify('No se encontró la caja abierta para guardar el cuadre.', 'error');
+      return;
+    }
+
+    setGuardandoCierre(true);
     const cerradaEn = new Date().toISOString();
-
-    guardarCajas(cajasActualizadas);
-    setCajaActual(null);
-    setCajaAbierta(false);
-
+    const diferenciaAbsoluta = Math.abs(diferenciaCierre);
+    const tipoAlertaCierre = diferenciaCierre > 0 ? 'cierre_caja_sobrante' : 'cierre_caja_faltante';
+    const descripcionDiferencia = diferenciaCierre > 0 ? 'sobrante' : 'faltante';
     try {
-      if (cajaParaCerrar?.id) {
-        await updateDoc(doc(db, 'cajas', cajaParaCerrar.id), {
-          estado: 'cerrada',
-          cerradaEn,
-          cerradaPor: usuario,
+      const lote = writeBatch(db);
+      lote.update(doc(db, 'cajas', cajaParaCerrar.id), {
+        estado: 'cerrada',
+        cerradaEn,
+        cerradaPor: usuario,
+        totalVentas: totalVentasCaja,
+        ventasEfectivo: totalVentasEfectivoCaja,
+        ventasPorMetodo: Object.fromEntries(metodosCierre.map((item) => [normalizarMetodoPago(item.metodo) || 'no_indicado', item.total])),
+        autoconsumoTotal: totalAutoconsumoCierre,
+        autoconsumoCantidad: autoconsumosCajaActual.length,
+        efectivoEsperado: efectivoEsperadoCierre,
+        efectivoContado: efectivoIngresadoCierre,
+        diferenciaCaja: diferenciaCierre,
+        estadoCuadre: diferenciaCierre === 0 ? 'cuadrado' : diferenciaCierre > 0 ? 'sobrante' : 'faltante',
+      });
+      if (diferenciaCierre !== 0) {
+        const nombreCajero = [trabajador?.nombre || nombre, trabajador?.apellido || apellido].filter(Boolean).join(' ').trim() || usuario;
+        lote.set(doc(collection(db, 'notificacionesAdmin')), {
+          tipo: tipoAlertaCierre,
+          titulo: diferenciaCierre > 0 ? 'Sobrante en cierre de caja' : 'Faltante en cierre de caja',
+          mensaje: `El cierre de ${localNombre} de ${nombreCajero} registró un ${descripcionDiferencia} de $${diferenciaAbsoluta.toLocaleString('es-CL')}.`,
+          local: localId,
+          localNombre,
+          cajaId: cajaParaCerrar.id,
+          cajero: usuario,
+          cajeroNombre: nombreCajero,
+          efectivoEsperado: efectivoEsperadoCierre,
+          efectivoContado: efectivoIngresadoCierre,
+          diferenciaCaja: diferenciaCierre,
+          ventasPorMetodo: Object.fromEntries(metodosCierre.map((item) => [normalizarMetodoPago(item.metodo) || 'no_indicado', item.total])),
+          autoconsumoTotal: totalAutoconsumoCierre,
+          leida: false,
+          creadaEn: cerradaEn,
         });
       }
-      notify(`Caja de ${localNombre} cerrada por ${nombre} ${apellido}.`, 'success');
+      await lote.commit();
+      guardarCajas(cajas.filter((caja) => !(caja.local === localId && caja.usuario === usuario)));
+      setCajaActual(null);
+      setCajaAbierta(false);
+      setMostrarCierreTurno(false);
+      notify(diferenciaCierre === 0
+        ? 'Turno cerrado con cuadre exacto.'
+        : `Turno cerrado con ${descripcionDiferencia} de $${diferenciaAbsoluta.toLocaleString('es-CL')}. Se notificó al administrador.`, diferenciaCierre === 0 ? 'success' : 'error');
     } catch (error) {
-      console.error('Error al guardar cierre de caja en Firebase:', error);
-      notify('Caja cerrada localmente, pero no se pudo actualizar en Firebase.', 'error');
+      console.error('Error al guardar cierre y cuadre de caja en Firebase:', error);
+      notify('No se pudo guardar el cuadre en Firebase. La caja sigue abierta.', 'error');
+    } finally {
+      setGuardandoCierre(false);
     }
   };
 
@@ -952,6 +1035,45 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
                 }}
               >
                 Abrir caja
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+      {mostrarCierreTurno && (
+        <div className="modal-backdrop" role="presentation">
+          <section className="modal-card cash-opening-modal cash-closing-modal" role="dialog" aria-modal="true" aria-labelledby="cierre-turno-titulo">
+            <h2 id="cierre-turno-titulo">Cerrar turno y cuadrar caja</h2>
+            <p className="muted">Revisa todos los medios de pago y el autoconsumo del turno. Cuenta el efectivo físico para compararlo con el fondo inicial y las ventas en efectivo.</p>
+            <div className="cash-close-summary">
+              <p><span>Fondo inicial</span><strong>${Number(cajaActual?.efectivoInicial || 0).toLocaleString('es-CL')}</strong></p>
+              <p><span>Ventas en efectivo</span><strong>${totalVentasEfectivoCaja.toLocaleString('es-CL')}</strong></p>
+              <p><span>Efectivo esperado</span><strong>${efectivoEsperadoCierre.toLocaleString('es-CL')}</strong></p>
+              {metodosCierre.map((item) => <p key={item.metodo}><span>Ventas con {item.metodo} ({item.cantidad})</span><strong>${item.total.toLocaleString('es-CL')}</strong></p>)}
+              <p><span>Autoconsumo ({autoconsumosCajaActual.length})</span><strong>${totalAutoconsumoCierre.toLocaleString('es-CL')}</strong></p>
+              <p><span>Total de ventas</span><strong>${totalVentasCaja.toLocaleString('es-CL')}</strong></p>
+            </div>
+            <label className="cash-opening-field" htmlFor={`efectivo-contado-${localId}`}>
+              Efectivo contado en caja
+              <input
+                id={`efectivo-contado-${localId}`}
+                className="field"
+                type="number"
+                min="0"
+                step="100"
+                autoFocus
+                value={efectivoContadoCierre}
+                onChange={(evento) => setEfectivoContadoCierre(evento.target.value)}
+                placeholder="Ej.: 85000"
+              />
+            </label>
+            {diferenciaCierre !== null && Number.isFinite(diferenciaCierre) && <p className={`cash-close-difference ${diferenciaCierre === 0 ? 'balanced' : ''}`}>
+              {diferenciaCierre === 0 ? 'Cuadre exacto' : diferenciaCierre > 0 ? 'Sobrante' : 'Faltante'}: <strong>${Math.abs(diferenciaCierre).toLocaleString('es-CL')}</strong>
+            </p>}
+            <div className="modal-actions cash-opening-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setMostrarCierreTurno(false)} disabled={guardandoCierre}>Cancelar</button>
+              <button type="button" className="btn btn-primary" onClick={confirmarCierreTurno} disabled={guardandoCierre}>
+                {guardandoCierre ? 'Guardando cuadre…' : 'Confirmar cierre de turno'}
               </button>
             </div>
           </section>
