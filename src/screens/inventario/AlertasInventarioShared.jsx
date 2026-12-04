@@ -49,8 +49,8 @@ export function Subseccion({ titulo, cantidad, color, textoVacio, claseLista = '
 // ─── Fila de stock con vencimiento ───
 export function FilaStockConVencimiento({ vencido, onAbrir, children }) {
   const c = vencido
-    ? { bg: '#FCEBEB', border: '#F5A6A6', text: '#791F1F', Icono: FiSlash, label: 'Reposición no disponible' }
-    : { bg: '#FAEEDA', border: '#FAC775', text: '#633806', Icono: FiInfo,  label: 'Recomendación disponible' };
+    ? { bg: 'var(--color-peligro-fondo)', border: '#F5A6A6', text: 'var(--color-peligro-texto)', Icono: FiSlash, label: 'Reposición no disponible' }
+    : { bg: 'var(--color-aviso-fondo)', border: '#FAC775', text: 'var(--color-aviso-texto)', Icono: FiInfo,  label: 'Recomendación disponible' };
   return (
     <div>
       <div style={vencido ? { opacity: 0.5, filter: 'grayscale(0.4)' } : undefined}>{children}</div>
@@ -95,12 +95,12 @@ export function resumenEstadoLocal(stockLocal, vencLocal) {
   const nAvisos    = nBajos + nPorVencer;
 
   const base = nUrgentes > 0
-    ? { Icono: FiAlertTriangle, bg: '#FCEBEB', color: '#791F1F',
+    ? { Icono: FiAlertTriangle, bg: 'var(--color-peligro-fondo)', color: 'var(--color-peligro-texto)',
         texto: `${nUrgentes} ${nUrgentes === 1 ? 'requiere' : 'requieren'} acción` }
     : nAvisos > 0
-    ? { Icono: FiAlertTriangle, bg: '#FAEEDA', color: '#633806',
+    ? { Icono: FiAlertTriangle, bg: 'var(--color-aviso-fondo)', color: 'var(--color-aviso-texto)',
         texto: `${nAvisos} ${nAvisos === 1 ? 'aviso' : 'avisos'}` }
-    : { Icono: FiCheckCircle, bg: '#EAF3DE', color: '#27500A', texto: 'Todo en orden' };
+    : { Icono: FiCheckCircle, bg: 'var(--color-exito-fondo)', color: 'var(--color-exito-texto)', texto: 'Todo en orden' };
 
   const detalle = [
     nVencidos  > 0 && `${nVencidos} ${nVencidos === 1 ? 'vencido' : 'vencidos'}`,
@@ -154,11 +154,11 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
       </p>
 
       <div style={ESTILO_FILA}>
-        <span><span style={{ color: '#E24B4A' }}>●</span> Vencido (pérdida) · {m.vencidos.length}</span>
+        <span><span style={{ color: 'var(--color-peligro)' }}>●</span> Vencido (pérdida) · {m.vencidos.length}</span>
         <strong>{formatearPrecio(m.valorVencido)}</strong>
       </div>
       <div style={ESTILO_FILA}>
-        <span><span style={{ color: '#BA7517' }}>●</span> Por vencer · {m.porVencer.length}</span>
+        <span><span style={{ color: 'var(--color-aviso)' }}>●</span> Por vencer · {m.porVencer.length}</span>
         <strong>{formatearPrecio(m.valorPorVencer)}</strong>
       </div>
 
@@ -172,7 +172,7 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
                   <span style={{ display: 'block', fontWeight: 600 }}>
                     {i.nombre}{i.inactivo && <EtiquetaDesactivado />}
                   </span>
-                  <span style={{ fontSize: 11.5, color: vencido ? '#E24B4A' : '#BA7517' }}>
+                  <span style={{ fontSize: 11.5, color: vencido ? 'var(--color-peligro)' : 'var(--color-aviso)' }}>
                     {i.qty} {i.unitQty} ·{' '}
                     {vencido
                       ? `venció hace ${Math.abs(i.vence)} ${Math.abs(i.vence) === 1 ? 'día' : 'días'}`
@@ -205,7 +205,7 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
                 </span>
               </span>
               <span style={{ textAlign: 'right' }}>
-                <strong style={{ color: '#639922' }}>{formatearPrecio(o.oferta)}</strong>
+                <strong style={{ color: 'var(--color-exito)' }}>{formatearPrecio(o.oferta)}</strong>
                 <span style={{ display: 'block', fontSize: 11.5, color: 'var(--c-textSecondary)' }}>
                   antes {formatearPrecio(o.precioVenta)}{descuento > 0 ? ` · -${descuento}%` : ''}
                 </span>
@@ -222,15 +222,15 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
 export const textoUnidades = (n) => `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
 
 export function colorPreparables(n) {
-  if (n <= 0) return '#E24B4A';
-  if (n <= 3) return '#BA7517';
-  return '#639922';
+  if (n <= 0) return 'var(--color-peligro)';
+  if (n <= 3) return 'var(--color-aviso)';
+  return 'var(--color-exito)';
 }
 
 // Ingredientes sin producto activo (desasignados o con producto desactivado)
 export function textoFaltantes(r) {
   const nombres = (r.faltantes ?? []).map(f => f.nombreIngrediente).join(', ');
-  return nombres ? `Sin producto activo: ${nombres}` : 'Receta incompleta';
+  return nombres ? `Sin producto activo: ${nombres}` : 'Producto elaborado incompleto';
 }
 
 export function textoLimitante(r) {
@@ -279,7 +279,7 @@ export function DetalleRecetas({ resumen, localLabel }) {
   if (total === 0) {
     return (
       <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-placeholder, #B0ADA8)' }}>
-        {localLabel} todavía no tiene recetas asignadas.
+        {localLabel} todavía no tiene productos elaborados asignados.
       </p>
     );
   }
@@ -297,10 +297,10 @@ export function DetalleRecetas({ resumen, localLabel }) {
     <div style={{ color: 'var(--c-textPrimary)' }}>
       {/* ─── Resumen ─── */}
       <div style={{ display: 'flex', gap: 8 }}>
-        <TileResumen label="Recetas" value={total} />
+        <TileResumen label="Productos elaborados" value={total} />
         <TileResumen label="Se pueden preparar" value={`${disponibles.length}/${activasLista.length}`}
-          color={disponibles.length < activasLista.length ? '#E24B4A' : '#639922'} />
-        <TileResumen label="Incompletas" value={incompletas.length} color={incompletas.length > 0 ? '#BA7517' : undefined} />
+          color={disponibles.length < activasLista.length ? 'var(--color-peligro)' : 'var(--color-exito)'} />
+        <TileResumen label="Incompletas" value={incompletas.length} color={incompletas.length > 0 ? 'var(--color-aviso)' : undefined} />
       </div>
       {(inactivas > 0 || sinAsignar > 0) && (
         <p style={{ margin: '8px 0 0', fontSize: 11.5, color: 'var(--c-textSecondary)' }}>
@@ -316,7 +316,7 @@ export function DetalleRecetas({ resumen, localLabel }) {
         <div style={{ marginTop: 22 }}>
           <TituloSeccion>INGREDIENTES MÁS USADOS</TituloSeccion>
           <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--c-textSecondary)' }}>
-            <strong style={{ color: 'var(--c-textPrimary)' }}>{ingredienteClave.nombre}</strong> está en {ingredienteClave.recetas} de {ingredienteClave.de} recetas.
+            <strong style={{ color: 'var(--c-textPrimary)' }}>{ingredienteClave.nombre}</strong> está en {ingredienteClave.recetas} de {ingredienteClave.de} productos elaborados.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {ranking.map((ing, i) => (
@@ -337,17 +337,17 @@ export function DetalleRecetas({ resumen, localLabel }) {
 
       {/* ─── Grupos de recetas ─── */}
       {incompletas.length > 0 && (
-        <Subseccion titulo="Incompletas" cantidad={incompletas.length} color="#BA7517" claseLista="">
-          {incompletas.map(r => <FilaReceta key={r.id} r={r} sub={textoFaltantes(r)} subColor="#BA7517" />)}
+        <Subseccion titulo="Incompletas" cantidad={incompletas.length} color="var(--color-aviso)" claseLista="">
+          {incompletas.map(r => <FilaReceta key={r.id} r={r} sub={textoFaltantes(r)} subColor="var(--color-aviso)" />)}
         </Subseccion>
       )}
       {sinStock.length > 0 && (
-        <Subseccion titulo="Sin stock suficiente" cantidad={sinStock.length} color="#E24B4A" claseLista="">
+        <Subseccion titulo="Sin stock suficiente" cantidad={sinStock.length} color="var(--color-peligro)" claseLista="">
           {sinStock.map(r => <FilaReceta key={r.id} r={r} sub={textoLimitante(r)} derecha={unidades(r)} />)}
         </Subseccion>
       )}
       {disponibles.length > 0 && (
-        <Subseccion titulo="Se pueden preparar" cantidad={disponibles.length} color="#639922" claseLista="">
+        <Subseccion titulo="Se pueden preparar" cantidad={disponibles.length} color="var(--color-exito)" claseLista="">
           {disponibles.map(r => <FilaReceta key={r.id} r={r} sub={textoLimitante(r)} derecha={unidades(r)} />)}
         </Subseccion>
       )}

@@ -159,7 +159,7 @@ export default function MobileLayout({ state, actions }) {
       ]
     : [
         { id: 'inventario',  label: 'Inventario',  icon: FiBox },
-        { id: 'recetas',     label: 'Recetas',     icon: FiBookOpen },
+        { id: 'recetas',     label: 'Asignación de ingredientes', icon: FiBookOpen },
         { id: 'proveedores', label: 'Proveedores', icon: FiTruck },
       ];
 
@@ -261,7 +261,7 @@ export default function MobileLayout({ state, actions }) {
                 onClick={() => setModalRecetaGlobalVisible(true)}
               >
                 <FiBookOpen size={15} />
-                <span>Gestionar recetas</span>
+                <span>Registrar producto elaborado</span>
               </button>
             )}
 
@@ -355,11 +355,11 @@ export default function MobileLayout({ state, actions }) {
       {/* ─── Métricas KPI ─── */}
       <div data-tour="inv-m-metricas" className="ml-metrics-row">
           {[
-            { label: 'Stock bajo',      value: criticos.length + bajos.length, color: criticos.length > 0 ? '#E24B4A' : '#BA7517', onPress: () => setKpiMetricas(true) },
+            { label: 'Stock bajo',      value: criticos.length + bajos.length, color: criticos.length > 0 ? 'var(--color-peligro)' : 'var(--color-aviso)', onPress: () => setKpiMetricas(true) },
             { label: 'En riesgo',       value: formatearPrecioCorto(metricas.valorRiesgo),
-              color: metricas.valorVencido > 0 ? '#E24B4A' : metricas.valorPorVencer > 0 ? '#BA7517' : 'var(--c-textPrimary)', onPress: () => setKpiMetricas(true) },
-            { label: 'Ofertas',         value: metricas.nOfertas, color: metricas.nOfertas > 0 ? '#639922' : 'var(--c-textPrimary)', onPress: () => setKpiMetricas(true) },
-            ...(!esCajero ? [{ label: 'Recetas', value: cargandoRecetas ? '…' : resumenRecetas.total, color: '#639922', onPress: () => setKpiRecetas(true) }] : []),
+              color: metricas.valorVencido > 0 ? 'var(--color-peligro)' : metricas.valorPorVencer > 0 ? 'var(--color-aviso)' : 'var(--c-textPrimary)', onPress: () => setKpiMetricas(true) },
+            { label: 'Ofertas',         value: metricas.nOfertas, color: metricas.nOfertas > 0 ? 'var(--color-exito)' : 'var(--c-textPrimary)', onPress: () => setKpiMetricas(true) },
+            ...(!esCajero ? [{ label: 'Asignación de ingredientes', value: cargandoRecetas ? '…' : resumenRecetas.total, color: 'var(--color-exito)', onPress: () => setKpiRecetas(true) }] : []),
           ].map((m, i) => (
             <button type="button" key={i} onClick={m.onPress} className="ml-metric-card">
               <span className="ml-metric-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{m.label}</span>
@@ -404,8 +404,8 @@ export default function MobileLayout({ state, actions }) {
           {activeTab === 'inventario' && (
             <div className="ml-tab-content">
               <div data-tour="inv-m-gestion" className="ml-nav-card">
-                <span className="ml-nav-icon" style={{ backgroundColor: '#E6F1FB' }}>
-                  <FiBox size={18} color="#0C447C" />
+                <span className="ml-nav-icon" style={{ backgroundColor: 'var(--color-info-fondo)' }}>
+                  <FiBox size={18} color="var(--color-info-texto)" />
                 </span>
                 <div className="ml-nav-info">
                   <p className="ml-nav-title">Gestión de Inventario</p>
@@ -426,10 +426,10 @@ export default function MobileLayout({ state, actions }) {
                     titulo={`STOCK A REPONER · ${criticos.length + bajos.length} PRODUCTO${criticos.length + bajos.length !== 1 ? 'S' : ''}`}
                     className="ml-section-label"
                   />
-                  <Subseccion titulo="Stock crítico" cantidad={criticos.length} color="#E24B4A" textoVacio="Sin productos en nivel crítico" claseLista="ml-list">
+                  <Subseccion titulo="Stock crítico" cantidad={criticos.length} color="var(--color-peligro)" textoVacio="Sin productos en nivel crítico" claseLista="ml-list">
                     {criticos.map(renderAlertaStock)}
                   </Subseccion>
-                  <Subseccion titulo="Stock bajo" cantidad={bajos.length} color="#BA7517" textoVacio="Sin productos con stock bajo" claseLista="ml-list">
+                  <Subseccion titulo="Stock bajo" cantidad={bajos.length} color="var(--color-aviso)" textoVacio="Sin productos con stock bajo" claseLista="ml-list">
                     {bajos.map(renderAlertaStock)}
                   </Subseccion>
                 </div>
@@ -440,10 +440,10 @@ export default function MobileLayout({ state, actions }) {
                   <div style={{ marginTop: 14 }}>
                     <TituloConAyuda titulo={`CONTROL DE VENCIMIENTOS · ${vencLocal.length}`} className="ml-section-label" />
                   </div>
-                  <Subseccion titulo="Vencidos" cantidad={vencidos.length} color="#E24B4A" textoVacio="Sin productos vencidos" claseLista="ml-list">
+                  <Subseccion titulo="Vencidos" cantidad={vencidos.length} color="var(--color-peligro)" textoVacio="Sin productos vencidos" claseLista="ml-list">
                     {vencidos.map(item => <VencimientoCard key={item.id} item={item} onVerDetalle={setModalVenc} />)}
                   </Subseccion>
-                  <Subseccion titulo="Por vencer" cantidad={porVencer.length} color="#BA7517" textoVacio="Sin productos por vencer" claseLista="ml-list">
+                  <Subseccion titulo="Por vencer" cantidad={porVencer.length} color="var(--color-aviso)" textoVacio="Sin productos por vencer" claseLista="ml-list">
                     {porVencer.map(item => <VencimientoCard key={item.id} item={item} onVerDetalle={setModalVenc} />)}
                   </Subseccion>
                 </div>
@@ -460,7 +460,7 @@ export default function MobileLayout({ state, actions }) {
 
               {criticos.length === 0 && bajos.length === 0 && vencLocal.length === 0 && recienteLocal.length === 0 && (
                 <div className="ml-empty-card">
-                  <FiCheckCircle size={20} color="#639922" />
+                  <FiCheckCircle size={20} color="var(--color-exito)" />
                   <span>Sin alertas en {LOCAL_LABELS[activeLocal]}</span>
                 </div>
               )}
@@ -471,12 +471,12 @@ export default function MobileLayout({ state, actions }) {
           {activeTab === 'recetas' && !esCajero && (
             <div className="ml-tab-content">
               <div data-tour="inv-m-gestion" className="ml-nav-card">
-                <span className="ml-nav-icon" style={{ backgroundColor: '#EAF3DE' }}>
-                  <FiBookOpen size={18} color="#27500A" />
+                <span className="ml-nav-icon" style={{ backgroundColor: 'var(--color-exito-fondo)' }}>
+                  <FiBookOpen size={18} color="var(--color-exito-texto)" />
                 </span>
                 <div className="ml-nav-info">
-                  <p className="ml-nav-title">Gestión de Recetas</p>
-                  <p className="ml-nav-desc">Administrar recetas e insumos</p>
+                  <p className="ml-nav-title">Asignación de ingredientes</p>
+                  <p className="ml-nav-desc">Asignar ingredientes del inventario a los productos elaborados</p>
                 </div>
                 <button
                   type="button"
@@ -491,9 +491,9 @@ export default function MobileLayout({ state, actions }) {
                 {[
                   { label: 'Total', value: cargandoRecetas ? '…' : resumenRecetas.total, color: 'var(--c-textPrimary)' },
                   { label: 'Preparables', value: cargandoRecetas ? '…' : `${resumenRecetas.preparables}/${resumenRecetas.activas}`,
-                    color: resumenRecetas.activas > resumenRecetas.preparables ? '#E24B4A' : '#639922' },
+                    color: resumenRecetas.activas > resumenRecetas.preparables ? 'var(--color-peligro)' : 'var(--color-exito)' },
                   { label: 'Incompletas', value: cargandoRecetas ? '…' : resumenRecetas.incompletas,
-                    color: resumenRecetas.incompletas > 0 ? '#BA7517' : 'var(--c-textPrimary)' },
+                    color: resumenRecetas.incompletas > 0 ? 'var(--color-aviso)' : 'var(--c-textPrimary)' },
                 ].map((m, i) => (
                   <button type="button" key={i} onClick={() => setKpiRecetas(true)} className="ml-metric-card">
                     <span className="ml-metric-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{m.label}</span>
@@ -515,7 +515,7 @@ export default function MobileLayout({ state, actions }) {
               </p>
               {!cargandoRecetas && resumenRecetas.recetas.length === 0 ? (
                 <div className="ml-empty-card">
-                  <span>Sin recetas asignadas a este local</span>
+                  <span>Sin productos elaborados asignados a este local</span>
                 </div>
               ) : (
                 <div className="ml-list">
@@ -552,8 +552,8 @@ export default function MobileLayout({ state, actions }) {
           {activeTab === 'proveedores' && (
             <div className="ml-tab-content">
               <div data-tour="inv-m-gestion" className="ml-nav-card">
-                <span className="ml-nav-icon" style={{ backgroundColor: '#FAEEDA' }}>
-                  <FiTruck size={18} color="#633806" />
+                <span className="ml-nav-icon" style={{ backgroundColor: 'var(--color-aviso-fondo)' }}>
+                  <FiTruck size={18} color="var(--color-aviso-texto)" />
                 </span>
                 <div className="ml-nav-info">
                   <p className="ml-nav-title">Gestión de Proveedores</p>
@@ -599,6 +599,7 @@ export default function MobileLayout({ state, actions }) {
 
       {/* ─── Modales ─── */}
       <ModalRegistrarProductoGlobal
+        usarCamara
         visible={modalProductoGlobal}
         onClose={() => setModalProductoGlobal(false)}
         onAbrirInventario={({ local, accion, codigo }) => setModalProductosGestion({
@@ -680,7 +681,7 @@ export default function MobileLayout({ state, actions }) {
       <FloatingSheet
         visible={kpiRecetas}
         onClose={() => setKpiRecetas(false)}
-        title={`Recetas · ${LOCAL_LABELS[activeLocal]}`}
+        title={`Asignación de ingredientes · ${LOCAL_LABELS[activeLocal]}`}
       >
         <DetalleRecetas resumen={resumenRecetas} localLabel={LOCAL_LABELS[activeLocal]} />
       </FloatingSheet>

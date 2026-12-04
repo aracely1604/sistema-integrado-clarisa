@@ -6,8 +6,8 @@
   display: flex;
   align-items: center;
   text-align: left;
-  background-color: var(--c-surface, #FFFFFF);
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  background-color: var(--c-surface, var(--color-superficie));
+  border: 0.5px solid var(--c-border, var(--color-borde));
   cursor: pointer;
   font-family: inherit;
   width: 100%;
@@ -49,12 +49,12 @@
 .inv-alert-nombre {
   font-size: 13px;
   font-weight: 500;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
 }
 
 .inv-alert-meta {
   font-size: 11px;
-  color: #7F8C8D;
+  color: var(--color-texto-secundario);
   margin-top: 2px;
 }
 
@@ -95,7 +95,7 @@
 .inv-alert-nombre-compact {
   font-size: 12px;
   font-weight: 500;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -103,7 +103,7 @@
 
 .inv-alert-meta-compact {
   font-size: 10px;
-  color: #7F8C8D;
+  color: var(--color-texto-secundario);
   margin-top: 1px;
 }
 
@@ -123,8 +123,8 @@
 .inv-avatar,
 .inv-avatar-sm,
 .inv-avatar-lg {
-  background-color: #E6F1FB;
-  color: #0C447C;
+  background-color: var(--color-info-fondo);
+  color: var(--color-info-texto);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -153,13 +153,13 @@
 .inv-prov-nombre {
   font-size: 13px;
   font-weight: 500;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
   flex: 1;
 }
 
 .inv-prov-tipo {
   font-size: 11px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   margin-top: 1px;
 }
 
@@ -173,16 +173,16 @@
 .inv-dia-chip {
   padding: 2px 6px;
   border-radius: 4px;
-  background-color: #F8F9FA;
-  border: 0.5px solid #E2E6EA;
+  background-color: var(--color-superficie-suave);
+  border: 0.5px solid var(--color-borde);
   font-size: 10px;
-  color: #7F8C8D;
+  color: var(--color-texto-secundario);
 }
 
 .inv-dia-chip-hoy {
-  background-color: #FAEEDA;
-  border-color: #FAC775;
-  color: #633806;
+  background-color: var(--color-aviso-fondo);
+  border-color: var(--color-aviso-borde);
+  color: var(--color-aviso-texto);
   font-weight: 600;
 }
 
@@ -194,32 +194,32 @@
 
 .inv-cal-col {
   flex: 1;
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  border: 0.5px solid var(--c-border, var(--color-borde));
   border-radius: 8px;
   overflow: hidden;
-  background-color: var(--c-surface, #FFFFFF);
+  background-color: var(--c-surface, var(--color-superficie));
   cursor: default;
   padding: 0;
   font-family: inherit;
 }
 
 .inv-cal-col-hoy {
-  border: 1.5px solid var(--c-accentText, #185FA5);
+  border: 1.5px solid var(--c-accentText, var(--color-acento));
   cursor: pointer;
 }
 
 .inv-cal-header {
   text-align: center;
   padding: 5px 0;
-  background-color: var(--c-surface2, #F8F9FA);
-  color: var(--c-textSecondary, #7A7670);
+  background-color: var(--c-surface2, var(--color-superficie-suave));
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   font-size: 9px;
   font-weight: 700;
 }
 
 .inv-cal-header-hoy {
-  background-color: var(--c-btnBg, #1A1916);
-  color: var(--c-btnText, #F4F2EE);
+  background-color: var(--c-btnBg, var(--color-boton));
+  color: var(--c-btnText, var(--color-boton-texto));
 }
 
 .inv-cal-body {
@@ -229,12 +229,12 @@
 }
 
 .inv-cal-chip {
-  background-color: #E6F1FB;
+  background-color: var(--color-info-fondo);
   border-radius: 3px;
   padding: 2px;
-  border: 0.5px solid #B5D4F4;
+  border: 0.5px solid var(--color-info-borde);
   font-size: 7px;
-  color: #0C447C;
+  color: var(--color-info-texto);
   text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -242,9 +242,9 @@
 }
 
 .inv-cal-chip-hoy {
-  background-color: #FAEEDA;
-  border-color: #FAC775;
-  color: #633806;
+  background-color: var(--color-aviso-fondo);
+  border-color: var(--color-aviso-borde);
+  color: var(--color-aviso-texto);
   font-weight: 600;
 }
 
@@ -254,10 +254,10 @@
   align-items: center;
   gap: 9px;
   padding: 7px 10px;
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  border: 0.5px solid var(--c-border, var(--color-borde));
   border-radius: 9px;
   margin-bottom: 5px;
-  background-color: var(--c-surface, #FFFFFF);
+  background-color: var(--c-surface, var(--color-superficie));
 }
 
 .inv-prc-icon {
@@ -268,8 +268,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background-color: var(--c-surface2, #F8F9FA);
-  color: var(--c-accentText, #185FA5);
+  background-color: var(--c-surface2, var(--color-superficie-suave));
+  color: var(--c-accentText, var(--color-acento));
 }
 
 .inv-prc-body {
@@ -282,7 +282,7 @@
 .inv-prc-nombre {
   font-size: 12px;
   font-weight: 500;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -291,11 +291,11 @@
 .inv-prc-meta {
   font-size: 11px;
   margin-top: 1px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 .inv-prc-fecha {
   font-size: 10px;
   margin-top: 1px;
-  color: var(--c-placeholder, #B0ADA8);
+  color: var(--c-placeholder, var(--color-texto-suave));
 }

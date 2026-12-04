@@ -1,3 +1,5 @@
+import { LOCALES_TEMA } from '../../theme/tema';
+
 // ─── Días ───
 export const DIAS    = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 export const HOY_IDX = new Date().getDay();
@@ -17,13 +19,10 @@ export const TODAY_KEY = new Date().toISOString().split('T')[0];
 export const INVENTARIO_RECIENTE_INIT = [];
 
 // ─── Locales ───
-export const LOCAL_LABELS = { comidaRapida: 'Comida Rápida', almacen: 'Almacén', cafeteria: 'Cafetería' };
+export const LOCAL_LABELS = { comidaRapida: 'Comida Rápida', almacen: 'Almacén', cafeteria: 'Cafetería', delivery: 'Delivery' };
 
-export const LOCAL_COLORS = {
-  comidaRapida:    { bg: '#E6F1FB', text: '#0C447C', dot: '#378ADD' },
-  almacen:   { bg: '#EAF3DE', text: '#27500A', dot: '#639922' },
-  cafeteria: { bg: '#FAEEDA', text: '#633806', dot: '#BA7517' },
-};
+// Los colores de cada local se definen UNA vez en theme/tema.js
+export const LOCAL_COLORS = LOCALES_TEMA;
 
 export const LOCALES_LIST = ['comidaRapida', 'almacen', 'cafeteria'];
 

@@ -1,18 +1,12 @@
 import { useState } from 'react';
 import { FiShoppingBag, FiBox } from 'react-icons/fi';
 import { LOCAL_LABELS, LOCAL_COLORS } from './inventarioData';
+import { ESTADOS_TEMA } from '../../theme/tema';
 import '../../css/InventarioShared.css';
 
 // ─── Badge ───
-const BADGE_MAP = {
-  critical: { bg: '#FCEBEB', text: '#791F1F' },
-  out:      { bg: '#FCEBEB', text: '#791F1F' },
-  low:      { bg: '#FAEEDA', text: '#633806' },
-  warning:  { bg: '#FAEEDA', text: '#633806' },
-  ok:       { bg: '#EAF3DE', text: '#27500A' },
-  soon:     { bg: '#EAF3DE', text: '#27500A' },
-  info:     { bg: '#E6F1FB', text: '#0C447C' },
-};
+// Colores de estado definidos en theme/tema.js
+const BADGE_MAP = ESTADOS_TEMA;
 
 export function Badge({ label, level }) {
   const col = BADGE_MAP[level] || BADGE_MAP.ok;
@@ -25,7 +19,7 @@ export function Badge({ label, level }) {
 
 // ─── LocalChip ───
 export function LocalChip({ local }) {
-  const col = LOCAL_COLORS[local] || { bg: '#F8F9FA', text: '#7F8C8D' };
+  const col = LOCAL_COLORS[local] || { bg: '#F8F9FA', text: 'var(--color-texto-secundario)' };
   return (
     <span className="inv-chip" style={{ backgroundColor: col.bg, color: col.text }}>
       {LOCAL_LABELS[local] || local}
@@ -36,8 +30,8 @@ export function LocalChip({ local }) {
 // ─── StockBar ───
 export function StockBar({ pct, level, compact = false }) {
   const color = level === 'ok'
-    ? '#639922'
-    : ['critical', 'out'].includes(level) ? '#E24B4A' : '#BA7517';
+    ? 'var(--color-exito)'
+    : ['critical', 'out'].includes(level) ? 'var(--color-peligro)' : 'var(--color-aviso)';
   const height = compact ? 3 : 5;
 
   return (

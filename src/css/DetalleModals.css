@@ -14,7 +14,7 @@
   max-width: 560px;
   max-height: 88vh;
   overflow-y: auto;
-  background-color: var(--c-surface, #FFFFFF);
+  background-color: var(--c-surface, var(--color-superficie));
   border-top-left-radius: 20px;
   border-top-right-radius: 20px;
   padding: 20px;
@@ -48,15 +48,15 @@
 }
 
 .inv-modal-title {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--c-textPrimary, #1A1916);
+  font-size: var(--texto-titulo-tam);
+  font-weight: var(--texto-titulo-peso);
+  color: var(--c-textPrimary, var(--color-texto));
   margin: 0;
 }
 
 .inv-modal-provtipo {
   font-size: 12px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   margin: 2px 0 0 0;
 }
 
@@ -65,7 +65,7 @@
   border: none;
   padding: 4px;
   cursor: pointer;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   display: flex;
   flex-shrink: 0;
 }
@@ -82,8 +82,8 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background-color: var(--c-surface2, #F8F9FA);
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  background-color: var(--c-surface2, var(--color-superficie-suave));
+  border: 0.5px solid var(--c-border, var(--color-borde));
   border-radius: 10px;
   padding: 10px;
   text-align: center;
@@ -91,20 +91,20 @@
 
 .inv-modal-statlabel {
   font-size: 10px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   font-weight: 600;
 }
 
 .inv-modal-statvalue {
   font-size: 15px;
   font-weight: 700;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
 }
 
 .inv-modal-label {
   font-size: 11px;
   font-weight: 600;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   letter-spacing: 0.5px;
 }
 
@@ -124,13 +124,13 @@
 
 .inv-modal-barlabel {
   font-size: 10px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 /* Info / warning boxes */
 .inv-modal-infobox {
-  background-color: var(--c-surface2, #F8F9FA);
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  background-color: var(--c-surface2, var(--color-superficie-suave));
+  border: 0.5px solid var(--c-border, var(--color-borde));
   border-radius: 10px;
   padding: 14px;
 }
@@ -138,13 +138,13 @@
 .inv-modal-infotitle {
   font-size: 12px;
   font-weight: 700;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
   margin: 0 0 4px 0;
 }
 
 .inv-modal-infotext {
   font-size: 13px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   line-height: 18px;
   margin: 0;
 }
@@ -156,9 +156,9 @@
   border-radius: 10px;
   padding: 12px;
   font-size: 13px;
-  border: 0.5px solid #FAC775;
-  background-color: #FAEEDA;
-  color: #633806;
+  border: 0.5px solid var(--color-aviso-borde);
+  background-color: var(--color-aviso-fondo);
+  color: var(--color-aviso-texto);
 }
 
 /* Scroll interno (para modales altos) */
@@ -183,11 +183,11 @@
 }
 
 .inv-modal-infokey {
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 .inv-modal-infoval {
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
   font-weight: 500;
   text-align: right;
 }
@@ -198,13 +198,13 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  background-color: var(--c-surface2, #F8F9FA);
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  background-color: var(--c-surface2, var(--color-superficie-suave));
+  border: 0.5px solid var(--c-border, var(--color-borde));
   border-radius: 10px;
   padding: 20px;
   text-align: center;
   font-size: 13px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 .inv-modal-recom-list {
@@ -218,12 +218,12 @@
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  border: 0.5px solid var(--c-border, var(--color-borde));
   border-left-width: 3px;
   border-left-style: solid;
   border-radius: 0 10px 10px 0;
   padding: 10px;
-  background-color: var(--c-surface, #FFFFFF);
+  background-color: var(--c-surface, var(--color-superficie));
 }
 
 .inv-modal-recom-icon {
@@ -239,7 +239,7 @@
 .inv-modal-recom-nombre {
   font-size: 13px;
   font-weight: 500;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -247,7 +247,7 @@
 
 .inv-modal-recom-meta {
   font-size: 12px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 .inv-modal-recom-sugerido {
@@ -258,7 +258,7 @@
 /* Formulario nuevo proveedor */
 .inv-modal-hint-inline {
   font-size: 11px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 .inv-modal-formgroup {
@@ -269,17 +269,17 @@
   display: block;
   font-size: 13px;
   font-weight: 500;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
   margin-bottom: 6px;
 }
 
 .inv-modal-input {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--c-border, #E2E6EA);
-  background-color: var(--c-surface2, #FAFBFC);
-  color: var(--c-textPrimary, #1A1916);
-  border-radius: 10px;
+  border: 1px solid var(--c-border, var(--color-borde));
+  background-color: var(--c-surface2, var(--color-superficie-suave));
+  color: var(--c-textPrimary, var(--color-texto));
+  border-radius: var(--radio-campo);
   padding: 11px 12px;
   font-size: 14px;
   font-family: inherit;
@@ -287,11 +287,11 @@
 
 .inv-modal-input:focus {
   outline: none;
-  border-color: var(--c-accentText, #185FA5);
+  border-color: var(--c-accentText, var(--color-acento));
 }
 
 .inv-modal-errortext {
-  color: #E24B4A;
+  color: var(--color-peligro);
   font-size: 11px;
   margin: 4px 0 0 0;
 }
@@ -299,25 +299,25 @@
 .inv-modal-dia-toggle {
   padding: 7px 12px;
   border-radius: 8px;
-  border: 1px solid var(--c-border, #E2E6EA);
+  border: 1px solid var(--c-border, var(--color-borde));
   background: transparent;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   font-size: 12px;
   cursor: pointer;
   font-family: inherit;
 }
 
 .inv-modal-dia-toggle-active {
-  background-color: var(--c-btnBg, #1A1916);
-  border-color: var(--c-btnBg, #1A1916);
-  color: var(--c-btnText, #F4F2EE);
+  background-color: var(--c-btnBg, var(--color-boton));
+  border-color: var(--c-btnBg, var(--color-boton));
+  color: var(--c-btnText, var(--color-boton-texto));
   font-weight: 600;
 }
 
 .inv-modal-btn {
   flex: 1;
   padding: 13px;
-  border-radius: 10px;
+  border-radius: var(--radio-boton);
   border: none;
   font-size: 14px;
   font-weight: 600;
@@ -326,12 +326,41 @@
 }
 
 .inv-modal-btn-secondary {
-  background-color: var(--c-surface2, #F8F9FA);
-  color: var(--c-textPrimary, #1A1916);
-  border: 1px solid var(--c-border, #E2E6EA);
+  background-color: var(--c-surface2, var(--color-superficie-suave));
+  color: var(--c-textPrimary, var(--color-texto));
+  border: 1px solid var(--c-border, var(--color-borde));
 }
 
 .inv-modal-btn-primary {
-  background-color: var(--c-btnBg, #1A1916);
-  color: var(--c-btnText, #F4F2EE);
+  background-color: var(--c-btnBg, var(--color-boton));
+  color: var(--c-btnText, var(--color-boton-texto));
 }
+
+/* ─── Escritorio: cuadro centrado (en móvil se mantiene la hoja inferior) ─── */
+@media (min-width: 768px) {
+  .inv-modal-overlay {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .inv-modal-sheet {
+    border-radius: var(--radio-panel);
+    padding-bottom: 20px;
+    max-height: 90vh;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  }
+
+  .inv-modal-handle {
+    display: none;
+  }
+}
+
+/* ─── Mismo estilo de botones y campos que el resto del sistema (App.css) ─── */
+.inv-modal-btn-primary { box-shadow: var(--sombra-boton-primario); }
+.inv-modal-btn-secondary {
+  background-color: var(--color-boton-secundario);
+  color: var(--color-boton-secundario-texto);
+  border-color: transparent;
+}
+.inv-modal-input { border-color: var(--color-borde-fuerte); }
+.inv-modal-input:focus { border-color: var(--color-acento); box-shadow: 0 0 0 4px var(--sombra-foco); }

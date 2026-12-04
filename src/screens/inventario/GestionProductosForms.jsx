@@ -1,3 +1,4 @@
+import AvisoCentral from '../../components/AvisoCentral';
 import { useState, useEffect } from 'react';
 import {
   formatStock, formatPrecio, etiquetaUnidadIngreso,
@@ -54,59 +55,9 @@ function ModalShell({ isDesktop, onClose, title, children, showHandle = true }) 
   );
 }
 
-// ─── Aviso flotante centrado ───
+// ─── Aviso flotante centrado (aviso único del sistema) ───
 export function AvisoFlotante({ aviso, onAceptar }) {
-  if (!aviso) return null;
-  const esError = aviso.tipo === 'error';
-  const color = esError ? '#E24B4A' : '#639922';
-  const titulo = aviso.titulo ?? (esError ? 'No se pudo completar' : 'Listo');
-  return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, zIndex: 5000, padding: 20,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'rgba(0, 0, 0, 0.5)',
-      }}
-    >
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-label={titulo}
-        style={{
-          width: '100%', maxWidth: 400, boxSizing: 'border-box', padding: 24, textAlign: 'center',
-          borderRadius: 18, background: 'var(--gp-surface, #fff)', color: 'var(--gp-text-primary, #1B1B1B)',
-          border: '1px solid var(--gp-border, #E4E2DD)', boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
-        }}
-      >
-        <div
-          style={{
-            width: 52, height: 52, margin: '0 auto 12px', borderRadius: '50%',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 26, fontWeight: 700, color: '#fff', background: color,
-          }}
-        >
-          {esError ? '!' : '✓'}
-        </div>
-        <p style={{ margin: '0 0 6px', fontSize: 18, fontWeight: 700 }}>{titulo}</p>
-        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: 'var(--gp-text-secondary, #5F6B6C)' }}>
-          {aviso.texto}
-        </p>
-        <button
-          type="button"
-          autoFocus
-          onClick={onAceptar}
-          style={{
-            width: '100%', marginTop: 20, padding: '13px 16px', fontSize: 14, fontWeight: 600,
-            borderRadius: 12, cursor: 'pointer',
-            border: '1.5px solid var(--gp-btn-bg, #1B1B1B)',
-            background: 'var(--gp-btn-bg, #1B1B1B)', color: 'var(--gp-btn-text, #fff)',
-          }}
-        >
-          Aceptar
-        </button>
-      </div>
-    </div>
-  );
+  return <AvisoCentral aviso={aviso} onAceptar={onAceptar} />;
 }
 
 // ─── Picker de filtros (categoría / proveedor) ───
@@ -411,10 +362,10 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
       <div className="gp-info-block">
         <div className="gp-info-row">
           <div style={{ flex: 1 }}>
-            <div className="gp-info-key">Uso para receta</div>
+            <div className="gp-info-key">Uso como ingrediente</div>
             <div className="gp-stat-sub" style={{ marginTop: 2 }}>
               {producto.usoReceta
-                ? 'Ingrediente de recetas: por defecto no se muestra en caja'
+                ? 'Ingrediente de productos elaborados: por defecto no se muestra en caja'
                 : 'No es ingrediente: disponible para la venta en caja'}
             </div>
           </div>
@@ -422,7 +373,7 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
             className={`gp-switch-track ${producto.usoReceta ? 'gp-switch-on' : 'gp-switch-off'}`}
             onClick={onToggleUsoReceta}
             disabled={!onToggleUsoReceta}
-            aria-label="Alternar uso para receta"
+            aria-label="Alternar uso como ingrediente"
           >
             <span className="gp-switch-thumb" />
           </button>
@@ -459,8 +410,8 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
               <div className="gp-info-key">Contenido por unidad</div>
               <div className="gp-stat-sub" style={{ marginTop: 2 }}>
                 {contenidoDeProducto(producto) > 0
-                  ? `Cada unidad contiene ${formatearCantidadBase(contenidoDeProducto(producto), unidadDeContenido(producto))}. Stock para recetas: ${formatearCantidadBase(stockEnBaseReceta(producto), unidadDeContenido(producto))}`
-                  : 'Sin definir en el catálogo: las recetas lo usan por unidad (ej: huevos). Se define al editar el producto en el catálogo global.'}
+                  ? `Cada unidad contiene ${formatearCantidadBase(contenidoDeProducto(producto), unidadDeContenido(producto))}. Stock como ingrediente: ${formatearCantidadBase(stockEnBaseReceta(producto), unidadDeContenido(producto))}`
+                  : 'Sin definir en el catálogo: los productos elaborados lo usan por unidad (ej: huevos). Se define al editar el producto en el catálogo global.'}
               </div>
             </div>
           </div>
@@ -828,34 +779,9 @@ function motivoBloqueo(bloqueo, tipoMovimiento) {
 }
 
 const ESTILO_AVISO = {
-  rojo:  { background: '#FCEBEB', border: '1px solid #F5A6A6', color: '#791F1F' },
-  ambar: { background: '#FAEEDA', border: '1px solid #FAC775', color: '#633806' },
+  rojo:  { background: 'var(--color-peligro-fondo)', border: '1px solid #F5A6A6', color: 'var(--color-peligro-texto)' },
+  ambar: { background: 'var(--color-aviso-fondo)', border: '1px solid #FAC775', color: 'var(--color-aviso-texto)' },
 };
-
-function AvisoStockReceta({ esFraccionable, etiqueta }) {
-  return (
-    <div
-      role="note"
-      style={{
-        ...ESTILO_AVISO.ambar,
-        borderRadius: 10, padding: '10px 12px', fontSize: 13, lineHeight: 1.4, marginBottom: 12,
-      }}
-    >
-      <strong>Producto de uso para recetas.</strong>{' '}
-      Si viene en paquetes, la <strong>Cantidad</strong> a ingresar debe ser lo que trae cada paquete{' '}
-      <strong>×</strong> el número de paquetes.
-      <div style={{ marginTop: 4 }}>
-        {esFraccionable
-          ? <>Ej.: bolsas de 2 {etiqueta} y compraste 5 → ingresa <strong>10</strong> (2 × 5).</>
-          : <>Ej.: salchichas en paquete de 12 unidades y compraste 5 paquetes → ingresa <strong>60</strong> (12 × 5).</>}
-      </div>
-      <div style={{ marginTop: 4, fontStyle: 'italic' }}>
-        Ignora este mensaje si no es necesario: por ejemplo, si el producto ya se compra
-        {esFraccionable ? ` por ${etiqueta} suelto (como tomate o papa)` : ' por unidad suelta, sin paquetes'}.
-      </div>
-    </div>
-  );
-}
 
 function AvisoRecomendacion({ bloqueo, producto }) {
   return (
@@ -959,7 +885,7 @@ export function ActualizarStockModal({
           </div>
         )}
         {!productoEncontrado && codigo.trim() && (
-          <p style={{ color: '#E24B4A', fontSize: 12.5, marginTop: -6, marginBottom: 10 }}>
+          <p style={{ color: 'var(--color-peligro)', fontSize: 12.5, marginTop: -6, marginBottom: 10 }}>
             No se encontró un producto con ese código en este local.
           </p>
         )}
@@ -977,7 +903,7 @@ export function ActualizarStockModal({
               </button>
             ))}
           </div>
-          {errors.tipoMovimiento && <p style={{ color: '#E24B4A', fontSize: 12 }}>{errors.tipoMovimiento}</p>}
+          {errors.tipoMovimiento && <p style={{ color: 'var(--color-peligro)', fontSize: 12 }}>{errors.tipoMovimiento}</p>}
         </div>
 
         {hayRecomendacion && (
@@ -991,10 +917,6 @@ export function ActualizarStockModal({
           />
         )}
 
-        {productoEncontrado?.usoReceta === true && (
-          <AvisoStockReceta esFraccionable={esFraccionable} etiqueta={etiqueta} />
-        )}
-
         <FormField
           label={`Cantidad (${etiqueta})`}
           value={cantidad}
@@ -1004,11 +926,11 @@ export function ActualizarStockModal({
         />
         {contenidoDeProducto(productoEncontrado) > 0 && Number(cantidad) > 0 && (
           <p className="gp-scan-sub" style={{ marginTop: -6, marginBottom: 10 }}>
-            {`${cantidad} uds = ${formatearCantidadBase(Number(cantidad) * contenidoDeProducto(productoEncontrado), unidadDeContenido(productoEncontrado))} para recetas`}
+            {`${cantidad} uds = ${formatearCantidadBase(Number(cantidad) * contenidoDeProducto(productoEncontrado), unidadDeContenido(productoEncontrado))} como ingrediente`}
           </p>
         )}
         {errors.cantidad && (
-          <p style={{ color: '#E24B4A', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.cantidad}</p>
+          <p style={{ color: 'var(--color-peligro)', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.cantidad}</p>
         )}
 
         {/* ─── Reposición: proveedor + fecha de vencimiento ─── */}
@@ -1036,7 +958,7 @@ export function ActualizarStockModal({
                   );
                 })()}
               </select>
-              {errors.proveedorId && <p style={{ color: '#E24B4A', fontSize: 12 }}>{errors.proveedorId}</p>}
+              {errors.proveedorId && <p style={{ color: 'var(--color-peligro)', fontSize: 12 }}>{errors.proveedorId}</p>}
             </div>
 
             {productoEncontrado?.vence !== false ? (
@@ -1063,7 +985,7 @@ export function ActualizarStockModal({
               type="number"
             />
             {errors.valorUnitario && (
-              <p style={{ color: '#E24B4A', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.valorUnitario}</p>
+              <p style={{ color: 'var(--color-peligro)', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.valorUnitario}</p>
             )}
           </>
         )}
@@ -1078,7 +1000,7 @@ export function ActualizarStockModal({
                 <option key={loc} value={loc}>{localLabels[loc] ?? loc}</option>
               ))}
             </select>
-            {errors.localDestino && <p style={{ color: '#E24B4A', fontSize: 12 }}>{errors.localDestino}</p>}
+            {errors.localDestino && <p style={{ color: 'var(--color-peligro)', fontSize: 12 }}>{errors.localDestino}</p>}
           </div>
         )}
 
@@ -1092,12 +1014,12 @@ export function ActualizarStockModal({
               type="number"
             />
             {errors.valorUnitario && (
-              <p style={{ color: '#E24B4A', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.valorUnitario}</p>
+              <p style={{ color: 'var(--color-peligro)', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.valorUnitario}</p>
             )}
           </>
         )}
 
-        {errors.general && <p style={{ color: '#E24B4A', fontSize: 13, marginBottom: 10 }}>{errors.general}</p>}
+        {errors.general && <p style={{ color: 'var(--color-peligro)', fontSize: 13, marginBottom: 10 }}>{errors.general}</p>}
 
         <button className="gp-btn-primary" onClick={onConfirmar} disabled={guardando || bloqueado}>
           {guardando ? 'Guardando...' : 'Confirmar actualización'}
@@ -1181,7 +1103,7 @@ export function RegistrarModal({
             </button>
           </div>
           {errorBusqueda && (
-            <p style={{ color: '#E24B4A', fontSize: 12, marginTop: 4 }}>{errorBusqueda}</p>
+            <p style={{ color: 'var(--color-peligro)', fontSize: 12, marginTop: 4 }}>{errorBusqueda}</p>
           )}
         </div>
 
@@ -1228,7 +1150,7 @@ export function RegistrarModal({
                 type="number"
               />
               {errors.stockMinimo && (
-                <p style={{ color: '#E24B4A', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.stockMinimo}</p>
+                <p style={{ color: 'var(--color-peligro)', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.stockMinimo}</p>
               )}
 
               <FormField
@@ -1239,7 +1161,7 @@ export function RegistrarModal({
                 type="number"
               />
             {errors.precioVenta && (
-              <p style={{ color: '#E24B4A', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.precioVenta}</p>
+              <p style={{ color: 'var(--color-peligro)', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.precioVenta}</p>
             )}
 
             <FormField
@@ -1250,7 +1172,7 @@ export function RegistrarModal({
               type="number"
             />
             {errors.oferta ? (
-              <p style={{ color: '#E24B4A', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.oferta}</p>
+              <p style={{ color: 'var(--color-peligro)', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.oferta}</p>
             ) : (
               <p className="gp-scan-sub" style={{ marginTop: -6, marginBottom: 10 }}>
                 Opcional: podrás definirlo y activarlo más adelante desde el detalle del producto. La oferta queda desactivada.
@@ -1258,7 +1180,7 @@ export function RegistrarModal({
             )}
 
             <FilaSwitch
-              titulo="Se usa para receta (ingrediente)"
+              titulo="Se usa como ingrediente"
               checked={usoReceta}
               onChange={(v) => { setUsoReceta?.(v); setVenta?.(false); }}
             />
@@ -1275,7 +1197,7 @@ export function RegistrarModal({
                   <p className="gp-scan-sub" style={{ marginTop: -6, marginBottom: 10 }}>
                     {Number(productoGlobal.contenidoPorUnidad) > 0
                       ? `Contenido por unidad (definido en el catálogo): ${formatearCantidadBase(productoGlobal.contenidoPorUnidad, productoGlobal.unidadContenido)}.`
-                      : 'Sin contenido por unidad en el catálogo: las recetas lo usarán por unidad.'}
+                      : 'Sin contenido por unidad en el catálogo: los productos elaborados lo usarán por unidad.'}
                   </p>
                 )}
                 <div
@@ -1285,7 +1207,7 @@ export function RegistrarModal({
                     border: '1px solid #F2C94C', background: 'rgba(242, 201, 76, 0.12)',
                   }}
                 >
-                  <div><strong>Uso para receta activado:</strong> podrás asignarlo como ingrediente en las recetas y su stock se descontará al vender esas recetas.</div>
+                  <div><strong>Uso como ingrediente activado:</strong> podrás asignarlo como ingrediente en los productos elaborados y su stock se descontará al vender esos productos elaborados.</div>
                   <div style={{ marginTop: 4 }}>
                     {venta
                       ? <><strong>Venta activada:</strong> además se mostrará en la caja para venderlo directamente.</>
@@ -1303,7 +1225,7 @@ export function RegistrarModal({
         })()}
 
         {errors.general && (
-          <p style={{ color: '#E24B4A', fontSize: 13, marginBottom: 10 }}>{errors.general}</p>
+          <p style={{ color: 'var(--color-peligro)', fontSize: 13, marginBottom: 10 }}>{errors.general}</p>
         )}
 
         <button
@@ -1358,7 +1280,7 @@ export function TransferirModal({
               <option key={loc} value={loc}>{localLabels[loc] ?? loc}</option>
             ))}
           </select>
-          {errors.localDestino && <p style={{ color: '#E24B4A', fontSize: 12 }}>{errors.localDestino}</p>}
+          {errors.localDestino && <p style={{ color: 'var(--color-peligro)', fontSize: 12 }}>{errors.localDestino}</p>}
         </div>
         <FormField
           label={`Cantidad a transferir (${etiqueta}) *`}
@@ -1367,7 +1289,7 @@ export function TransferirModal({
           placeholder={esFraccionable ? 'Ej: 2' : 'Ej: 10'}
           type="number"
         />
-        {errors.cantidad && <p style={{ color: '#E24B4A', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.cantidad}</p>}
+        {errors.cantidad && <p style={{ color: 'var(--color-peligro)', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.cantidad}</p>}
 
         <FormField
           label="Costo total de lo transferido ($) *"
@@ -1376,9 +1298,9 @@ export function TransferirModal({
           placeholder="Ej: 5000"
           type="number"
         />
-        {errors.valorUnitario && <p style={{ color: '#E24B4A', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.valorUnitario}</p>}
+        {errors.valorUnitario && <p style={{ color: 'var(--color-peligro)', fontSize: 12, marginTop: -10, marginBottom: 10 }}>{errors.valorUnitario}</p>}
 
-        {errors.general && <p style={{ color: '#E24B4A', fontSize: 13, marginBottom: 10 }}>{errors.general}</p>}
+        {errors.general && <p style={{ color: 'var(--color-peligro)', fontSize: 13, marginBottom: 10 }}>{errors.general}</p>}
 
         <button className="gp-btn-primary" style={{ background: '#1A6FA8' }} onClick={onConfirmar} disabled={guardando || Boolean(bloqueoVencido)}>
           {guardando ? 'Transfiriendo...' : 'Confirmar transferencia'}

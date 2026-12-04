@@ -26,7 +26,7 @@ function LineaSugerenciaCompra({ sugerencia }) {
   const { mejor, proveedores } = sugerencia;
   const base = {
     display: 'flex', alignItems: 'center', gap: 6, fontSize: 12,
-    padding: '2px 10px 8px', color: 'var(--c-textSecondary, #7F8C8D)',
+    padding: '2px 10px 8px', color: 'var(--c-textSecondary, var(--color-texto-secundario))',
   };
   if (!mejor) {
     return (
@@ -38,7 +38,7 @@ function LineaSugerenciaCompra({ sugerencia }) {
   }
   const visitaHoy = mejor.diasHasta === 0;
   return (
-    <div style={{ ...base, color: visitaHoy ? '#633806' : base.color, fontWeight: visitaHoy ? 600 : 400 }}>
+    <div style={{ ...base, color: visitaHoy ? 'var(--color-aviso-texto)' : base.color, fontWeight: visitaHoy ? 600 : 400 }}>
       <FiTruck size={12} />
       <span>
         Comprar a <b>{mejor.etiqueta}</b> · visita {textoProximaVisita(mejor.diasHasta)}
@@ -170,9 +170,9 @@ export default function DesktopInventarioView({
             <div className="div-metric-grid">
               {[
                 { label: 'En riesgo',       value: formatearPrecioCorto(metricas.valorRiesgo),
-                  color: metricas.valorVencido > 0 ? '#E24B4A' : metricas.valorPorVencer > 0 ? '#BA7517' : 'var(--c-textPrimary)' },
-                { label: 'Stock bajo',      value: criticos.length + bajos.length, color: criticos.length > 0 ? '#E24B4A' : '#BA7517' },
-                { label: 'Ofertas',         value: metricas.nOfertas, color: metricas.nOfertas > 0 ? '#639922' : 'var(--c-textPrimary)' },
+                  color: metricas.valorVencido > 0 ? 'var(--color-peligro)' : metricas.valorPorVencer > 0 ? 'var(--color-aviso)' : 'var(--c-textPrimary)' },
+                { label: 'Stock bajo',      value: criticos.length + bajos.length, color: criticos.length > 0 ? 'var(--color-peligro)' : 'var(--color-aviso)' },
+                { label: 'Ofertas',         value: metricas.nOfertas, color: metricas.nOfertas > 0 ? 'var(--color-exito)' : 'var(--c-textPrimary)' },
               ].map((m, i) => (
                 <div key={i} className={`div-metric-card${typeof m.value === 'string' ? ' div-metric-card-wide' : ''}`}>
                   <span className="div-metric-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{m.label}</span>
@@ -204,9 +204,9 @@ export default function DesktopInventarioView({
               {[
                 { label: 'Total', value: cargandoRecetas ? '…' : resumenRecetas.total, color: 'var(--c-textPrimary)' },
                 { label: 'Preparables', value: cargandoRecetas ? '…' : `${resumenRecetas.preparables}/${resumenRecetas.activas}`,
-                  color: resumenRecetas.activas > resumenRecetas.preparables ? '#E24B4A' : '#639922' },
+                  color: resumenRecetas.activas > resumenRecetas.preparables ? 'var(--color-peligro)' : 'var(--color-exito)' },
                 { label: 'Incompletas', value: cargandoRecetas ? '…' : resumenRecetas.incompletas,
-                  color: resumenRecetas.incompletas > 0 ? '#BA7517' : 'var(--c-textPrimary)' },
+                  color: resumenRecetas.incompletas > 0 ? 'var(--color-aviso)' : 'var(--c-textPrimary)' },
               ].map((m, i) => (
                 <div key={i} className="div-metric-card">
                   <span className="div-metric-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{m.label}</span>
@@ -234,7 +234,7 @@ export default function DesktopInventarioView({
             <div className="div-metric-grid">
               {[
                 { label: 'Total',       value: totalProvLocal, color: 'var(--c-textPrimary)' },
-                { label: 'Visitan hoy', value: provHoy.length, color: provHoy.length > 0 ? '#BA7517' : 'var(--c-textPrimary)' },
+                { label: 'Visitan hoy', value: provHoy.length, color: provHoy.length > 0 ? 'var(--color-aviso)' : 'var(--c-textPrimary)' },
               ].map((m, i) => (
                 <div key={i} className="div-metric-card">
                   <span className="div-metric-label">{m.label}</span>
@@ -275,15 +275,15 @@ export default function DesktopInventarioView({
               </div>
               {criticos.length === 0 && bajos.length === 0 ? (
                 <div className="div-empty-card">
-                  <FiCheckCircle size={18} color="#639922" />
+                  <FiCheckCircle size={18} color="var(--color-exito)" />
                   <span>Sin alertas en {LOCAL_LABELS[activeLocal]}</span>
                 </div>
               ) : (
                 <>
-                  <Subseccion titulo="Stock crítico" cantidad={criticos.length} color="#E24B4A" textoVacio="Sin productos en nivel crítico">
+                  <Subseccion titulo="Stock crítico" cantidad={criticos.length} color="var(--color-peligro)" textoVacio="Sin productos en nivel crítico">
                     {criticos.map(renderAlertaStock)}
                   </Subseccion>
-                  <Subseccion titulo="Stock bajo" cantidad={bajos.length} color="#BA7517" textoVacio="Sin productos con stock bajo">
+                  <Subseccion titulo="Stock bajo" cantidad={bajos.length} color="var(--color-aviso)" textoVacio="Sin productos con stock bajo">
                     {bajos.map(renderAlertaStock)}
                   </Subseccion>
                 </>
@@ -303,17 +303,17 @@ export default function DesktopInventarioView({
               </div>
               {vencActivo.length === 0 ? (
                 <div className="div-empty-card">
-                  <FiCheckCircle size={18} color="#639922" />
+                  <FiCheckCircle size={18} color="var(--color-exito)" />
                   <span>Sin vencimientos próximos</span>
                 </div>
               ) : (
                 <>
-                  <Subseccion titulo="Vencidos" cantidad={vencidos.length} color="#E24B4A" textoVacio="Sin productos vencidos">
+                  <Subseccion titulo="Vencidos" cantidad={vencidos.length} color="var(--color-peligro)" textoVacio="Sin productos vencidos">
                     {vencidos.map(item => (
                       <VencimientoCard key={item.id} item={item} onVerDetalle={setModalVenc} compact />
                     ))}
                   </Subseccion>
-                  <Subseccion titulo="Por vencer" cantidad={porVencer.length} color="#BA7517" textoVacio="Sin productos por vencer">
+                  <Subseccion titulo="Por vencer" cantidad={porVencer.length} color="var(--color-aviso)" textoVacio="Sin productos por vencer">
                     {porVencer.map(item => (
                       <VencimientoCard key={item.id} item={item} onVerDetalle={setModalVenc} compact />
                     ))}
@@ -367,7 +367,7 @@ export default function DesktopInventarioView({
       <FloatingSheet
         visible={kpiRecetas}
         onClose={() => setKpiRecetas(false)}
-        title={`Recetas · ${LOCAL_LABELS[activeLocal]}`}
+        title={`Asignación de ingredientes · ${LOCAL_LABELS[activeLocal]}`}
       >
         <DetalleRecetas resumen={resumenRecetas} localLabel={LOCAL_LABELS[activeLocal]} />
       </FloatingSheet>

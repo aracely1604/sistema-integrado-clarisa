@@ -43,7 +43,7 @@
 
 .inv-bar-pct {
   font-size: 10px;
-  color: #7F8C8D;
+  color: var(--color-texto-secundario);
   text-align: right;
   margin-top: 2px;
 }
@@ -61,14 +61,14 @@
   transition: background-color 0.2s ease;
 }
 
-.inv-switch-off { background-color: #B0ADA8; justify-content: flex-start; }
-.inv-switch-on  { background-color: #185FA5; justify-content: flex-end; }
+.inv-switch-off { background-color: var(--color-texto-suave); justify-content: flex-start; }
+.inv-switch-on  { background-color: var(--color-acento); justify-content: flex-end; }
 
 .inv-switch-thumb {
   width: 18px;
   height: 18px;
   border-radius: 9px;
-  background-color: #FFFFFF;
+  background-color: var(--color-superficie);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   display: block;
 }
@@ -77,8 +77,8 @@
 .inv-modo-wrap {
   display: flex;
   border-radius: 9px;
-  border: 1px solid var(--c-border, #E2E6EA);
-  background-color: var(--c-surface2, #F8F9FA);
+  border: 1px solid var(--c-border, var(--color-borde));
+  background-color: var(--c-surface2, var(--color-superficie-suave));
   padding: 3px;
   margin: 0 12px 10px 12px;
   gap: 2px;
@@ -94,14 +94,14 @@
   border-radius: 7px;
   border: none;
   background: transparent;
-  color: var(--c-textSecondary, #7F8C8D);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   cursor: pointer;
   font-family: inherit;
 }
 
 .inv-modo-btn-active {
-  background-color: var(--c-btnBg, #1A1916);
-  color: var(--c-btnText, #F4F2EE);
+  background-color: var(--c-btnBg, var(--color-boton));
+  color: var(--c-btnText, var(--color-boton-texto));
 }
 
 .inv-modo-label {

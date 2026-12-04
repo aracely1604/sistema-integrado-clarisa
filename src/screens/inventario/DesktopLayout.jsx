@@ -78,7 +78,7 @@ export default function DesktopLayout({ state, actions }) {
       ]
     : [
         { id: 'inventario',  label: 'Inventario',  icon: FiBox },
-        { id: 'recetas',     label: 'Recetas',     icon: FiBookOpen },
+        { id: 'recetas',     label: 'Asignación de ingredientes', icon: FiBookOpen },
         { id: 'proveedores', label: 'Proveedores', icon: FiTruck },
         ...(esSupervisor ? [] : [{ id: 'reporte', label: 'Reporte', icon: FiFileText }]),
       ];
@@ -243,7 +243,7 @@ export default function DesktopLayout({ state, actions }) {
               onClick={() => setModalRecetaGlobalVisible(true)}
             >
               <FiBookOpen size={13} />
-              <span>Gestionar recetas</span>
+              <span>Registrar producto elaborado</span>
             </button>
           )}
 
@@ -299,7 +299,7 @@ export default function DesktopLayout({ state, actions }) {
           <div>
             <p className="dl-topbar-title">{LOCAL_LABELS[activeLocal]}</p>
             <p className="dl-topbar-sub">
-              Inventario y Recetas · Dashboard general
+              Inventario y Asignación de ingredientes · Dashboard general
             </p>
           </div>
           <div data-tour="inv-alertas" className="dl-topbar-badges">

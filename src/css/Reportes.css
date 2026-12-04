@@ -6,9 +6,9 @@
   width: 100%;
   min-height: 100%;
   padding: 28px 32px 40px;
-  background: #ffffff;
+  background: var(--color-claro-superficie);
   box-sizing: border-box;
-  color: #1f2937;
+  color: var(--color-claro-texto);
 }
 
 
@@ -27,22 +27,22 @@
 .reporte-subtitulo {
   display: block;
   margin-bottom: 5px;
-  color: #8992a1;
+  color: var(--color-claro-texto-secundario);
   font-size: 12px;
   font-weight: 500;
 }
 
 .reporte-header h1 {
   margin: 0 0 7px;
-  font-size: 27px;
-  font-weight: 700;
-  color: #172033;
+  font-size: var(--texto-titulo-pagina-tam);
+  font-weight: var(--texto-titulo-pagina-peso);
+  color: var(--color-claro-texto-titulo);
   letter-spacing: -0.4px;
 }
 
 .reporte-header p {
   margin: 0;
-  color: #737d8d;
+  color: var(--color-claro-texto-secundario);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -63,8 +63,8 @@
 
   padding: 11px 17px;
 
-  background: #374151;
-  color: #ffffff;
+  background: var(--color-claro-boton);
+  color: var(--color-sobre-color);
 
   font-size: 13px;
   font-weight: 600;
@@ -80,7 +80,7 @@
 }
 
 .btn-descargar:hover {
-  background: #1f2937;
+  background: var(--color-claro-boton-hover);
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
 }
 
@@ -101,9 +101,9 @@
   padding: 18px 20px;
   margin-bottom: 22px;
 
-  background: #ffffff;
+  background: var(--color-claro-superficie);
 
-  border: 1px solid #e5e9f0;
+  border: 1px solid var(--color-claro-borde);
   border-radius: 12px;
 
   box-shadow: 0 2px 7px rgba(15, 23, 42, 0.035);
@@ -120,7 +120,7 @@
 .filtro-grupo label {
   font-size: 12px;
   font-weight: 600;
-  color: #596477;
+  color: var(--color-claro-texto-secundario);
 }
 
 .filtro-grupo select,
@@ -130,12 +130,12 @@
 
   padding: 0 11px;
 
-  background: #ffffff;
+  background: var(--color-claro-superficie);
 
-  border: 1px solid #d9dee7;
+  border: 1px solid var(--color-claro-borde);
   border-radius: 8px;
 
-  color: #273142;
+  color: var(--color-claro-texto);
   font-size: 13px;
 
   outline: none;
@@ -148,7 +148,7 @@
 
 .filtro-grupo select:focus,
 .filtro-grupo input:focus {
-  border-color: #2563eb;
+  border-color: var(--color-azul);
 
   box-shadow:
     0 0 0 3px rgba(37, 99, 235, 0.09);
@@ -175,8 +175,8 @@
   flex-direction: column;
   min-height: 125px;
   padding: 18px 19px;
-  background: #ffffff;
-  border: 1px solid #e5e9f0;
+  background: var(--color-claro-superficie);
+  border: 1px solid var(--color-claro-borde);
   border-radius: 12px;
   box-sizing: border-box;
   overflow: hidden;
@@ -192,7 +192,7 @@
   left: 0;
   width: 100%;
   height: 3px;
-  background: #9ca3af;
+  background: var(--color-claro-texto-suave);
 }
 
 
@@ -201,7 +201,7 @@
 .kpi-card span {
   margin-bottom: 9px;
 
-  color: #687386;
+  color: var(--color-claro-texto-secundario);
 
   font-size: 12px;
   font-weight: 600;
@@ -213,7 +213,7 @@
 .kpi-card strong {
   margin-bottom: 6px;
 
-  color: #172033;
+  color: var(--color-claro-texto-titulo);
 
   font-size: 22px;
   font-weight: 700;
@@ -222,7 +222,7 @@
 }
 
 .kpi-card small {
-  color: #8992a1;
+  color: var(--color-claro-texto-secundario);
 
   font-size: 11px;
 
@@ -248,9 +248,9 @@
 .grafico-card {
   width: 100%;
 
-  background: #ffffff;
+  background: var(--color-claro-superficie);
 
-  border: 1px solid #e5e9f0;
+  border: 1px solid var(--color-claro-borde);
   border-radius: 12px;
 
   box-shadow:
@@ -275,16 +275,16 @@
 .grafico-header h2 {
   margin: 0 0 5px;
 
-  color: #202a3a;
+  color: var(--color-claro-texto-titulo);
 
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--texto-seccion-tam);
+  font-weight: var(--texto-seccion-peso);
 }
 
 .grafico-header p {
   margin: 0;
 
-  color: #8a94a4;
+  color: var(--color-claro-texto-secundario);
 
   font-size: 12px;
 }
@@ -305,16 +305,16 @@
 .reporte-tooltip {
   padding: 10px 12px;
 
-  background: #ffffff;
+  background: var(--color-claro-superficie);
 
-  border: 1px solid #e5e9f0;
+  border: 1px solid var(--color-claro-borde);
 
   border-radius: 8px;
 
   box-shadow:
     0 4px 12px rgba(15, 23, 42, 0.10);
 
-  color: #374151;
+  color: var(--color-claro-boton);
 
   font-size: 12px;
 }
@@ -324,7 +324,7 @@
 
   margin-bottom: 6px;
 
-  color: #172033;
+  color: var(--color-claro-texto-titulo);
 
   font-size: 12px;
 }
@@ -350,9 +350,9 @@
 
   padding: 18px 19px;
 
-  background: #ffffff;
+  background: var(--color-claro-superficie);
 
-  border: 1px solid #e5e9f0;
+  border: 1px solid var(--color-claro-borde);
   border-radius: 12px;
 
   box-shadow:
@@ -375,11 +375,11 @@
   width: 3px;
   height: 100%;
 
-  background: #334155;
+  background: var(--color-claro-texto);
 }
 
 .destacado-card:nth-child(2)::before {
-  background: #334155;
+  background: var(--color-claro-texto);
 }
 
 .destacado-label {
@@ -387,7 +387,7 @@
 
   margin-bottom: 8px;
 
-  color: #687386;
+  color: var(--color-claro-texto-secundario);
 
   font-size: 11px;
   font-weight: 600;
@@ -399,7 +399,7 @@
 .destacado-card h3 {
   margin: 0 0 6px;
 
-  color: #202a3a;
+  color: var(--color-claro-texto-titulo);
 
   font-size: 19px;
   font-weight: 700;
@@ -408,7 +408,7 @@
 .destacado-card strong {
   display: block;
 
-  color: #16803c;
+  color: var(--color-exito);
 
   font-size: 18px;
   font-weight: 700;
@@ -417,7 +417,7 @@
 .destacado-card p {
   margin: 5px 0 0;
 
-  color: #8992a1;
+  color: var(--color-claro-texto-secundario);
 
   font-size: 11px;
 }
@@ -439,9 +439,9 @@
 .tabla-reporte {
   width: 100%;
 
-  background: #ffffff;
+  background: var(--color-claro-superficie);
 
-  border: 1px solid #e5e9f0;
+  border: 1px solid var(--color-claro-borde);
   border-radius: 12px;
 
   box-shadow:
@@ -458,22 +458,22 @@
 
   padding: 20px 22px;
 
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid var(--color-claro-borde);
 }
 
 .tabla-header h2 {
   margin: 0 0 5px;
 
-  color: #202a3a;
+  color: var(--color-claro-texto-titulo);
 
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--texto-seccion-tam);
+  font-weight: var(--texto-seccion-peso);
 }
 
 .tabla-header p {
   margin: 0;
 
-  color: #8a94a4;
+  color: var(--color-claro-texto-secundario);
 
   font-size: 12px;
 }
@@ -495,13 +495,13 @@
 }
 
 .tabla-reporte thead {
-  background: #f8fafc;
+  background: var(--color-claro-fondo-suave);
 }
 
 .tabla-reporte th {
   padding: 13px 20px;
 
-  color: #687386;
+  color: var(--color-claro-texto-secundario);
 
   font-size: 11px;
   font-weight: 700;
@@ -511,7 +511,7 @@
   text-transform: uppercase;
   letter-spacing: 0.35px;
 
-  border-bottom: 1px solid #e8ecf2;
+  border-bottom: 1px solid var(--color-claro-borde);
 
   white-space: nowrap;
 }
@@ -519,9 +519,9 @@
 .tabla-reporte td {
   padding: 15px 20px;
 
-  color: #4c5667;
+  color: var(--color-claro-texto);
 
-  border-bottom: 1px solid #eef1f5;
+  border-bottom: 1px solid var(--color-claro-borde);
 
   white-space: nowrap;
 }
@@ -531,7 +531,7 @@
 }
 
 .tabla-reporte tbody tr:hover {
-  background: #f9fbff;
+  background: var(--color-claro-fondo-suave);
 }
 
 .tabla-reporte tbody tr:last-child td {
@@ -539,7 +539,7 @@
 }
 
 .tabla-reporte td strong {
-  color: #263143;
+  color: var(--color-claro-texto);
 
   font-weight: 600;
 }
@@ -548,7 +548,7 @@
 /* Margen positivo */
 
 .valor-positivo {
-  color: #16803c !important;
+  color: var(--color-exito) !important;
 
   font-weight: 700;
 }
@@ -559,23 +559,23 @@
 ========================================================= */
 
 .reporte-rentabilidad .recharts-cartesian-grid-horizontal line {
-  stroke: #edf0f4;
+  stroke: var(--color-claro-borde);
 }
 
 .reporte-rentabilidad .recharts-cartesian-axis-line {
-  stroke: #dfe4eb;
+  stroke: var(--color-claro-borde);
 }
 
 .reporte-rentabilidad .recharts-cartesian-axis-tick-line {
-  stroke: #dfe4eb;
+  stroke: var(--color-claro-borde);
 }
 
 .reporte-rentabilidad .recharts-text {
-  fill: #737d8d;
+  fill: var(--color-claro-texto-secundario);
 }
 
 .reporte-rentabilidad .recharts-legend-item-text {
-  color: #596477 !important;
+  color: var(--color-claro-texto-secundario) !important;
 
   font-size: 12px;
 }
@@ -639,7 +639,7 @@
   }
 
   .reporte-header h1 {
-    font-size: 23px;
+    font-size: var(--texto-titulo-pagina-tam);
   }
 
   .reporte-header p {
@@ -706,7 +706,7 @@
   }
 
   .grafico-header h2 {
-    font-size: 15px;
+    font-size: var(--texto-seccion-tam);
   }
 
   .grafico-header p {
@@ -732,7 +732,7 @@
   }
 
   .tabla-header h2 {
-    font-size: 15px;
+    font-size: var(--texto-seccion-tam);
   }
 
   .tabla-reporte th,
@@ -754,7 +754,7 @@
   }
 
   .reporte-header h1 {
-    font-size: 21px;
+    font-size: var(--texto-titulo-pagina-tam);
   }
 
 

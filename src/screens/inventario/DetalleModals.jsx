@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import BarcodeScanner from '../../components/BarcodeScanner';
+import EscanerCamara from './EscanerCamara';
 import { useTheme } from '../../context/ThemeContext';
 import {
   FiX, FiAlertOctagon, FiClock, FiClipboard,
   FiCheckCircle, FiAlertTriangle, FiArrowDown, FiChevronLeft,
-  FiChevronRight, FiUsers, FiUserPlus, FiPlusCircle, FiImage,
+  FiChevronRight, FiUsers, FiUserPlus, FiPlusCircle, FiImage, FiCamera,
 } from 'react-icons/fi';
 import { Badge, LocalChip, ToggleSwitch } from './InventarioShared';
 import { EtiquetaDesactivado } from './AlertasInventarioShared';
@@ -32,6 +33,7 @@ import {
 } from '../../models/RecetaModel';
 import { validarImagen, TAMANO_MAX_MB } from '../../controllers/ImagenControl';
 import ContenidoPorUnidadInput from './ContenidoPorUnidadInput';
+import AvisoCentral from '../../components/AvisoCentral';
 import { contenidoDesdeIngreso, ingresoDesdeContenido } from '../../models/UnidadesMedidaModel';
 import { CATEGORIAS, UNIDADES_MEDIDA, convertirBaseAIngreso } from './gestionProductosData';
 import { useCategorias } from '../../controllers/useCategorias';
@@ -48,14 +50,14 @@ import '../../css/DetalleModals.css';
 import '../../css/GestionProductos.css';
 
 // ─── Mensaje de éxito reutilizable (banner verde con auto-ocultado) ─────────
-function useMensajeExito(duracion = 8000) {
+function useMensajeExito(duracion = 0) {
   const [mensaje, setMensaje] = useState('');
   const timerRef = useRef(null);
 
   const mostrar = useCallback((texto) => {
     clearTimeout(timerRef.current);
     setMensaje(texto);
-    timerRef.current = setTimeout(() => setMensaje(''), duracion);
+    if (duracion > 0) timerRef.current = setTimeout(() => setMensaje(''), duracion);
   }, [duracion]);
 
   const ocultar = useCallback(() => {
@@ -68,22 +70,8 @@ function useMensajeExito(duracion = 8000) {
   return [mensaje, mostrar, ocultar];
 }
 
-function MensajeExito({ texto }) {
-  if (!texto) return null;
-  return (
-    <div
-      role="status"
-      style={{
-        display: 'flex', alignItems: 'center', gap: 8,
-        padding: '10px 12px', marginBottom: 14, borderRadius: 10,
-        backgroundColor: '#EAF3DE', border: '1px solid #639922',
-        color: '#3B6D11', fontSize: 13, fontWeight: 600,
-      }}
-    >
-      <FiCheckCircle size={16} />
-      <span>{texto}</span>
-    </div>
-  );
+function MensajeExito({ texto, onCerrar }) {
+  return <AvisoCentral aviso={texto ? { tipo: 'exito', texto } : null} onAceptar={onCerrar} />;
 }
 
 // ─── Selector de imagen ───
@@ -119,9 +107,9 @@ function SelectorImagen({ archivo, urlActual = '', onChange, error = '', disable
           style={{
             width: 72, height: 72, flexShrink: 0, borderRadius: 12, overflow: 'hidden',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            border: `1.5px ${src ? 'solid' : 'dashed'} ${mensajeError ? '#E24B4A' : 'var(--c-border, #E4E2DD)'}`,
+            border: `1.5px ${src ? 'solid' : 'dashed'} ${mensajeError ? 'var(--color-peligro)' : 'var(--c-border, var(--color-borde))'}`,
             background: 'var(--c-surface2, transparent)',
-            color: 'var(--c-textSecondary, #7F8C8D)',
+            color: 'var(--c-textSecondary, var(--color-texto-secundario))',
           }}
         >
           {src
@@ -175,7 +163,7 @@ export function ModalDetalleStock({ item, onClose, onVerVencimiento }) {
   const level      = getLevel(item);
   const pct        = getPct(item);
   const isCritical = ['critical', 'out'].includes(level);
-  const barColor   = isCritical ? '#E24B4A' : level === 'low' ? '#BA7517' : '#639922';
+  const barColor   = isCritical ? 'var(--color-peligro)' : level === 'low' ? 'var(--color-aviso)' : 'var(--color-exito)';
 
   const venc      = item.venc ?? null;
   const vencido   = venc ? getVencLevel(venc.vence) === 'expired' : false;
@@ -241,7 +229,7 @@ export function ModalDetalleStock({ item, onClose, onVerVencimiento }) {
           <div
             role="note"
             style={{
-              background: '#FCEBEB', border: '1px solid #F5A6A6', color: '#791F1F',
+              background: 'var(--color-peligro-fondo)', border: '1px solid #F5A6A6', color: 'var(--color-peligro-texto)',
               borderRadius: 12, padding: '12px 14px', marginBottom: 12,
             }}
           >
@@ -255,7 +243,7 @@ export function ModalDetalleStock({ item, onClose, onVerVencimiento }) {
                 onClick={() => onVerVencimiento(venc)}
                 style={{
                   marginTop: 8, padding: '8px 12px', borderRadius: 10, border: 'none', cursor: 'pointer',
-                  background: '#E24B4A', color: '#fff', fontSize: 13, fontWeight: 600,
+                  background: 'var(--color-peligro)', color: '#fff', fontSize: 13, fontWeight: 600,
                 }}
               >
                 Ver vencimiento y eliminar stock
@@ -287,8 +275,8 @@ const ESTILO_BOTON = {
     cursor: 'pointer', border: '1px solid transparent',
   },
   neutro:  { background: 'transparent', color: 'var(--c-textPrimary, #1a1a1a)', borderColor: 'rgba(128,128,128,.45)' },
-  oferta:  { background: '#BA7517', color: '#fff' },
-  peligro: { background: '#E24B4A', color: '#fff' },
+  oferta:  { background: 'var(--color-aviso)', color: '#fff' },
+  peligro: { background: 'var(--color-peligro)', color: '#fff' },
 };
 
 function ConfirmacionFlotante({
@@ -317,7 +305,7 @@ function ConfirmacionFlotante({
         <h3 className="inv-modal-title" style={{ marginBottom: 12 }}>{titulo}</h3>
         {children}
         {error && (
-          <p style={{ color: '#E24B4A', fontSize: 13, margin: '12px 0 0' }}>{error}</p>
+          <p style={{ color: 'var(--color-peligro)', fontSize: 13, margin: '12px 0 0' }}>{error}</p>
         )}
         <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
           <button
@@ -357,36 +345,13 @@ function FilasResumen({ filas }) {
 }
 
 export function AvisosFlotantes({ avisos, onDescartar }) {
-  if (!avisos?.length) return null;
-  return createPortal(
-    <div style={{
-      position: 'fixed', top: 16, right: 16, zIndex: 10001, display: 'flex',
-      flexDirection: 'column', gap: 8, width: 'min(380px, calc(100vw - 32px))',
-    }}>
-      {avisos.map((a) => (
-        <div
-          key={a.id}
-          role="status"
-          style={{
-            display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px', borderRadius: 12,
-            background: '#EAF3DE', border: '1px solid #B8DFA0', color: '#27500A',
-            boxShadow: '0 6px 20px rgba(0,0,0,.18)',
-          }}
-        >
-          <FiCheckCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
-          <span style={{ flex: 1, fontSize: 13, lineHeight: 1.4 }}>{a.texto}</span>
-          <button
-            type="button"
-            onClick={() => onDescartar(a.id)}
-            aria-label="Cerrar aviso"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', padding: 0 }}
-          >
-            <FiX size={16} />
-          </button>
-        </div>
-      ))}
-    </div>,
-    document.body,
+  const primero = avisos?.[0];
+  if (!primero) return null;
+  return (
+    <AvisoCentral
+      aviso={{ tipo: 'info', titulo: 'Aviso automático', texto: primero.texto }}
+      onAceptar={() => onDescartar(primero.id)}
+    />
   );
 }
 
@@ -419,8 +384,8 @@ export function ModalDetalleVencimiento({ item, onClose, onAviso }) {
   const valorTotalMerma = item.precioVenta * item.qty;
 
   const boxColors = vencido || isCritical
-    ? { bg: '#FCEBEB', border: '#F5A6A6', text: '#791F1F' }
-    : { bg: '#FAEEDA', border: '#FAC775', text: '#633806' };
+    ? { bg: 'var(--color-peligro-fondo)', border: '#F5A6A6', text: 'var(--color-peligro-texto)' }
+    : { bg: 'var(--color-aviso-fondo)', border: '#FAC775', text: 'var(--color-aviso-texto)' };
   const Icon = vencido || isCritical ? FiAlertOctagon : FiClock;
 
   const mensaje = vencido
@@ -612,8 +577,8 @@ export function ModalDetalleProveedor({ proveedor, onClose, stockSugerido, local
     const inactivo     = !!item.inactivo;
     const level        = item.nivel ?? getLevel(item);
     const isCritical   = ['critical', 'out'].includes(level);
-    const accentColor  = inactivo ? '#9A9A9A' : isCritical ? '#E24B4A' : '#BA7517';
-    const bgColor      = isCritical ? '#FCEBEB' : '#FAEEDA';
+    const accentColor  = inactivo ? '#9A9A9A' : isCritical ? 'var(--color-peligro)' : 'var(--color-aviso)';
+    const bgColor      = isCritical ? 'var(--color-peligro-fondo)' : 'var(--color-aviso-fondo)';
     const faltante     = item.faltante ?? Math.max(0, item.min - item.qty);
     const badgeLabel   = level === 'out' ? 'Sin stock' : isCritical ? 'Crítico' : 'Stock bajo';
     return (
@@ -683,7 +648,7 @@ export function ModalDetalleProveedor({ proveedor, onClose, stockSugerido, local
 
           {visitaHoy && (
             <div className="inv-modal-warningbox" style={{ marginBottom: 16 }}>
-              <FiClipboard size={18} color="#633806" />
+              <FiClipboard size={18} color="var(--color-aviso-texto)" />
               <span>Este proveedor visita hoy. Recuerda preparar el pedido.</span>
             </div>
           )}
@@ -693,13 +658,13 @@ export function ModalDetalleProveedor({ proveedor, onClose, stockSugerido, local
           <p className="inv-modal-label" style={{ marginBottom: 4 }}>
             POR REPONER · {porReponer.length} PRODUCTO{porReponer.length !== 1 ? 'S' : ''}
           </p>
-          <p style={{ fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)', margin: '0 0 10px' }}>
+          <p style={{ fontSize: 12, color: 'var(--c-textSecondary, var(--color-texto-secundario))', margin: '0 0 10px' }}>
             Productos activos con stock bajo{localActivo ? ` en ${LOCAL_LABELS[localActivo] ?? localActivo}` : ''} que este proveedor ya ha repuesto.
           </p>
 
           {porReponer.length === 0 ? (
             <div className="inv-modal-recom-empty">
-              <FiCheckCircle size={20} color="#639922" />
+              <FiCheckCircle size={20} color="var(--color-exito)" />
               <span>Ningún producto de este proveedor necesita reposición</span>
             </div>
           ) : (
@@ -711,7 +676,7 @@ export function ModalDetalleProveedor({ proveedor, onClose, stockSugerido, local
               <p className="inv-modal-label" style={{ marginBottom: 4 }}>
                 DESACTIVADOS · {desactivados.length} PRODUCTO{desactivados.length !== 1 ? 'S' : ''}
               </p>
-              <p style={{ fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)', margin: '0 0 10px' }}>
+              <p style={{ fontSize: 12, color: 'var(--c-textSecondary, var(--color-texto-secundario))', margin: '0 0 10px' }}>
                 Productos que ya no se venden o no se piden. No es necesario reponerlos.
               </p>
               <div className="inv-modal-recom-list">{desactivados.map(renderTarjeta)}</div>
@@ -841,7 +806,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
           Datos generales del proveedor. Al guardarlo podrás asignarlo a tus locales y definir sus días de visita.
         </p>
 
-        <MensajeExito texto={mensajeExito} />
+        <MensajeExito texto={mensajeExito} onCerrar={ocultarExito} />
 
         {/* ─── Selector de pestaña ─── */}
         <div className="inv-modal-row" style={{ gap: 8, marginBottom: 16 }}>
@@ -851,9 +816,9 @@ export function ModalGestionProveedores({ visible, onClose }) {
             className="inv-modal-btn"
             style={{
               flex: 1,
-              backgroundColor: tab === 'nuevo' ? 'var(--c-btnBg, #1B1B1B)' : 'transparent',
-              color: tab === 'nuevo' ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, #7F8C8D)',
-              border: '1px solid var(--c-border, #E4E2DD)',
+              backgroundColor: tab === 'nuevo' ? 'var(--c-btnBg, var(--color-texto))' : 'transparent',
+              color: tab === 'nuevo' ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, var(--color-texto-secundario))',
+              border: '1px solid var(--c-border, var(--color-borde))',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
             }}
           >
@@ -865,9 +830,9 @@ export function ModalGestionProveedores({ visible, onClose }) {
             className="inv-modal-btn"
             style={{
               flex: 1,
-              backgroundColor: tab === 'editar' ? 'var(--c-btnBg, #1B1B1B)' : 'transparent',
-              color: tab === 'editar' ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, #7F8C8D)',
-              border: '1px solid var(--c-border, #E4E2DD)',
+              backgroundColor: tab === 'editar' ? 'var(--c-btnBg, var(--color-texto))' : 'transparent',
+              color: tab === 'editar' ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, var(--color-texto-secundario))',
+              border: '1px solid var(--c-border, var(--color-borde))',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
             }}
           >
@@ -882,11 +847,11 @@ export function ModalGestionProveedores({ visible, onClose }) {
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Nombre del contacto <span style={{ color: '#E24B4A' }}>*</span>
+                Nombre del contacto <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <input
                 className="inv-modal-input"
-                style={errors.nombre ? { borderColor: '#E24B4A' } : undefined}
+                style={errors.nombre ? { borderColor: 'var(--color-peligro)' } : undefined}
                 type="text"
                 placeholder="Ej: Juan Pérez"
                 value={form.nombre}
@@ -897,11 +862,11 @@ export function ModalGestionProveedores({ visible, onClose }) {
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Empresa <span style={{ color: '#E24B4A' }}>*</span>
+                Empresa <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <input
                 className="inv-modal-input"
-                style={errors.empresa ? { borderColor: '#E24B4A' } : undefined}
+                style={errors.empresa ? { borderColor: 'var(--color-peligro)' } : undefined}
                 type="text"
                 placeholder="Ej: Distribuidora Central SpA"
                 value={form.empresa}
@@ -912,11 +877,11 @@ export function ModalGestionProveedores({ visible, onClose }) {
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Teléfono <span style={{ color: '#E24B4A' }}>*</span>
+                Teléfono <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <input
                 className="inv-modal-input"
-                style={errors.telefono ? { borderColor: '#E24B4A' } : undefined}
+                style={errors.telefono ? { borderColor: 'var(--color-peligro)' } : undefined}
                 type="tel"
                 inputMode="numeric"
                 placeholder="912345678"
@@ -942,7 +907,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
           <div className="inv-modal-scroll">
             {listaGlobal.length === 0 ? (
               <div className="inv-modal-recom-empty">
-                <FiCheckCircle size={20} color="#639922" />
+                <FiCheckCircle size={20} color="var(--color-exito)" />
                 <span>Aún no hay proveedores registrados</span>
               </div>
             ) : (
@@ -955,7 +920,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
                     className="inv-modal-row-between"
                     style={{
                       width: '100%', textAlign: 'left', padding: '10px 12px',
-                      border: '1px solid var(--c-border, #E4E2DD)', borderRadius: 10,
+                      border: '1px solid var(--c-border, var(--color-borde))', borderRadius: 10,
                       background: 'transparent', cursor: 'pointer', marginBottom: 8,
                     }}
                   >
@@ -965,7 +930,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
                         <p style={{ margin: 0, fontWeight: 600, fontSize: 13.5 }}>{nombreProveedor(p)}</p>
                       </div>
                     </div>
-                    <FiChevronRight size={16} color="var(--c-textSecondary, #7F8C8D)" />
+                    <FiChevronRight size={16} color="var(--c-textSecondary, var(--color-texto-secundario))" />
                   </button>
                 ))}
               </div>
@@ -980,7 +945,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
               type="button"
               onClick={handleVolverALista}
               className="inv-modal-row"
-              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, #7F8C8D)' }}
+              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}
             >
               <FiChevronLeft size={16} /> Volver a la lista
             </button>
@@ -994,11 +959,11 @@ export function ModalGestionProveedores({ visible, onClose }) {
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Nombre del contacto <span style={{ color: '#E24B4A' }}>*</span>
+                Nombre del contacto <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <input
                 className="inv-modal-input"
-                style={editErrors.nombre ? { borderColor: '#E24B4A' } : undefined}
+                style={editErrors.nombre ? { borderColor: 'var(--color-peligro)' } : undefined}
                 type="text"
                 value={editForm.nombre}
                 onChange={(e) => setEditForm(prev => ({ ...prev, nombre: limpiarNombre(e.target.value) }))}
@@ -1008,11 +973,11 @@ export function ModalGestionProveedores({ visible, onClose }) {
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Teléfono <span style={{ color: '#E24B4A' }}>*</span>
+                Teléfono <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <input
                 className="inv-modal-input"
-                style={editErrors.telefono ? { borderColor: '#E24B4A' } : undefined}
+                style={editErrors.telefono ? { borderColor: 'var(--color-peligro)' } : undefined}
                 type="tel"
                 inputMode="numeric"
                 value={editForm.telefono}
@@ -1037,7 +1002,7 @@ export function ModalGestionProveedores({ visible, onClose }) {
     {proveedorNuevo && (
       <AsignarProveedorEnLocalesFlujo
         proveedor={proveedorNuevo}
-        onTerminar={() => { setProveedorNuevo(null); mostrarExito('Proveedor creado correctamente'); }}
+        onTerminar={(r) => { setProveedorNuevo(null); if (!r?.asignado) mostrarExito('Proveedor creado correctamente'); }}
       />
     )}
     </>
@@ -1045,7 +1010,17 @@ export function ModalGestionProveedores({ visible, onClose }) {
 }
 
 // ─── Modal proveedores de un local ───
-export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pantallaCompleta = false }) {
+export function ModalNuevoProveedor(props) {
+  const [mensajeExito, mostrarExito, ocultarExito] = useMensajeExito();
+  return (
+    <>
+      <ModalProveedoresDelLocal {...props} mostrarExito={mostrarExito} />
+      <MensajeExito texto={mensajeExito} onCerrar={ocultarExito} />
+    </>
+  );
+}
+
+function ModalProveedoresDelLocal({ visible, onClose, onGuardar, localFijo, pantallaCompleta = false, mostrarExito }) {
   const { colors } = useTheme();
   const [tab, setTab] = useState('asignar');
 
@@ -1128,7 +1103,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
       onGuardar?.({ id: proveedorAsignarId, locales: [localFijo], dias: diasAsignar, activo: true });
       setDisponibles(prev => prev.filter(p => p.id !== proveedorAsignarId));
       handleVolverADisponibles();
-      onClose();
+      mostrarExito('Proveedor asignado correctamente');
     } catch (err) {
       setErroresAsignar(err?.errores ?? { general: 'No se pudo asignar el proveedor. Intenta nuevamente.' });
     } finally {
@@ -1156,6 +1131,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
     try {
       await actualizarDiasProveedorLocal(localFijo, proveedorEditId, editForm.dias);
       handleVolverALista();
+      mostrarExito('Proveedor actualizado correctamente');
     } catch (err) {
       setEditErrors(err?.errores ?? { general: 'No se pudieron guardar los cambios. Intenta nuevamente.' });
     } finally {
@@ -1185,7 +1161,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
 
   if (!visible) return null;
 
-  const col = LOCAL_COLORS[localFijo] || { bg: '#F8F9FA', text: '#7F8C8D' };
+  const col = LOCAL_COLORS[localFijo] || { bg: '#F8F9FA', text: 'var(--color-texto-secundario)' };
 
   const cuerpo = (
     <>
@@ -1197,9 +1173,9 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
             className="inv-modal-btn"
             style={{
               flex: 1,
-              backgroundColor: tab === 'asignar' ? 'var(--c-btnBg, #1B1B1B)' : 'transparent',
-              color: tab === 'asignar' ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, #7F8C8D)',
-              border: '1px solid var(--c-border, #E4E2DD)',
+              backgroundColor: tab === 'asignar' ? 'var(--c-btnBg, var(--color-texto))' : 'transparent',
+              color: tab === 'asignar' ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, var(--color-texto-secundario))',
+              border: '1px solid var(--c-border, var(--color-borde))',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
             }}
           >
@@ -1211,9 +1187,9 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
             className="inv-modal-btn"
             style={{
               flex: 1,
-              backgroundColor: tab === 'editar' ? 'var(--c-btnBg, #1B1B1B)' : 'transparent',
-              color: tab === 'editar' ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, #7F8C8D)',
-              border: '1px solid var(--c-border, #E4E2DD)',
+              backgroundColor: tab === 'editar' ? 'var(--c-btnBg, var(--color-texto))' : 'transparent',
+              color: tab === 'editar' ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, var(--color-texto-secundario))',
+              border: '1px solid var(--c-border, var(--color-borde))',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
             }}
           >
@@ -1230,7 +1206,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
               </div>
             ) : disponibles.length === 0 ? (
               <div className="inv-modal-recom-empty">
-                <FiCheckCircle size={20} color="#639922" />
+                <FiCheckCircle size={20} color="var(--color-exito)" />
                 <span>No hay proveedores disponibles para asignar. Créalos primero desde "Gestión de proveedores".</span>
               </div>
             ) : (
@@ -1243,7 +1219,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
                     className="inv-modal-row-between"
                     style={{
                       width: '100%', textAlign: 'left', padding: '10px 12px',
-                      border: '1px solid var(--c-border, #E4E2DD)', borderRadius: 10,
+                      border: '1px solid var(--c-border, var(--color-borde))', borderRadius: 10,
                       background: 'transparent', cursor: 'pointer', marginBottom: 8,
                     }}
                   >
@@ -1253,7 +1229,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
                         <p style={{ margin: 0, fontWeight: 600, fontSize: 13.5 }}>{nombreProveedor(p)}</p>
                       </div>
                     </div>
-                    <FiChevronRight size={16} color="var(--c-textSecondary, #7F8C8D)" />
+                    <FiChevronRight size={16} color="var(--c-textSecondary, var(--color-texto-secundario))" />
                   </button>
                 ))}
               </div>
@@ -1268,7 +1244,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
               type="button"
               onClick={handleVolverADisponibles}
               className="inv-modal-row"
-              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, #7F8C8D)' }}
+              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}
             >
               <FiChevronLeft size={16} /> Elegir otro proveedor
             </button>
@@ -1284,7 +1260,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Días de visita <span style={{ color: '#E24B4A' }}>*</span>
+                Días de visita <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <div className="inv-modal-row" style={{ flexWrap: 'wrap', gap: 7 }}>
                 {DIAS_SEMANA.map(({ idx, label }) => (
@@ -1317,7 +1293,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
           <div className="inv-modal-scroll">
             {listaProveedores.length === 0 ? (
               <div className="inv-modal-recom-empty">
-                <FiCheckCircle size={20} color="#639922" />
+                <FiCheckCircle size={20} color="var(--color-exito)" />
                 <span>Aún no hay proveedores asignados a {LOCAL_LABELS[localFijo] ?? localFijo}</span>
               </div>
             ) : (
@@ -1330,7 +1306,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
                     className="inv-modal-row-between"
                     style={{
                       width: '100%', textAlign: 'left', padding: '10px 12px',
-                      border: '1px solid var(--c-border, #E4E2DD)', borderRadius: 10,
+                      border: '1px solid var(--c-border, var(--color-borde))', borderRadius: 10,
                       background: 'transparent', cursor: 'pointer', marginBottom: 8,
                     }}
                   >
@@ -1342,7 +1318,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
                     </div>
                     <div className="inv-modal-row" style={{ gap: 8 }}>
                       <Badge label={p.activo ? 'Activo' : 'Inactivo'} level={p.activo ? 'ok' : 'info'} />
-                      <FiChevronRight size={16} color="var(--c-textSecondary, #7F8C8D)" />
+                      <FiChevronRight size={16} color="var(--c-textSecondary, var(--color-texto-secundario))" />
                     </div>
                   </button>
                 ))}
@@ -1358,7 +1334,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
               type="button"
               onClick={handleVolverALista}
               className="inv-modal-row"
-              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, #7F8C8D)' }}
+              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}
             >
               <FiChevronLeft size={16} /> Volver a la lista
             </button>
@@ -1369,7 +1345,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
               <span className="inv-avatar-lg">{proveedorSeleccionado.initials}</span>
               <div>
                 <p style={{ margin: 0, fontWeight: 600 }}>{nombreProveedor(proveedorSeleccionado)}</p>
-                <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+                <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
                   {proveedorSeleccionado.telefono}
                 </p>
               </div>
@@ -1377,7 +1353,7 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Días de visita <span style={{ color: '#E24B4A' }}>*</span>
+                Días de visita <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <div className="inv-modal-row" style={{ flexWrap: 'wrap', gap: 7 }}>
                 {DIAS_SEMANA.map(({ idx, label }) => (
@@ -1394,12 +1370,12 @@ export function ModalNuevoProveedor({ visible, onClose, onGuardar, localFijo, pa
               {editErrors.dias && <p className="inv-modal-errortext">{editErrors.dias}</p>}
             </div>
 
-            <div className="inv-modal-row-between" style={{ marginTop: 4, marginBottom: 14, padding: '10px 12px', border: '1px solid var(--c-border, #E4E2DD)', borderRadius: 10 }}>
+            <div className="inv-modal-row-between" style={{ marginTop: 4, marginBottom: 14, padding: '10px 12px', border: '1px solid var(--c-border, var(--color-borde))', borderRadius: 10 }}>
               <div>
                 <p style={{ margin: 0, fontWeight: 600, fontSize: 13.5 }}>
                   {proveedorSeleccionado.activo ? 'Proveedor activo' : 'Proveedor inactivo'}
                 </p>
-                <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+                <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
                   {proveedorSeleccionado.activo ? 'Visible en agenda y listados' : 'Oculto de agenda y listados'}
                 </p>
               </div>
@@ -1544,7 +1520,7 @@ function NuevaCategoria({ onCreada, disabled = false, sugerencia = null }) {
       <div className="inv-modal-row" style={{ gap: 8 }}>
         <input
           className="inv-modal-input"
-          style={{ flex: 1, ...(error ? { borderColor: '#E24B4A' } : null) }}
+          style={{ flex: 1, ...(error ? { borderColor: 'var(--color-peligro)' } : null) }}
           type="text"
           autoFocus
           maxLength={40}
@@ -1581,12 +1557,13 @@ function NuevaCategoria({ onCreada, disabled = false, sugerencia = null }) {
 }
 
 // ─── Modal: Registrar producto (nodo global) ───
-export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onAbrirInventario }) {
+export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onAbrirInventario, usarCamara = false }) {
   const FORM_INIT = { nombre: '', categoria: '', codigoBarra: '', unidadMedida: '', vence: true, contenido: '', unidadContenido: 'g' };
   const categorias = useCategorias(CATEGORIAS);
 
   const [tab, setTab] = useState('nuevo');
   const [mensajeExito, mostrarExito, ocultarExito] = useMensajeExito();
+  const [camaraAbierta, setCamaraAbierta] = useState(false);
 
   const [paso, setPaso]                       = useState('codigo');
   const [codigoInput, setCodigoInput]         = useState('');
@@ -1641,6 +1618,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
   const limpiarCodigo = normalizarCodigo;
 
   function handleClose() {
+    setCamaraAbierta(false);
     setTab('nuevo');
     setBusquedaCodigo('');
     ocultarExito();
@@ -1662,11 +1640,19 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
   }
 
   function handleEscanearBusqueda() {
+    if (usarCamara) { setCamaraAbierta(true); return; }
     busquedaInputRef.current?.focus();
   }
 
   function handleEscanear() {
+    if (usarCamara) { setCamaraAbierta(true); return; }
     codigoInputRef.current?.focus();
+  }
+
+  // Lectura con cámara: reutiliza la misma lógica que la pistola lectora
+  function handleCamaraDetectada(codigo) {
+    setCamaraAbierta(false);
+    handleScan(codigo);
   }
 
   function handleScan(codigoLeido) {
@@ -1680,7 +1666,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     }
   }
 
-  const escanerActivo = visible && !verificando && !productoCreado && (
+  const escanerActivo = visible && !verificando && !productoCreado && !camaraAbierta && (
     (tab === 'nuevo' && paso === 'codigo')
     || (tab === 'editar' && !productoSeleccionado && productosOrdenados.length > 0)
   );
@@ -1891,14 +1877,14 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
 
   const estiloTab = (activa) => ({
     flex: 1,
-    backgroundColor: activa ? 'var(--c-btnBg, #1B1B1B)' : 'transparent',
-    color: activa ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, #7F8C8D)',
-    border: '1px solid var(--c-border, #E4E2DD)',
+    backgroundColor: activa ? 'var(--c-btnBg, var(--color-texto))' : 'transparent',
+    color: activa ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, var(--color-texto-secundario))',
+    border: '1px solid var(--c-border, var(--color-borde))',
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
   });
 
   const etiquetaOpcional = (
-    <span style={{ color: 'var(--c-textSecondary, #7F8C8D)', fontWeight: 400 }}> (opcional)</span>
+    <span style={{ color: 'var(--c-textSecondary, var(--color-texto-secundario))', fontWeight: 400 }}> (opcional)</span>
   );
 
   if (!visible) return null;
@@ -1907,6 +1893,13 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
     <>
     <div className="inv-modal-overlay" onClick={handleClose}>
       <BarcodeScanner onScan={handleScan} enabled={escanerActivo} minLength={6} bloquearEnter />
+      {usarCamara && (
+        <EscanerCamara
+          abierto={camaraAbierta}
+          onDetectado={handleCamaraDetectada}
+          onCerrar={() => setCamaraAbierta(false)}
+        />
+      )}
       <div className="inv-modal-sheet inv-modal-sheet-tall" onClick={(e) => e.stopPropagation()}>
         <div className="inv-modal-handle" />
         <div className="inv-modal-row-between" style={{ marginBottom: 6 }}>
@@ -1923,7 +1916,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
           El stock, precio y proveedor se gestionan por separado en cada local.
         </p>
 
-        <MensajeExito texto={mensajeExito} />
+        <MensajeExito texto={mensajeExito} onCerrar={ocultarExito} />
 
         {/* ─── Selector de pestaña ─── */}
         <div className="inv-modal-row" style={{ gap: 8, marginBottom: 16 }}>
@@ -1944,15 +1937,15 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
               className="inv-modal-row"
               style={{
                 width: '100%', gap: 10, justifyContent: 'center', padding: '16px 12px',
-                border: '1.5px dashed var(--c-border, #E4E2DD)', borderRadius: 12,
+                border: '1.5px dashed var(--c-border, var(--color-borde))', borderRadius: 12,
                 background: 'var(--c-surface2, transparent)', cursor: 'pointer', marginBottom: 8,
               }}
             >
-              <FiClipboard size={18} />
-              <span style={{ fontWeight: 600, fontSize: 13.5 }}>Escanear código de barras</span>
+              {usarCamara ? <FiCamera size={18} /> : <FiClipboard size={18} />}
+              <span style={{ fontWeight: 600, fontSize: 13.5 }}>{usarCamara ? 'Escanear con la cámara' : 'Escanear código de barras'}</span>
             </button>
             <p className="inv-modal-hint-inline" style={{ textAlign: 'center', marginBottom: 12, display: 'block' }}>
-              Usa la pistola lectora o ingresa el código manualmente abajo
+              {usarCamara ? 'Apunta la cámara al código o ingrésalo manualmente abajo' : 'Usa la pistola lectora o ingresa el código manualmente abajo'}
             </p>
 
             <p className="inv-modal-hint-inline" style={{ textAlign: 'center', marginBottom: 12, display: 'block', color: '#8A6D1D' }}>
@@ -1971,11 +1964,11 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Código de barras <span style={{ color: '#E24B4A' }}>*</span>
+                Código de barras <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <input
                 className="inv-modal-input"
-                style={errorCodigo ? { borderColor: '#E24B4A' } : undefined}
+                style={errorCodigo ? { borderColor: 'var(--color-peligro)' } : undefined}
                 type="text"
                 maxLength={16}
                 placeholder="Ej: 7891234560012"
@@ -2002,11 +1995,11 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                   <FiAlertTriangle size={16} color="#8A6D1D" />
                   <div>
                     <p style={{ margin: 0, fontWeight: 600, fontSize: 13 }}>Este código ya está registrado</p>
-                    <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+                    <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
                       {productoExistente.nombre} · {productoExistente.categoria}
                     </p>
                     {productoExistente.codigoBarra !== codigoInput && (
-                      <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+                      <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
                         Guardado con el código {productoExistente.codigoBarra}
                       </p>
                     )}
@@ -2014,7 +2007,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                 </div>
 
                 {onAbrirInventario && localesUsuario.length > 0 && estadosLocales === null && (
-                  <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+                  <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
                     Revisando el estado en tus locales...
                   </p>
                 )}
@@ -2057,7 +2050,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                         >
                           <div>
                             <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>{LOCAL_LABELS[local] ?? local}</p>
-                            <p style={{ margin: 0, fontSize: 12, color: asignado ? '#3B6D11' : 'var(--c-textSecondary, #7F8C8D)' }}>
+                            <p style={{ margin: 0, fontSize: 12, color: asignado ? 'var(--color-exito-texto)' : 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
                               {asignado ? 'Asignado' : 'No asignado'}
                             </p>
                           </div>
@@ -2097,7 +2090,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
               type="button"
               onClick={handleVolverACodigo}
               className="inv-modal-row"
-              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, #7F8C8D)' }}
+              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}
             >
               <FiChevronLeft size={16} /> Cambiar código
             </button>
@@ -2107,12 +2100,12 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                 className="inv-modal-row"
                 style={{
                   gap: 10, padding: '10px 12px', borderRadius: 10, marginBottom: 12,
-                  border: `1px solid ${['encontrado', 'granel'].includes(avisoBusqueda.tipo) ? '#639922' : '#F2C94C'}`,
+                  border: `1px solid ${['encontrado', 'granel'].includes(avisoBusqueda.tipo) ? 'var(--color-exito)' : '#F2C94C'}`,
                   background: ['encontrado', 'granel'].includes(avisoBusqueda.tipo) ? 'rgba(99, 153, 34, 0.10)' : 'rgba(242, 201, 76, 0.12)',
                 }}
               >
                 {['encontrado', 'granel'].includes(avisoBusqueda.tipo)
-                  ? <FiCheckCircle size={16} color="#639922" />
+                  ? <FiCheckCircle size={16} color="var(--color-exito)" />
                   : <FiAlertTriangle size={16} color="#8A6D1D" />}
                 <p style={{ margin: 0, fontSize: 13 }}>
                   {avisoBusqueda.tipo === 'encontrado' && `Datos sugeridos desde ${avisoBusqueda.fuente}; la unidad de medida quedó en “Unidad”. `}
@@ -2130,10 +2123,10 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                 className="inv-modal-row"
                 style={{
                   gap: 10, padding: '10px 12px', borderRadius: 10, marginBottom: 12,
-                  border: '1px solid #639922', background: 'rgba(99, 153, 34, 0.10)',
+                  border: '1px solid var(--color-exito)', background: 'rgba(99, 153, 34, 0.10)',
                 }}
               >
-                <FiCheckCircle size={16} color="#639922" />
+                <FiCheckCircle size={16} color="var(--color-exito)" />
                 <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>
                   Código válido y aún no registrado. Completa los datos del producto.
                 </p>
@@ -2155,11 +2148,11 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Nombre del producto <span style={{ color: '#E24B4A' }}>*</span>
+                Nombre del producto <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <input
                 className="inv-modal-input"
-                style={errors.nombre ? { borderColor: '#E24B4A' } : undefined}
+                style={errors.nombre ? { borderColor: 'var(--color-peligro)' } : undefined}
                 type="text"
                 placeholder="Ej: Coca Cola 2.5 lts"
                 value={form.nombre}
@@ -2182,7 +2175,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Categoría <span style={{ color: '#E24B4A' }}>*</span>
+                Categoría <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <div className="inv-modal-row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {categorias.map((cat) => (
@@ -2211,7 +2204,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Unidad de medida <span style={{ color: '#E24B4A' }}>*</span>
+                Unidad de medida <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <p className="inv-modal-hint-inline" style={{ marginBottom: 6, display: 'block' }}>
                 Cómo se vende este producto: por unidad, por litro o por kilo
@@ -2309,15 +2302,15 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                   className="inv-modal-row"
                   style={{
                     width: '100%', gap: 10, justifyContent: 'center', padding: '16px 12px',
-                    border: '1.5px dashed var(--c-border, #E4E2DD)', borderRadius: 12,
+                    border: '1.5px dashed var(--c-border, var(--color-borde))', borderRadius: 12,
                     background: 'var(--c-surface2, transparent)', cursor: 'pointer', marginBottom: 8,
                   }}
                 >
-                  <FiClipboard size={18} />
-                  <span style={{ fontWeight: 600, fontSize: 13.5 }}>Escanear código de barras</span>
+                  {usarCamara ? <FiCamera size={18} /> : <FiClipboard size={18} />}
+                  <span style={{ fontWeight: 600, fontSize: 13.5 }}>{usarCamara ? 'Escanear con la cámara' : 'Escanear código de barras'}</span>
                 </button>
                 <p className="inv-modal-hint-inline" style={{ textAlign: 'center', marginBottom: 12, display: 'block' }}>
-                  Usa la pistola lectora o ingresa el código manualmente abajo
+                  {usarCamara ? 'Apunta la cámara al código o ingrésalo manualmente abajo' : 'Usa la pistola lectora o ingresa el código manualmente abajo'}
                 </p>
 
                 <div className="inv-modal-formgroup" style={{ marginBottom: 12 }}>
@@ -2337,7 +2330,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
 
             {productosOrdenados.length === 0 ? (
               <div className="inv-modal-recom-empty">
-                <FiCheckCircle size={20} color="#639922" />
+                <FiCheckCircle size={20} color="var(--color-exito)" />
                 <span>Aún no hay productos registrados</span>
               </div>
             ) : productosFiltrados.length === 0 ? (
@@ -2355,7 +2348,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                     className="inv-modal-row-between"
                     style={{
                       width: '100%', textAlign: 'left', padding: '10px 12px',
-                      border: '1px solid var(--c-border, #E4E2DD)', borderRadius: 10,
+                      border: '1px solid var(--c-border, var(--color-borde))', borderRadius: 10,
                       background: 'transparent', cursor: 'pointer', marginBottom: 8,
                     }}
                   >
@@ -2363,12 +2356,12 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                       <span className="inv-avatar-lg" style={{ width: 34, height: 34, fontSize: 13 }}>{getInitials(p.nombre)}</span>
                       <div>
                         <p style={{ margin: 0, fontWeight: 600, fontSize: 13.5 }}>{p.nombre}</p>
-                        <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+                        <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
                           {p.categoria} · {p.codigoBarra}
                         </p>
                       </div>
                     </div>
-                    <FiChevronRight size={16} color="var(--c-textSecondary, #7F8C8D)" />
+                    <FiChevronRight size={16} color="var(--c-textSecondary, var(--color-texto-secundario))" />
                   </button>
                 ))}
               </div>
@@ -2383,7 +2376,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
               type="button"
               onClick={handleVolverALista}
               className="inv-modal-row"
-              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, #7F8C8D)' }}
+              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}
             >
               <FiChevronLeft size={16} /> Volver a la lista
             </button>
@@ -2397,11 +2390,11 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Nombre del producto <span style={{ color: '#E24B4A' }}>*</span>
+                Nombre del producto <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <input
                 className="inv-modal-input"
-                style={editErrors.nombre ? { borderColor: '#E24B4A' } : undefined}
+                style={editErrors.nombre ? { borderColor: 'var(--color-peligro)' } : undefined}
                 type="text"
                 value={editForm.nombre}
                 onChange={(e) => {
@@ -2415,7 +2408,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Categoría <span style={{ color: '#E24B4A' }}>*</span>
+                Categoría <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <div className="inv-modal-row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {categorias.map((cat) => (
@@ -2609,9 +2602,9 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
       setForm({ nombre: '', ingredientes: [crearIngredienteVacio()] });
       setImagenNueva(null);
       await cargarRecetas();
-      mostrarExito('Receta creada correctamente');
+      mostrarExito('Producto elaborado creado correctamente');
     } catch (err) {
-      setErrors(err?.errores ?? { general: 'No se pudo guardar la receta. Intenta nuevamente.' });
+      setErrors(err?.errores ?? { general: 'No se pudo guardar el producto elaborado. Intenta nuevamente.' });
     } finally {
       setGuardando(false);
     }
@@ -2659,7 +2652,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
     setEditErrors({});
 
     if (existeNombreReceta(editForm.nombre, recetasExistentes, recetaEditId)) {
-      setEditErrors({ nombre: 'Ya existe una receta con este nombre' });
+      setEditErrors({ nombre: 'Ya existe un producto elaborado con este nombre' });
       return;
     }
 
@@ -2671,7 +2664,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
       onGuardado?.(actualizada);
       await cargarRecetas();
       handleVolverALista();
-      mostrarExito('Receta actualizada correctamente');
+      mostrarExito('Producto elaborado actualizado correctamente');
     } catch (err) {
       setEditErrors(err?.errores ?? { general: 'No se pudieron guardar los cambios. Intenta nuevamente.' });
     } finally {
@@ -2707,14 +2700,14 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
 
   const estiloTab = (activa) => ({
     flex: 1,
-    backgroundColor: activa ? 'var(--c-btnBg, #1B1B1B)' : 'transparent',
-    color: activa ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, #7F8C8D)',
-    border: '1px solid var(--c-border, #E4E2DD)',
+    backgroundColor: activa ? 'var(--c-btnBg, var(--color-texto))' : 'transparent',
+    color: activa ? 'var(--c-btnText, #fff)' : 'var(--c-textSecondary, var(--color-texto-secundario))',
+    border: '1px solid var(--c-border, var(--color-borde))',
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
   });
 
   const etiquetaOpcional = (
-    <span style={{ color: 'var(--c-textSecondary, #7F8C8D)', fontWeight: 400 }}> (opcional)</span>
+    <span style={{ color: 'var(--c-textSecondary, var(--color-texto-secundario))', fontWeight: 400 }}> (opcional)</span>
   );
 
   return (
@@ -2722,7 +2715,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
       <div className="inv-modal-sheet inv-modal-sheet-tall" onClick={(e) => e.stopPropagation()}>
         <div className="inv-modal-handle" />
         <div className="inv-modal-row-between" style={{ marginBottom: 6 }}>
-          <h2 className="inv-modal-title">{tab === 'nuevo' ? 'Nueva receta global' : 'Recetas registradas'}</h2>
+          <h2 className="inv-modal-title">{tab === 'nuevo' ? 'Registrar producto elaborado' : 'Productos elaborados registrados'}</h2>
           <button type="button" className="inv-modal-close" onClick={handleClose} aria-label="Cerrar">
             <FiX size={20} />
           </button>
@@ -2733,7 +2726,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
           productos de inventario se definen después, por cada local.
         </p>
 
-        <MensajeExito texto={mensajeExito} />
+        <MensajeExito texto={mensajeExito} onCerrar={ocultarExito} />
 
         {/* ─── Selector de pestaña ─── */}
         <div className="inv-modal-row" style={{ gap: 8, marginBottom: 16 }}>
@@ -2762,11 +2755,11 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Nombre de la receta <span style={{ color: '#E24B4A' }}>*</span>
+                Nombre del producto elaborado <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <input
                 className="inv-modal-input"
-                style={errors.nombre ? { borderColor: '#E24B4A' } : undefined}
+                style={errors.nombre ? { borderColor: 'var(--color-peligro)' } : undefined}
                 type="text"
                 placeholder="Ej: Completo Italiano"
                 value={form.nombre}
@@ -2776,7 +2769,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
             </div>
 
             <div className="inv-modal-formgroup">
-              <label className="inv-modal-formlabel">Imagen de la receta{etiquetaOpcional}</label>
+              <label className="inv-modal-formlabel">Imagen del producto elaborado{etiquetaOpcional}</label>
               <SelectorImagen
                 archivo={imagenNueva}
                 onChange={setImagenNueva}
@@ -2787,7 +2780,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
 
             <div className="inv-modal-row-between" style={{ marginTop: 10, marginBottom: 8 }}>
               <label className="inv-modal-formlabel" style={{ margin: 0 }}>
-                Ingredientes <span style={{ color: '#E24B4A' }}>*</span>
+                Ingredientes <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <button
                 type="button"
@@ -2806,12 +2799,12 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                 <div
                   key={ingrediente.id}
                   style={{
-                    border: '1px solid var(--c-border, #E4E2DD)', borderRadius: 10,
+                    border: '1px solid var(--c-border, var(--color-borde))', borderRadius: 10,
                     padding: '12px', marginBottom: 10,
                   }}
                 >
                   <div className="inv-modal-row-between" style={{ marginBottom: 8 }}>
-                    <span style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+                    <span style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
                       Ingrediente {index + 1}
                     </span>
                     {form.ingredientes.length > 1 && (
@@ -2831,7 +2824,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                     <label className="inv-modal-formlabel">Nombre</label>
                     <input
                       className="inv-modal-input"
-                      style={erroresIng.nombre ? { borderColor: '#E24B4A' } : undefined}
+                      style={erroresIng.nombre ? { borderColor: 'var(--color-peligro)' } : undefined}
                       type="text"
                       placeholder="Ej: Pan"
                       value={ingrediente.nombre}
@@ -2845,7 +2838,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                       <label className="inv-modal-formlabel">Cantidad</label>
                       <input
                         className="inv-modal-input"
-                        style={erroresIng.cantidad ? { borderColor: '#E24B4A' } : undefined}
+                        style={erroresIng.cantidad ? { borderColor: 'var(--color-peligro)' } : undefined}
                         type="number"
                         min="0"
                         step="any"
@@ -2860,7 +2853,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                       <label className="inv-modal-formlabel">Unidad</label>
                       <select
                         className="inv-modal-input"
-                        style={erroresIng.unidadMedida ? { borderColor: '#E24B4A' } : undefined}
+                        style={erroresIng.unidadMedida ? { borderColor: 'var(--color-peligro)' } : undefined}
                         value={ingrediente.unidadMedida}
                         onChange={(e) => handleIngredienteChange(ingrediente.id, 'unidadMedida', e.target.value)}
                       >
@@ -2876,7 +2869,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                     <label className="inv-modal-formlabel">Equivalencia{etiquetaOpcional}</label>
                     <input
                       className="inv-modal-input"
-                      style={erroresIng.equivalencia ? { borderColor: '#E24B4A' } : undefined}
+                      style={erroresIng.equivalencia ? { borderColor: 'var(--color-peligro)' } : undefined}
                       type="text"
                       placeholder="Ej: 1 marraqueta"
                       value={ingrediente.equivalencia}
@@ -2893,7 +2886,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                 Cancelar
               </button>
               <button type="submit" className="inv-modal-btn inv-modal-btn-primary" disabled={guardando}>
-                {guardando ? 'Guardando...' : 'Guardar receta'}
+                {guardando ? 'Guardando...' : 'Guardar producto elaborado'}
               </button>
             </div>
           </form>
@@ -2904,7 +2897,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
           <div className="inv-modal-scroll">
             {recetasOrdenadas.length > 0 && (
               <div className="inv-modal-formgroup" style={{ marginBottom: 12 }}>
-                <label className="inv-modal-formlabel">Buscar receta por nombre</label>
+                <label className="inv-modal-formlabel">Buscar producto elaborado por nombre</label>
                 <input
                   className="inv-modal-input"
                   type="text"
@@ -2917,13 +2910,13 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
 
             {recetasOrdenadas.length === 0 ? (
               <div className="inv-modal-recom-empty">
-                <FiCheckCircle size={20} color="#639922" />
-                <span>Aún no hay recetas registradas</span>
+                <FiCheckCircle size={20} color="var(--color-exito)" />
+                <span>Aún no hay productos elaborados registrados</span>
               </div>
             ) : recetasFiltradas.length === 0 ? (
               <div className="inv-modal-recom-empty">
                 <FiAlertTriangle size={20} color="#8A6D1D" />
-                <span>No hay recetas con ese nombre</span>
+                <span>No hay productos elaborados con ese nombre</span>
               </div>
             ) : (
               <div className="inv-modal-recom-list">
@@ -2937,7 +2930,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                       className="inv-modal-row-between"
                       style={{
                         width: '100%', textAlign: 'left', padding: '10px 12px',
-                        border: '1px solid var(--c-border, #E4E2DD)', borderRadius: 10,
+                        border: '1px solid var(--c-border, var(--color-borde))', borderRadius: 10,
                         background: 'transparent', cursor: 'pointer', marginBottom: 8,
                       }}
                     >
@@ -2945,12 +2938,12 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                         <span className="inv-avatar-lg" style={{ width: 34, height: 34, fontSize: 13 }}>{getInitials(r.nombre)}</span>
                         <div>
                           <p style={{ margin: 0, fontWeight: 600, fontSize: 13.5 }}>{r.nombre}</p>
-                          <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+                          <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
                             {cantidadIngredientes} {cantidadIngredientes === 1 ? 'ingrediente' : 'ingredientes'}
                           </p>
                         </div>
                       </div>
-                      <FiChevronRight size={16} color="var(--c-textSecondary, #7F8C8D)" />
+                      <FiChevronRight size={16} color="var(--c-textSecondary, var(--color-texto-secundario))" />
                     </button>
                   );
                 })}
@@ -2966,7 +2959,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
               type="button"
               onClick={handleVolverALista}
               className="inv-modal-row"
-              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, #7F8C8D)' }}
+              style={{ gap: 4, background: 'none', border: 'none', padding: 0, marginBottom: 12, cursor: 'pointer', color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}
             >
               <FiChevronLeft size={16} /> Volver a la lista
             </button>
@@ -2975,11 +2968,11 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
 
             <div className="inv-modal-formgroup">
               <label className="inv-modal-formlabel">
-                Nombre de la receta <span style={{ color: '#E24B4A' }}>*</span>
+                Nombre del producto elaborado <span style={{ color: 'var(--color-peligro)' }}>*</span>
               </label>
               <input
                 className="inv-modal-input"
-                style={editErrors.nombre ? { borderColor: '#E24B4A' } : undefined}
+                style={editErrors.nombre ? { borderColor: 'var(--color-peligro)' } : undefined}
                 type="text"
                 value={editForm.nombre}
                 onChange={(e) => handleEditNombreChange(e.target.value)}
@@ -2988,7 +2981,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
             </div>
 
             <div className="inv-modal-formgroup">
-              <label className="inv-modal-formlabel">Imagen de la receta{etiquetaOpcional}</label>
+              <label className="inv-modal-formlabel">Imagen del producto elaborado{etiquetaOpcional}</label>
               <SelectorImagen
                 archivo={editImagen}
                 urlActual={recetaSeleccionada.imagenUrl}
@@ -3010,11 +3003,11 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                 <div
                   key={ingrediente.id}
                   style={{
-                    border: '1px solid var(--c-border, #E4E2DD)', borderRadius: 10,
+                    border: '1px solid var(--c-border, var(--color-borde))', borderRadius: 10,
                     padding: '12px', marginBottom: 10,
                   }}
                 >
-                  <span style={{ display: 'block', fontWeight: 600, fontSize: 12.5, marginBottom: 8, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+                  <span style={{ display: 'block', fontWeight: 600, fontSize: 12.5, marginBottom: 8, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
                     Ingrediente {index + 1}
                   </span>
 
@@ -3029,7 +3022,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                       <label className="inv-modal-formlabel">Cantidad</label>
                       <input
                         className="inv-modal-input"
-                        style={erroresIng.cantidad ? { borderColor: '#E24B4A' } : undefined}
+                        style={erroresIng.cantidad ? { borderColor: 'var(--color-peligro)' } : undefined}
                         type="text"
                         inputMode="decimal"
                         placeholder="Ej: 80"
@@ -3068,7 +3061,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                 Cancelar
               </button>
               <button type="submit" className="inv-modal-btn inv-modal-btn-primary" disabled={editGuardando}>
-                {editGuardando ? 'Guardando...' : 'Actualizar receta'}
+                {editGuardando ? 'Guardando...' : 'Actualizar producto elaborado'}
               </button>
             </div>
           </form>
@@ -3093,7 +3086,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
             style={{
               width: '100%', maxWidth: 380, padding: 20, borderRadius: 14,
               backgroundColor: 'var(--c-surface, #fff)',
-              border: '1px solid var(--c-border, #E4E2DD)',
+              border: '1px solid var(--c-border, var(--color-borde))',
             }}
           >
             <div className="inv-modal-row" style={{ gap: 10, marginBottom: 10 }}>
@@ -3104,9 +3097,9 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
             </div>
             <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.45 }}>
               Una vez creada, <strong>no podrás agregar ni quitar ingredientes</strong>.
-              Solo podrás editar el nombre de la receta, la cantidad y la equivalencia de cada ingrediente.
+              Solo podrás editar el nombre del producto elaborado, la cantidad y la equivalencia de cada ingrediente.
             </p>
-            <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+            <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
               Revisa que todo esté correcto. ¿Estás seguro de crear la receta?
             </p>
             <div className="inv-modal-row" style={{ gap: 10 }}>
@@ -3122,7 +3115,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                 className="inv-modal-btn inv-modal-btn-primary"
                 onClick={handleConfirmarCreacion}
               >
-                Sí, crear receta
+                Sí, crear producto elaborado
               </button>
             </div>
           </div>

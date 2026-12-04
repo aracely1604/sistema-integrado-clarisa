@@ -9,15 +9,15 @@
 
 /* ─── Variantes ──────────────────────────────────────────────────────────── */
 .swb-normal {
-  background-color: #FAEEDA;
-  border-bottom-color: #F0D9B5;
-  color: #633806;
+  background-color: var(--color-aviso-fondo);
+  border-bottom-color: var(--color-aviso-borde);
+  color: var(--color-aviso-texto);
 }
 
 .swb-urgente {
-  background-color: #FCEBEB;
-  border-bottom-color: #F7C1C1;
-  color: #791F1F;
+  background-color: var(--color-peligro-fondo);
+  border-bottom-color: var(--color-peligro-borde);
+  color: var(--color-peligro-texto);
 }
 
 /* ─── Contenido ──────────────────────────────────────────────────────────── */

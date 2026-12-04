@@ -47,6 +47,7 @@ export const UNIDADES_CONTENIDO = [
   { value: 'kg', label: 'kg', base: 'g',  factor: 1000 },
   { value: 'ml', label: 'ml', base: 'ml', factor: 1 },
   { value: 'L',  label: 'L',  base: 'ml', factor: 1000 },
+  { value: 'ud', label: 'ud', base: 'ud', factor: 1 },
 ];
 
 // Lo que se ingresa (valor + unidad) → lo que se guarda (g o ml). Vacío = sin contenido definido.
@@ -66,8 +67,9 @@ export function contenidoDesdeIngreso(valor, unidad) {
 // Lo guardado (g o ml) → lo que se muestra en el campo
 export function ingresoDesdeContenido(contenidoBase, unidadBase) {
   const c = Number(contenidoBase) || 0;
-  const base = unidadBase === 'ml' ? 'ml' : 'g';
+  const base = unidadBase === 'ml' ? 'ml' : unidadBase === 'ud' ? 'ud' : 'g';
   if (c <= 0) return { valor: '', unidad: base };
+  if (base === 'ud') return { valor: String(c), unidad: 'ud' };
   if (c >= 1000) return { valor: String(redondear(c / 1000, 3)), unidad: base === 'g' ? 'kg' : 'L' };
   return { valor: String(c), unidad: base };
 }
@@ -89,7 +91,9 @@ export function contenidoDeProducto(producto) {
 }
 
 export function unidadDeContenido(producto) {
-  return producto?.unidadContenido === 'ml' ? 'ml' : 'g';
+  if (producto?.unidadContenido === 'ml') return 'ml';
+  if (producto?.unidadContenido === 'ud') return 'ud';
+  return 'g';
 }
 
 // Stock expresado en la unidad de la receta (g/ml). Sin contenido, es el stock tal cual.
@@ -106,21 +110,29 @@ export function convertirConsumoAStock(cantidadBaseReceta, contenido) {
 }
 
 // ─── Contenido según la unidad que pide el ingrediente ───────────────────────
-// Un mismo producto puede servir para una receta en ml (ej: cóctel) y para otra "por unidad" (ej: promo con 1 bebida):
-//  · ingrediente en g/ml  → se convierte con el contenido por unidad
-//  · ingrediente en unidad → se descuentan unidades enteras, sin conversión
+// El contenido de cada unidad del producto puede estar en g, ml o ud (ej: bolsa de 1 kg, botella de 500 ml,
+// bandeja de 30 huevos → 30 ud). Un ingrediente de receta pide g, ml o unidad:
+//  · mismo tipo (g↔g, ml↔ml, ud↔unidad) → se convierte con el contenido por unidad
+//  · ingrediente "por unidad" y contenido en g/ml → se descuentan unidades enteras, sin conversión
+//  · cualquier otra combinación (ej: contenido en ud y receta en g) → incompatible
+export function baseDeIngrediente(unidadIngrediente) {
+  if (unidadIngrediente === 'g' || unidadIngrediente === 'kilogramos') return 'g';
+  if (unidadIngrediente === 'ml' || unidadIngrediente === 'litros') return 'ml';
+  return 'ud';
+}
+
 export function contenidoParaIngrediente(producto, unidadIngrediente) {
   const c = contenidoDeProducto(producto);
   if (c <= 0) return 0;
-  if (unidadIngrediente !== 'g' && unidadIngrediente !== 'ml') return 0;
-  return unidadDeContenido(producto) === unidadIngrediente ? c : 0;
+  return unidadDeContenido(producto) === baseDeIngrediente(unidadIngrediente) ? c : 0;
 }
 
-// El producto declara contenido en g y la receta lo pide en ml (o al revés): no se pueden comparar
+// El producto declara su contenido en una unidad que la receta no puede comparar: no se puede usar
 export function contenidoIncompatible(producto, unidadIngrediente) {
   if (contenidoDeProducto(producto) <= 0) return false;
-  if (unidadIngrediente !== 'g' && unidadIngrediente !== 'ml') return false;
-  return unidadDeContenido(producto) !== unidadIngrediente;
+  const base = baseDeIngrediente(unidadIngrediente);
+  if (base === 'ud') return false;
+  return unidadDeContenido(producto) !== base;
 }
 
 // Stock del producto expresado en la unidad que pide este ingrediente

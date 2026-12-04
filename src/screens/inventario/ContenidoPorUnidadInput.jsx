@@ -18,7 +18,7 @@ export default function ContenidoPorUnidadInput({
       <div style={{ display: 'flex', gap: 8 }}>
         <input
           className={v.input}
-          style={{ flex: 1, minWidth: 0, ...(error ? { borderColor: '#E24B4A' } : null) }}
+          style={{ flex: 1, minWidth: 0, ...(error ? { borderColor: 'var(--color-peligro)' } : null) }}
           type="text"
           inputMode="decimal"
           disabled={disabled}
@@ -38,11 +38,12 @@ export default function ContenidoPorUnidadInput({
         </select>
       </div>
       <p className={v.hint} style={{ margin: '6px 0 0', fontSize: 12, display: 'block' }}>
-        Si cada unidad trae una cantidad fija (ej: bolsa de 1 kg), indícala: las recetas en gramos o mililitros
-        la descontarán del stock en todos los locales. Déjalo vacío si la receta usa este producto por unidad (ej: huevos).
+        Si cada unidad trae una cantidad fija, indícala: la receta la descontará del stock en todos los locales.
+        Ej.: bolsa de 1 kg → 1 kg · botella de 500 ml → 500 ml · bandeja de 30 huevos → 30 ud.
+        Déjalo vacío si la receta usa este producto por unidad entera.
       </p>
       {error && (
-        <p className={v.error ?? undefined} style={v.error ? undefined : { color: '#E24B4A', fontSize: 12, margin: '6px 0 0' }}>
+        <p className={v.error ?? undefined} style={v.error ? undefined : { color: 'var(--color-peligro)', fontSize: 12, margin: '6px 0 0' }}>
           {error}
         </p>
       )}

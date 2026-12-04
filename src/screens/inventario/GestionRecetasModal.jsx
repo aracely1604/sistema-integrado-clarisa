@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../controllers/AuthContext';
 import SessionWarningBanner from '../../controllers/SessionWarningBanner';
+import AvisoCentral, { useAviso } from '../../components/AvisoCentral';
 import { FormAsignacionReceta, SelectorRecetaGlobal, DetalleContenido, DetalleModal } from './GestionRecetasForms';
 import {
   obtenerRecetasConEstadoLocal, suscribirProductosLocalEnriquecidos,
@@ -90,6 +91,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
   const { colors, isDark, toggle } = useTheme();
   const { usuario } = useAuth();
   const width = useWindowWidth();
+  const { aviso, mostrar: mostrarAviso, cerrar: cerrarAviso } = useAviso();
   const isDesktop = width >= DESKTOP_BREAKPOINT;
 
   // ─── Estado ───
@@ -178,7 +180,9 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
         item.receta.id === guardada.id ? { ...item, asignacion: guardada } : item
       ));
       setRecetaActual({ receta: recetaNuevaSeleccionada, asignacion: guardada });
+      const nombreAsignado = recetaNuevaSeleccionada?.nombre;
       cerrarModalNueva();
+      mostrarAviso(`${nombreAsignado ? `“${nombreAsignado}”` : 'El producto elaborado'} se asignó correctamente.`, 'exito', 'Asignación guardada');
     } catch (err) {
       setErroresForm(err?.errores ?? { general: 'No se pudo guardar la asignación. Intenta nuevamente.' });
     } finally {
@@ -188,7 +192,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
 
   // ─── Guardar cambios desde el detalle ───
   async function guardarCambiosDetalle({ precio, ingredientes }) {
-    if (!recetaActual?.asignacion) throw new Error('Esta receta todavía no tiene productos asignados.');
+    if (!recetaActual?.asignacion) throw new Error('Este producto elaborado todavía no tiene productos asignados.');
     const { receta, asignacion } = recetaActual;
 
     if (precio !== undefined) {
@@ -233,7 +237,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
       ));
       setRecetaActual(prev => ({ ...prev, asignacion: { ...prev.asignacion, activo: nuevoActivo } }));
     } catch (err) {
-      window.alert('No se pudo actualizar el estado. Intenta nuevamente.');
+      mostrarAviso('No se pudo actualizar el estado. Intenta nuevamente.', 'error');
     }
   }
 
@@ -259,14 +263,15 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
   return (
     <div className="rec-overlay" style={themeVars}>
       <SessionWarningBanner />
+      <AvisoCentral aviso={aviso} onAceptar={cerrarAviso} />
 
       {/* ─── Header ─── */}
       <div className="rec-topbar">
         <div className="rec-topbar-row">
           <div>
-            <p className="rec-topbar-title">Gestión de recetas</p>
+            <p className="rec-topbar-title">Asignación de ingredientes</p>
             <p className="rec-topbar-sub">
-              {recetasFiltradas.length} recetas{localLabel ? ` · ${localLabel}` : ''}
+              {recetasFiltradas.length} productos elaborados{localLabel ? ` · ${localLabel}` : ''}
             </p>
           </div>
           <div className="rec-topbar-actions">
@@ -280,7 +285,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
         <div className="rec-search-row">
           <input
             className="rec-search-input"
-            placeholder="Buscar receta..."
+            placeholder="Buscar producto elaborado..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
           />
@@ -316,7 +321,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
 
       {/* ─── Layout desktop / móvil ─── */}
       {cargando ? (
-        <p style={{ padding: 16, fontSize: 13, color: 'var(--rec-text-secondary, #7F8C8D)' }}>Cargando recetas...</p>
+        <p style={{ padding: 16, fontSize: 13, color: 'var(--rec-text-secondary, var(--color-texto-secundario))' }}>Cargando productos elaborados...</p>
       ) : isDesktop ? (
         <div className="rec-master-detail">
           <div className={`rec-master-panel${recetaActual ? ' has-selection' : ''}`}>
@@ -340,7 +345,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
               </div>
             )}
             <div className="rec-fab-row">
-              <button className="rec-fab" onClick={abrirNueva}>+ Nueva receta</button>
+              <button className="rec-fab" onClick={abrirNueva}>+ Nuevo producto elaborado</button>
             </div>
           </div>
 
@@ -361,7 +366,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
               </>
             ) : (
               <div className="rec-detail-empty">
-                <div className="rec-detail-empty-text">Selecciona una receta para ver su detalle</div>
+                <div className="rec-detail-empty-text">Selecciona un producto elaborado para ver su detalle</div>
               </div>
             )}
           </div>
@@ -382,7 +387,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
             </div>
           )}
           <div className="rec-fab-row">
-            <button className="rec-fab" onClick={abrirNueva}>+ Nueva receta</button>
+            <button className="rec-fab" onClick={abrirNueva}>+ Nuevo producto elaborado</button>
           </div>
         </div>
       )}

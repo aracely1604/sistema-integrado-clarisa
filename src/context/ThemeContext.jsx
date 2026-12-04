@@ -1,30 +1,9 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import { COLORES_UI, aplicarTema } from '../theme/tema';
 
-const light = {
-  bg: '#FFFFFF',
-  surface: '#FFFFFF',
-  surface2: '#FFFFFF',
-  border: 'rgba(0,0,0,0.1)',
-  textPrimary: '#1A1916',
-  textSecondary: '#7A7670',
-  placeholder: '#B0ADA8',
-  accentText: '#185FA5',
-  btnBg: '#1A1916',
-  btnText: '#F4F2EE',
-};
-
-const dark = {
-  bg: '#111210',
-  surface: '#1C1D1B',
-  surface2: '#252623',
-  border: 'rgba(255,255,255,0.09)',
-  textPrimary: '#EDEBE6',
-  textSecondary: '#888680',
-  placeholder: '#555450',
-  accentText: '#7BB8E8',
-  btnBg: '#EDEBE6',
-  btnText: '#111210',
-};
+// Los colores se definen en theme/tema.js (única fuente de colores del sistema)
+const light = COLORES_UI.claro;
+const dark = COLORES_UI.oscuro;
 
 const ThemeContext = createContext({});
 
@@ -50,6 +29,11 @@ export function ThemeProvider({ children }) {
     } catch (error) {
       console.log('Error guardando tema:', error);
     }
+  }, [isDark]);
+
+  // Las variables CSS del tema (--c-*, --color-*) siguen el modo elegido
+  useEffect(() => {
+    aplicarTema(isDark ? 'oscuro' : 'claro');
   }, [isDark]);
 
   const toggle = () => {

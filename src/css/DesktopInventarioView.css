@@ -10,16 +10,16 @@
   flex-wrap: wrap;
   gap: 10px;
   padding: 14px;
-  border-bottom: 0.5px solid var(--c-border, #E2E6EA);
+  border-bottom: 0.5px solid var(--c-border, var(--color-borde));
 }
 
 .div-kpi-card {
   flex: 1;
   min-width: 160px;
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  border: 0.5px solid var(--c-border, var(--color-borde));
   border-radius: 12px;
   padding: 12px;
-  background-color: var(--c-surface, #FFFFFF);
+  background-color: var(--c-surface, var(--color-superficie));
   text-align: left;
   cursor: pointer;
   font-family: inherit;
@@ -34,10 +34,10 @@
 }
 
 .div-section-label {
-  font-size: 9px;
-  font-weight: 600;
+  font-size: var(--texto-etiqueta-tam);
+  font-weight: var(--texto-etiqueta-peso);
   letter-spacing: 0.5px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 .div-metric-grid {
@@ -51,10 +51,10 @@
 .div-metric-card {
   min-width: 30%;
   flex: 1;
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  border: 0.5px solid var(--c-border, var(--color-borde));
   border-radius: 8px;
   padding: 9px;
-  background-color: var(--c-bg, #FFFFFF);
+  background-color: var(--c-bg, var(--color-fondo));
   display: flex;
   flex-direction: column;
 }
@@ -85,7 +85,7 @@
 
 .div-metric-label {
   font-size: 9px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 .div-metric-value {
@@ -102,8 +102,8 @@
   gap: 4px;
   margin-top: auto; /* el pie queda abajo aunque la tarjeta se estire */
   padding-top: 7px;
-  border-top: 0.5px solid var(--c-border, #E2E6EA);
-  color: var(--c-textSecondary, #7A7670);
+  border-top: 0.5px solid var(--c-border, var(--color-borde));
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   font-size: 10px;
 }
 
@@ -113,7 +113,7 @@
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.5px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 /* Contenido en 3 columnas */
@@ -134,10 +134,10 @@
 }
 
 .div-card {
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  border: 0.5px solid var(--c-border, var(--color-borde));
   border-radius: 12px;
   padding: 12px;
-  background-color: var(--c-surface, #FFFFFF);
+  background-color: var(--c-surface, var(--color-superficie));
 }
 
 .div-card-header {
@@ -152,11 +152,11 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  border: 0.5px solid var(--c-border, var(--color-borde));
   border-radius: 12px;
   padding: 20px;
   text-align: center;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   font-size: 12px;
 }
 
@@ -172,22 +172,22 @@
   align-items: center;
   gap: 10px;
   padding: 10px 0;
-  border-bottom: 0.5px solid var(--c-border, #E2E6EA);
-  color: var(--c-textSecondary, #7A7670);
+  border-bottom: 0.5px solid var(--c-border, var(--color-borde));
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 .div-kpi-item-name {
   flex: 1;
   font-size: 13px;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
 }
 
 .div-kpi-item-btn {
   padding: 5px 10px;
-  border-radius: 7px;
+  border-radius: var(--radio-boton);
   border: none;
-  background-color: var(--c-btnBg, #1A1916);
-  color: var(--c-btnText, #F4F2EE);
+  background-color: var(--c-btnBg, var(--color-boton));
+  color: var(--c-btnText, var(--color-boton-texto));
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -199,7 +199,7 @@
   align-items: center;
   gap: 10px;
   padding: 10px 0;
-  border-bottom: 0.5px solid var(--c-border, #E2E6EA);
+  border-bottom: 0.5px solid var(--c-border, var(--color-borde));
   width: 100%;
   background: transparent;
   border-left: none;
@@ -214,8 +214,8 @@
   width: 28px;
   height: 28px;
   border-radius: 14px;
-  background-color: #E6F1FB;
-  color: #0C447C;
+  background-color: var(--color-info-fondo);
+  color: var(--color-info-texto);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -234,21 +234,21 @@
 .div-kpi-prov-nombre {
   font-size: 13px;
   font-weight: 500;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
 }
 
 .div-kpi-prov-empresa {
   font-size: 11px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 .div-kpi-prov-hint {
   font-size: 10px;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
 }
 
 .div-agenda-empty {
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   text-align: center;
   font-size: 13px;
 }

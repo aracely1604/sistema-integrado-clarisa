@@ -593,7 +593,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
                     <XAxis dataKey="nombre" interval={0} tick={{ fontSize: 11 }} tickFormatter={(n) => recortar(n)} />
                     <YAxis tick={{ fontSize: 11 }} tickFormatter={(valor) => `${valor}%`} />
                     <Tooltip content={<TooltipReporte formato={(v) => `${v}%`} />} />
-                    <Bar dataKey="margen" name="Margen" fill="#64748B" radius={[5, 5, 0, 0]} />
+                    <Bar dataKey="margen" name="Margen" fill="var(--color-grafico-margen)" radius={[5, 5, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -615,8 +615,8 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
                     <YAxis tick={{ fontSize: 11 }} tickFormatter={formatoCompacto} />
                     <Tooltip content={<TooltipReporte />} />
                     <Legend />
-                    <Bar dataKey="costo" name="Costo" fill="#94A3B8" radius={[5, 5, 0, 0]} />
-                    <Bar dataKey="venta" name="Venta" fill="#334155" radius={[5, 5, 0, 0]} />
+                    <Bar dataKey="costo" name="Costo" fill="var(--color-grafico-costo)" radius={[5, 5, 0, 0]} />
+                    <Bar dataKey="venta" name="Venta" fill="var(--color-grafico-venta)" radius={[5, 5, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -669,7 +669,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
                     type="monotone"
                     dataKey="rentabilidad"
                     name="Rentabilidad"
-                    stroke="#7c3aed"
+                    stroke="var(--color-grafico-tendencia)"
                     strokeWidth={3}
                     dot={{ r: 4 }}
                     activeDot={{ r: 6 }}

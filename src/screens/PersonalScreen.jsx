@@ -1,3 +1,4 @@
+import { ROLES_TEMA } from '../theme/tema';
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   FiSearch, FiX, FiSun, FiMoon, FiCircle, FiLock, FiCalendar,
@@ -126,37 +127,37 @@ function validarEmail(email) {
 // ─── Icon helpers (react-icons en vez de @expo/vector-icons) ─────────────────
 export function RolIcon({ rol: rolCrudo, size = 12, color }) {
   const rol = normalizarRol(rolCrudo); // 'administrador' y 'admin' son el mismo rol
-  if (rol === 'admin')       return <FaCrown size={size} color={color ?? '#3C3489'} />;
-  if (rol === 'supervisor')  return <FaUserShield size={size} color={color ?? '#27500A'} />;
-  if (rol === 'delivery')    return <FaMotorcycle size={size} color={color ?? '#633806'} />;
+  if (rol === 'admin')       return <FaCrown size={size} color={color ?? ROLES_TEMA.admin.text} />;
+  if (rol === 'supervisor')  return <FaUserShield size={size} color={color ?? ROLES_TEMA.supervisor.text} />;
+  if (rol === 'delivery')    return <FaMotorcycle size={size} color={color ?? ROLES_TEMA.delivery.text} />;
 
-  if (rol === 'cocinero')    return <FaHamburger size={size} color={color ?? '#9C2C20'} />;
+  if (rol === 'cocinero')    return <FaHamburger size={size} color={color ?? ROLES_TEMA.cocinero.text} />;
 
 
-  return <FaReceipt size={size} color={color ?? '#0C447C'} />;
+  return <FaReceipt size={size} color={color ?? ROLES_TEMA.cajero.text} />;
 }
 
-export function TurnoIcon({ turno, size = 12, color = '#7F8C8D' }) {
+export function TurnoIcon({ turno, size = 12, color = 'var(--color-texto-secundario)' }) {
   if (!turno) return null; // administrador no tiene turno asignado
   if (turno === 'noche') return <FiMoon size={size} color={color} />;
   return <FiSun size={size} color={color} />;
 }
 
 export function LocalIcon({ loc, size = 12, color }) {
-  if (loc === 'comidaRapida') return <FaHamburger size={size} color={color ?? '#0C447C'} />;
-  if (loc === 'almacen')   return <FiPackage size={size} color={color ?? '#27500A'} />;
-  if (loc === 'cafeteria') return <FaCoffee size={size} color={color ?? '#633806'} />;
+  if (loc === 'comidaRapida') return <FaHamburger size={size} color={color ?? 'var(--color-info-texto)'} />;
+  if (loc === 'almacen')   return <FiPackage size={size} color={color ?? 'var(--color-exito-texto)'} />;
+  if (loc === 'cafeteria') return <FaCoffee size={size} color={color ?? 'var(--color-aviso-texto)'} />;
   return null;
 }
 
 // ─── Badge ────────────────────────────────────────────────────────────────────
 function Badge({ label, level }) {
   const map = {
-    critical: { bg: '#FCEBEB', text: '#791F1F' },
-    low:      { bg: '#FAEEDA', text: '#633806' },
-    ok:       { bg: '#EAF3DE', text: '#27500A' },
-    info:     { bg: '#E6F1FB', text: '#0C447C' },
-    neutral:  { bg: '#F0F3F4', text: '#7F8C8D' },
+    critical: { bg: 'var(--color-peligro-fondo)', text: 'var(--color-peligro-texto)' },
+    low:      { bg: 'var(--color-aviso-fondo)', text: 'var(--color-aviso-texto)' },
+    ok:       { bg: 'var(--color-exito-fondo)', text: 'var(--color-exito-texto)' },
+    info:     { bg: 'var(--color-info-fondo)', text: 'var(--color-info-texto)' },
+    neutral:  { bg: '#F0F3F4', text: 'var(--color-texto-secundario)' },
   };
   const col = map[level] || map.neutral;
   return (
@@ -177,7 +178,7 @@ function Spinner({ size = 20, color = '#2C3E50' }) {
 }
 
 // ─── Toggle (equivalente a Switch) ────────────────────────────────────────────
-function ToggleSwitch({ value, onChange, activeColor = '#639922' }) {
+function ToggleSwitch({ value, onChange, activeColor = 'var(--color-exito)' }) {
   return (
     <label className="ps-switch">
       <input type="checkbox" checked={!!value} onChange={e => onChange(e.target.checked)} />
@@ -224,7 +225,7 @@ function HistorialTab({ empleadoId, colors }) {
 
   if (cargando) return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <Spinner size={18} color="#2C3E50" />
+      <Spinner size={18} color="var(--color-texto-titulo)" />
       <span style={{ marginTop: 8, color: colors.textSecondary, fontSize: 12 }}>Cargando historial…</span>
     </div>
   );
@@ -248,8 +249,8 @@ function HistorialTab({ empleadoId, colors }) {
           </div>
           {historial.map((h, i, arr) => (
             <div key={h.id} className="ps-info-row" style={{ borderBottom: i < arr.length - 1 ? `0.5px solid ${colors.border}` : 'none' }}>
-              <span style={{ flex: 1, fontSize: 12, color: '#27500A', fontWeight: 600 }}>{h.entrada}</span>
-              <span style={{ flex: 1, fontSize: 12, color: h.salida ? colors.textPrimary : '#BA7517' }}>
+              <span style={{ flex: 1, fontSize: 12, color: 'var(--color-exito-texto)', fontWeight: 600 }}>{h.entrada}</span>
+              <span style={{ flex: 1, fontSize: 12, color: h.salida ? colors.textPrimary : 'var(--color-aviso)' }}>
                 {h.salida ?? '⏳ En turno'}
               </span>
               <div style={{ flex: 1 }}>
@@ -286,14 +287,14 @@ function HistorialCambiosTab({ empleadoId, colors }) {
 
   if (cargando) return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <Spinner size={18} color="#2C3E50" />
+      <Spinner size={18} color="var(--color-texto-titulo)" />
       <span style={{ marginTop: 8, color: colors.textSecondary, fontSize: 12 }}>Cargando cambios…</span>
     </div>
   );
 
   if (fallo) return (
     <div className="ps-empty-box" style={{ borderColor: colors.border }}>
-      <FiAlertTriangle size={22} color="#E24B4A" style={{ marginBottom: 6 }} />
+      <FiAlertTriangle size={22} color="var(--color-peligro)" style={{ marginBottom: 6 }} />
       <p className="ps-empty-text" style={{ color: colors.textSecondary }}>No se pudo cargar el historial de cambios</p>
     </div>
   );
@@ -506,7 +507,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
             {esNuevo ? '+ Nuevo empleado' : `${form.nombre} ${form.apellido ?? ''}`.trim()}
           </p>
           <button className="ps-close-btn ps-reset-btn" onClick={onClose} type="button">
-            <FiX size={20} color="#7F8C8D" />
+            <FiX size={20} color="var(--color-texto-secundario)" />
           </button>
         </div>
 
@@ -533,7 +534,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                 <>
                   {/* Nombre */}
                   <div className="ps-form-group">
-                    <label className="ps-form-label" style={{ color: colors.textPrimary }}>Nombre <span style={{ color: '#E24B4A' }}>*</span></label>
+                    <label className="ps-form-label" style={{ color: colors.textPrimary }}>Nombre <span style={{ color: 'var(--color-peligro)' }}>*</span></label>
                     <input
                       className={`ps-input ${errors.nombre ? 'ps-input-error' : ''}`}
                       placeholder="Ej: María"
@@ -545,7 +546,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
 
                   {/* Apellido */}
                   <div className="ps-form-group">
-                    <label className="ps-form-label" style={{ color: colors.textPrimary }}>Apellido <span style={{ color: '#E24B4A' }}>*</span></label>
+                    <label className="ps-form-label" style={{ color: colors.textPrimary }}>Apellido <span style={{ color: 'var(--color-peligro)' }}>*</span></label>
                     <input
                       className={`ps-input ${errors.apellido ? 'ps-input-error' : ''}`}
                       placeholder="Ej: González"
@@ -558,7 +559,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   {/* RUT */}
                   <div className="ps-form-group">
                     <label className="ps-form-label" style={{ color: colors.textPrimary }}>
-                      RUT <span style={{ color: '#E24B4A' }}>*</span>
+                      RUT <span style={{ color: 'var(--color-peligro)' }}>*</span>
                       <AyudaTooltip texto="Escribe tu RUT; los puntos y el guion se agregan automáticamente." />
                     </label>
                     <input
@@ -573,7 +574,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   {/* Teléfono + Email */}
                   <div className="ps-row" style={{ gap: 10, alignItems: 'flex-start' }}>
                     <div className="ps-form-group" style={{ flex: 1 }}>
-                      <label className="ps-form-label" style={{ color: colors.textPrimary }}>Teléfono <span style={{ color: '#E24B4A' }}>*</span></label>
+                      <label className="ps-form-label" style={{ color: colors.textPrimary }}>Teléfono <span style={{ color: 'var(--color-peligro)' }}>*</span></label>
                       <input
                         className={`ps-input ${errors.telefono ? 'ps-input-error' : ''}`}
                         placeholder="9 1234 5678"
@@ -584,7 +585,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                       {errors.telefono && <p className="ps-error-text">{errors.telefono}</p>}
                     </div>
                     <div className="ps-form-group" style={{ flex: 1 }}>
-                      <label className="ps-form-label" style={{ color: colors.textPrimary }}>Email <span style={{ color: '#E24B4A' }}>*</span></label>
+                      <label className="ps-form-label" style={{ color: colors.textPrimary }}>Email <span style={{ color: 'var(--color-peligro)' }}>*</span></label>
                       <input
                         className={`ps-input ${errors.email ? 'ps-input-error' : ''}`}
                         placeholder="correo@empresa.cl"
@@ -598,15 +599,15 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   </div>
 
                   {/* Fecha ingreso — autocompleta con hoy */}
-                  <div className="ps-form-group ps-row" style={{ gap: 8, backgroundColor: '#EAF3DE', borderRadius: 9, padding: 10 }}>
-                    <FiCalendar size={14} color="#27500A" />
-                    <span style={{ fontSize: 13, color: '#27500A' }}>Fecha de ingreso: <span style={{ fontWeight: 700 }}>{form.fechaIngreso}</span></span>
+                  <div className="ps-form-group ps-row" style={{ gap: 8, backgroundColor: 'var(--color-exito-fondo)', borderRadius: 9, padding: 10 }}>
+                    <FiCalendar size={14} color="var(--color-exito-texto)" />
+                    <span style={{ fontSize: 13, color: 'var(--color-exito-texto)' }}>Fecha de ingreso: <span style={{ fontWeight: 700 }}>{form.fechaIngreso}</span></span>
                   </div>
 
                   {/* Rol */}
                   <div className="ps-form-group">
                     <label className="ps-form-label" style={{ color: colors.textPrimary }}>
-                      Rol <span style={{ color: '#E24B4A' }}>*</span>
+                      Rol <span style={{ color: 'var(--color-peligro)' }}>*</span>
                       <AyudaTooltip texto="El rol define qué ve después: Cajero, Cocinero y Delivery eligen un solo local; Administrador y Supervisor pueden elegir varios." />
                     </label>
                     <div className="ps-row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -615,10 +616,10 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                           className="ps-toggle-btn"
                           style={form.rol === key
                             ? { backgroundColor: r.bg, borderColor: r.text }
-                            : { borderColor: '#E2E6EA', backgroundColor: '#FAFBFC' }
+                            : { borderColor: '#E2E6EA', backgroundColor: 'var(--color-superficie-suave)' }
                           }>
-                          <RolIcon rol={key} size={14} color={form.rol === key ? r.text : '#7F8C8D'} />
-                          <span className="ps-toggle-btn-text" style={{ color: form.rol === key ? r.text : '#7F8C8D', fontWeight: form.rol === key ? 600 : 400 }}>
+                          <RolIcon rol={key} size={14} color={form.rol === key ? r.text : 'var(--color-texto-secundario)'} />
+                          <span className="ps-toggle-btn-text" style={{ color: form.rol === key ? r.text : 'var(--color-texto-secundario)', fontWeight: form.rol === key ? 600 : 400 }}>
                             {etiquetaRol(key)}
                           </span>
                         </button>
@@ -633,7 +634,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                     <div className="ps-form-group">
                       <label className="ps-form-label" style={{ color: colors.textPrimary }}>
                         {rolUsaUnSoloLocal(form.rol) ? 'Local asignado' : 'Locales asignados'}{' '}
-                        <span style={{ color: '#E24B4A' }}>*</span>
+                        <span style={{ color: 'var(--color-peligro)' }}>*</span>
                       </label>
                       <div className="ps-row" style={{ gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
                         {LOCALES_LIST.map(loc => {
@@ -652,9 +653,9 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                               }}
                               className="ps-toggle-btn"
                               style={sel ? { backgroundColor: col.bg, borderColor: col.text }
-                                          : { borderColor: '#E2E6EA', backgroundColor: '#FAFBFC' }}>
-                              <LocalIcon loc={loc} size={13} color={sel ? col.text : '#7F8C8D'} />
-                              <span className="ps-toggle-btn-text" style={{ color: sel ? col.text : '#7F8C8D', fontWeight: sel ? 600 : 400 }}>
+                                          : { borderColor: '#E2E6EA', backgroundColor: 'var(--color-superficie-suave)' }}>
+                              <LocalIcon loc={loc} size={13} color={sel ? col.text : 'var(--color-texto-secundario)'} />
+                              <span className="ps-toggle-btn-text" style={{ color: sel ? col.text : 'var(--color-texto-secundario)', fontWeight: sel ? 600 : 400 }}>
                                 {LOCAL_LABELS[loc]}
                               </span>
                             </button>
@@ -677,11 +678,11 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                             <button key={key} type="button" onClick={() => set('turno', key)}
                               className="ps-toggle-btn"
                               style={form.turno === key
-                                ? { backgroundColor: '#2C3E50', borderColor: '#2C3E50' }
-                                : { borderColor: '#E2E6EA', backgroundColor: '#FAFBFC' }
+                                ? { backgroundColor: 'var(--color-texto-titulo)', borderColor: 'var(--color-texto-titulo)' }
+                                : { borderColor: '#E2E6EA', backgroundColor: 'var(--color-superficie-suave)' }
                               }>
-                              <TurnoIcon turno={key} size={13} color={form.turno === key ? '#FFFFFF' : '#7F8C8D'} />
-                              <span className="ps-toggle-btn-text" style={{ color: form.turno === key ? '#FFFFFF' : '#7F8C8D', fontWeight: form.turno === key ? 600 : 400 }}>
+                              <TurnoIcon turno={key} size={13} color={form.turno === key ? '#FFFFFF' : 'var(--color-texto-secundario)'} />
+                              <span className="ps-toggle-btn-text" style={{ color: form.turno === key ? '#FFFFFF' : 'var(--color-texto-secundario)', fontWeight: form.turno === key ? 600 : 400 }}>
                                 {t.label}{rango ? ` · ${rango.hora_inicio}–${rango.hora_fin}` : ''}
                               </span>
                             </button>
@@ -689,7 +690,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                         })}
                       </div>
                       {!localesAsignados(form.localAsignado).length && (
-                        <p className="ps-error-text" style={{ color: '#7F8C8D' }}>
+                        <p className="ps-error-text" style={{ color: 'var(--color-texto-secundario)' }}>
                           Selecciona un local para ver el horario de cada turno.
                         </p>
                       )}
@@ -702,7 +703,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   {/* Avatar + nombre */}
                   <div className="ps-col" style={{ alignItems: 'center', paddingTop: 16, paddingBottom: 16, gap: 8 }}>
                     {(() => {
-                      const r = ROLES[normalizarRol(empleado?.rol)] ?? { bg: '#F0F3F4', text: '#7F8C8D' };
+                      const r = ROLES[normalizarRol(empleado?.rol)] ?? { bg: '#F0F3F4', text: 'var(--color-texto-secundario)' };
                       return (
                         <div className="ps-avatar-sm" style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: r.bg }}>
                           <span className="ps-avatar-sm-text" style={{ color: r.text, fontSize: 20 }}>{getInitials(`${empleado?.nombre ?? ''} ${empleado?.apellido ?? ''}`)}</span>
@@ -711,8 +712,8 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                     })()}
                     <p style={{ fontSize: 17, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>{`${empleado?.nombre ?? ''} ${empleado?.apellido ?? ''}`.trim()}</p>
                     <span className="ps-mini-chip ps-row" style={{ backgroundColor: ROLES[normalizarRol(empleado?.rol)]?.bg ?? '#F0F3F4', gap: 4 }}>
-                      <RolIcon rol={empleado?.rol} size={11} color={ROLES[normalizarRol(empleado?.rol)]?.text ?? '#7F8C8D'} />
-                      <span className="ps-mini-chip-text" style={{ color: ROLES[normalizarRol(empleado?.rol)]?.text ?? '#7F8C8D' }}>
+                      <RolIcon rol={empleado?.rol} size={11} color={ROLES[normalizarRol(empleado?.rol)]?.text ?? 'var(--color-texto-secundario)'} />
+                      <span className="ps-mini-chip-text" style={{ color: ROLES[normalizarRol(empleado?.rol)]?.text ?? 'var(--color-texto-secundario)' }}>
                         {etiquetaRol(empleado?.rol)}
                       </span>
                     </span>
@@ -788,8 +789,8 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                         <span className="ps-info-key" style={{ color: colors.textSecondary }}>{r.key}</span>
                         {r.isStatus ? (
                           <div className="ps-row" style={{ gap: 5 }}>
-                            <FiCircle size={8} color={r.online ? '#639922' : '#BDC3C7'} />
-                            <span className="ps-info-val" style={{ color: r.online ? '#639922' : colors.textPrimary }}>{r.val}</span>
+                            <FiCircle size={8} color={r.online ? 'var(--color-exito)' : '#BDC3C7'} />
+                            <span className="ps-info-val" style={{ color: r.online ? 'var(--color-exito)' : colors.textPrimary }}>{r.val}</span>
                           </div>
                         ) : (
                           <span className="ps-info-val" style={{ color: colors.textPrimary }}>{r.val}</span>
@@ -814,10 +815,10 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                       className="ps-toggle-btn"
                       style={form.rol === key
                         ? { backgroundColor: r.bg, borderColor: r.text }
-                        : { borderColor: '#E2E6EA', backgroundColor: '#FAFBFC' }
+                        : { borderColor: '#E2E6EA', backgroundColor: 'var(--color-superficie-suave)' }
                       }>
-                      <RolIcon rol={key} size={14} color={form.rol === key ? r.text : '#7F8C8D'} />
-                      <span className="ps-toggle-btn-text" style={{ color: form.rol === key ? r.text : '#7F8C8D', fontWeight: form.rol === key ? 600 : 400 }}>
+                      <RolIcon rol={key} size={14} color={form.rol === key ? r.text : 'var(--color-texto-secundario)'} />
+                      <span className="ps-toggle-btn-text" style={{ color: form.rol === key ? r.text : 'var(--color-texto-secundario)', fontWeight: form.rol === key ? 600 : 400 }}>
                         {etiquetaRol(key)}
                       </span>
                     </button>
@@ -835,7 +836,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                     El empleado puede iniciar sesión en la plataforma
                   </p>
                 </div>
-                <ToggleSwitch value={form.activo} onChange={v => set('activo', v)} activeColor="#639922" />
+                <ToggleSwitch value={form.activo} onChange={v => set('activo', v)} activeColor="var(--color-exito)" />
               </div>
 
               {/* ── Restricción horario ── */}
@@ -846,7 +847,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                     Solo permite login durante el turno ({rangoTurnoActual ? `${rangoTurnoActual.hora_inicio}–${rangoTurnoActual.hora_fin}` : (!rolTieneTurno(form.rol) ? 'sin turno asignado' : 'sin local asignado')})
                   </p>
                 </div>
-                <ToggleSwitch value={form.restriccionHorario} onChange={v => set('restriccionHorario', v)} activeColor="#378ADD" />
+                <ToggleSwitch value={form.restriccionHorario} onChange={v => set('restriccionHorario', v)} activeColor="var(--color-info)" />
               </div>
 
               {/* ── Turno — solo aplica a cajero/delivery; administrador no tiene turno ── */}
@@ -860,11 +861,11 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                         <button key={key} type="button" onClick={() => set('turno', key)}
                           className="ps-toggle-btn"
                           style={form.turno === key
-                            ? { backgroundColor: '#2C3E50', borderColor: '#2C3E50' }
-                            : { borderColor: '#E2E6EA', backgroundColor: '#FAFBFC' }
+                            ? { backgroundColor: 'var(--color-texto-titulo)', borderColor: 'var(--color-texto-titulo)' }
+                            : { borderColor: '#E2E6EA', backgroundColor: 'var(--color-superficie-suave)' }
                           }>
-                          <TurnoIcon turno={key} size={13} color={form.turno === key ? '#FFFFFF' : '#7F8C8D'} />
-                          <span className="ps-toggle-btn-text" style={{ color: form.turno === key ? '#FFFFFF' : '#7F8C8D', fontWeight: form.turno === key ? 600 : 400 }}>
+                          <TurnoIcon turno={key} size={13} color={form.turno === key ? '#FFFFFF' : 'var(--color-texto-secundario)'} />
+                          <span className="ps-toggle-btn-text" style={{ color: form.turno === key ? '#FFFFFF' : 'var(--color-texto-secundario)', fontWeight: form.turno === key ? 600 : 400 }}>
                             {t.label}{rango ? ` · ${rango.hora_inicio}–${rango.hora_fin}` : ''}
                           </span>
                         </button>
@@ -908,9 +909,9 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                       <button key={loc} type="button" onClick={toggleLocal}
                         className="ps-toggle-btn"
                         style={sel ? { backgroundColor: col.bg, borderColor: col.text }
-                                    : { borderColor: '#E2E6EA', backgroundColor: '#FAFBFC' }}>
-                        <LocalIcon loc={loc} size={13} color={sel ? col.text : '#7F8C8D'} />
-                        <span className="ps-toggle-btn-text" style={{ color: sel ? col.text : '#7F8C8D', fontWeight: sel ? 600 : 400 }}>
+                                    : { borderColor: '#E2E6EA', backgroundColor: 'var(--color-superficie-suave)' }}>
+                        <LocalIcon loc={loc} size={13} color={sel ? col.text : 'var(--color-texto-secundario)'} />
+                        <span className="ps-toggle-btn-text" style={{ color: sel ? col.text : 'var(--color-texto-secundario)', fontWeight: sel ? 600 : 400 }}>
                           {LOCAL_LABELS[loc]}
                         </span>
                       </button>
@@ -932,8 +933,8 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                   <button key={t.id} type="button" onClick={() => setSubHistorial(t.id)}
                     className="ps-filter-chip"
                     style={{
-                      borderColor: subHistorial === t.id ? '#2C3E50' : colors.border,
-                      backgroundColor: subHistorial === t.id ? '#2C3E50' : 'transparent',
+                      borderColor: subHistorial === t.id ? 'var(--color-texto-titulo)' : colors.border,
+                      backgroundColor: subHistorial === t.id ? 'var(--color-texto-titulo)' : 'transparent',
                     }}>
                     <span className="ps-filter-chip-text" style={{ color: subHistorial === t.id ? '#FFFFFF' : colors.textSecondary }}>{t.label}</span>
                   </button>
@@ -949,9 +950,9 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
 
         {/* Confirmación de guardado */}
         {guardado && (
-          <div className="ps-row" style={{ backgroundColor: '#EAF3DE', borderRadius: 9, padding: 10, marginTop: 12, gap: 8 }}>
-            <FiCheckCircle size={15} color="#27500A" />
-            <span style={{ fontSize: 13, color: '#27500A', fontWeight: 600 }}>Cambios guardados correctamente</span>
+          <div className="ps-row" style={{ backgroundColor: 'var(--color-exito-fondo)', borderRadius: 9, padding: 10, marginTop: 12, gap: 8 }}>
+            <FiCheckCircle size={15} color="var(--color-exito-texto)" />
+            <span style={{ fontSize: 13, color: 'var(--color-exito-texto)', fontWeight: 600 }}>Cambios guardados correctamente</span>
           </div>
         )}
 
@@ -981,7 +982,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
 
 // ─── Tarjeta de empleado (card view) ─────────────────────────────────────────
 function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
-  const rol    = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: '#7F8C8D' }), label: etiquetaRol(emp.rol) };
+  const rol    = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: 'var(--color-texto-secundario)' }), label: etiquetaRol(emp.rol) };
   const turno  = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
   const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
   const enLinea = !!emp.sesionActiva;
@@ -1003,7 +1004,7 @@ function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
         <div className="ps-avatar" style={{ backgroundColor: rol.bg }}>
           <span className="ps-avatar-text" style={{ color: rol.text }}>{getInitials(nombreCompleto(emp))}</span>
         </div>
-        <span className="ps-online-dot" style={{ backgroundColor: enLinea ? '#639922' : '#BDC3C7' }} />
+        <span className="ps-online-dot" style={{ backgroundColor: enLinea ? 'var(--color-exito)' : '#BDC3C7' }} />
       </div>
 
       {/* Info */}
@@ -1031,8 +1032,8 @@ function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
           {/* Turno (no aplica a administrador) */}
           {turno && (
             <span className="ps-mini-chip ps-row" style={{ backgroundColor: '#F0F3F4', gap: 3 }}>
-              <TurnoIcon turno={emp.turno} size={10} color="#7F8C8D" />
-              <span className="ps-mini-chip-text" style={{ color: '#7F8C8D' }}>
+              <TurnoIcon turno={emp.turno} size={10} color="var(--color-texto-secundario)" />
+              <span className="ps-mini-chip-text" style={{ color: 'var(--color-texto-secundario)' }}>
                 {turno.label}{rangoTurno ? ` · ${rangoTurno.hora_inicio}–${rangoTurno.hora_fin}` : ''}
               </span>
             </span>
@@ -1044,8 +1045,8 @@ function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
       <div className="ps-col" style={{ alignItems: 'flex-end', gap: 4 }}>
         {enLinea && (
           <div className="ps-row" style={{ gap: 3 }}>
-            <FiCircle size={7} color="#639922" />
-            <span style={{ fontSize: 10, color: '#639922', fontWeight: 600 }}>En línea</span>
+            <FiCircle size={7} color="var(--color-exito)" />
+            <span style={{ fontSize: 10, color: 'var(--color-exito)', fontWeight: 600 }}>En línea</span>
           </div>
         )}
         <span style={{ fontSize: 10, color: colors.textSecondary }}>
@@ -1053,8 +1054,8 @@ function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
         </span>
         {emp.restriccionHorario && (
           <div className="ps-row" style={{ gap: 3 }}>
-            <FiLock size={10} color="#378ADD" />
-            <span style={{ fontSize: 10, color: '#378ADD' }}>horario</span>
+            <FiLock size={10} color="var(--color-info)" />
+            <span style={{ fontSize: 10, color: 'var(--color-info)' }}>horario</span>
           </div>
         )}
       </div>
@@ -1066,7 +1067,7 @@ function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
 function EmpleadoFila({ emp, onPress, colors: colorsProp, isLast, horariosLocales }) {
   const { colors: colorsTheme } = useTheme();
   const colors  = colorsProp ?? colorsTheme;
-  const rol     = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: '#7F8C8D' }), label: etiquetaRol(emp.rol) };
+  const rol     = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: 'var(--color-texto-secundario)' }), label: etiquetaRol(emp.rol) };
   const turno   = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
   const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
   const enLinea = !!emp.sesionActiva;
@@ -1080,7 +1081,7 @@ function EmpleadoFila({ emp, onPress, colors: colorsProp, isLast, horariosLocale
       className="ps-table-row ps-reset-btn"
       style={{
         borderBottom: isLast ? 'none' : `0.5px solid ${colors.border}`,
-        backgroundColor: !emp.activo ? '#FAFBFC' : 'transparent',
+        backgroundColor: !emp.activo ? 'var(--color-superficie-suave)' : 'transparent',
         opacity: !emp.activo ? 0.7 : 1,
       }}
     >
@@ -1145,7 +1146,7 @@ function EmpleadoFila({ emp, onPress, colors: colorsProp, isLast, horariosLocale
       {/* Hora ultimo inicio sesión */}
       <div style={{ flex: 1.2, display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
         <div className="ps-row" style={{ gap: 4 }}>
-          <span style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: enLinea ? '#639922' : '#BDC3C7', marginTop: 1 }} />
+          <span style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: enLinea ? 'var(--color-exito)' : '#BDC3C7', marginTop: 1 }} />
           <span style={{ fontSize: 10, color: colors.textSecondary }}>{formatFechaHora(emp.ultimaConexion)}</span>
         </div>
         {!emp.activo && <Badge label="Inactivo" level="neutral" />}
@@ -1156,7 +1157,7 @@ function EmpleadoFila({ emp, onPress, colors: colorsProp, isLast, horariosLocale
 
 // ─── Fila compacta para tabla mobile ─────────────────────────────────────────
 function EmpleadoFilaMobile({ emp, onPress, colors, isLast, horariosLocales }) {
-  const rol    = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: '#7F8C8D' }), label: etiquetaRol(emp.rol) };
+  const rol    = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: 'var(--color-texto-secundario)' }), label: etiquetaRol(emp.rol) };
   const turno  = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
   const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
   const enLinea = !!emp.sesionActiva;
@@ -1168,7 +1169,7 @@ function EmpleadoFilaMobile({ emp, onPress, colors, isLast, horariosLocales }) {
       className="ps-table-row ps-reset-btn"
       style={{
         borderBottom: isLast ? 'none' : `0.5px solid ${colors.border}`,
-        backgroundColor: !emp.activo ? '#FAFBFC' : 'transparent',
+        backgroundColor: !emp.activo ? 'var(--color-superficie-suave)' : 'transparent',
         opacity: !emp.activo ? 0.7 : 1,
       }}
     >
@@ -1178,7 +1179,7 @@ function EmpleadoFilaMobile({ emp, onPress, colors, isLast, horariosLocales }) {
           <div className="ps-avatar-sm" style={{ backgroundColor: rol.bg }}>
             <span className="ps-avatar-sm-text" style={{ color: rol.text }}>{getInitials(nombreCompleto(emp))}</span>
           </div>
-          <span style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: enLinea ? '#639922' : '#BDC3C7', position: 'absolute', bottom: 0, right: 0, border: '1px solid #FFFFFF' }} />
+          <span style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: enLinea ? 'var(--color-exito)' : '#BDC3C7', position: 'absolute', bottom: 0, right: 0, border: '1px solid #FFFFFF' }} />
         </div>
         <div style={{ minWidth: 0, flex: 1 }}>
           <p style={{ fontSize: 12, fontWeight: 600, color: colors.textPrimary, margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nombreCompleto(emp)}</p>
@@ -1223,11 +1224,11 @@ function MetricasPersonal({ usuarios, colors, esAdmin }) {
 
   const metricas = [
     { label: 'Total',        value: total,   color: colors.textPrimary },
-    { label: 'Activos',      value: activos, color: '#639922' },
-    { label: 'En línea',     value: enLinea, color: enLinea > 0 ? '#378ADD' : colors.textPrimary },
+    { label: 'Activos',      value: activos, color: 'var(--color-exito)' },
+    { label: 'En línea',     value: enLinea, color: enLinea > 0 ? 'var(--color-info)' : colors.textPrimary },
     { label: 'Cajeros',      value: cajeros, color: colors.textPrimary },
     { label: 'Repartidores', value: repartidores, color: colors.textPrimary },
-    ...(esAdmin ? [{ label: 'Supervisores', value: supervisores, color: '#BA7517' }] : []),
+    ...(esAdmin ? [{ label: 'Supervisores', value: supervisores, color: 'var(--color-aviso)' }] : []),
   ];
 
   return (
@@ -1274,8 +1275,8 @@ function FiltroBar({ filtros, setFiltros, colors, esAdmin }) {
         <button key={String(r.id)} type="button" onClick={() => setFiltros(p => ({ ...p, rol: r.id }))}
           className="ps-filter-chip"
           style={{
-            borderColor: filtros.rol === r.id ? '#2C3E50' : colors.border,
-            backgroundColor: filtros.rol === r.id ? '#2C3E50' : 'transparent',
+            borderColor: filtros.rol === r.id ? 'var(--color-texto-titulo)' : colors.border,
+            backgroundColor: filtros.rol === r.id ? 'var(--color-texto-titulo)' : 'transparent',
           }}>
           {r.id && <RolIcon rol={r.id} size={10} color={filtros.rol === r.id ? '#FFFFFF' : colors.textSecondary} />}
           <span className="ps-filter-chip-text" style={{ color: filtros.rol === r.id ? '#FFFFFF' : colors.textSecondary }}>{r.label}</span>
@@ -1287,8 +1288,8 @@ function FiltroBar({ filtros, setFiltros, colors, esAdmin }) {
         <button key={String(l.id)} type="button" onClick={() => setFiltros(p => ({ ...p, local: l.id }))}
           className="ps-filter-chip"
           style={{
-            borderColor: filtros.local === l.id ? '#2C3E50' : colors.border,
-            backgroundColor: filtros.local === l.id ? '#2C3E50' : 'transparent',
+            borderColor: filtros.local === l.id ? 'var(--color-texto-titulo)' : colors.border,
+            backgroundColor: filtros.local === l.id ? 'var(--color-texto-titulo)' : 'transparent',
           }}>
           {l.id && <LocalIcon loc={l.id} size={10} color={filtros.local === l.id ? '#FFFFFF' : colors.textSecondary} />}
           <span className="ps-filter-chip-text" style={{ color: filtros.local === l.id ? '#FFFFFF' : colors.textSecondary }}>{l.label}</span>
@@ -1347,7 +1348,7 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
             <TourGuiado variante="encabezado" zIndex={3000} steps={PASOS_TOUR_USUARIOS} />
             {/* Botón cerrar */}
             <button type="button" className="ps-reset-btn" onClick={onClose}>
-              <FiX size={20} color="#7F8C8D" />
+              <FiX size={20} color="var(--color-texto-secundario)" />
             </button>
           </div>
         </div>
@@ -1364,7 +1365,7 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
               {[{ id: 'tabla', Icon: FiList }, { id: 'cards', Icon: FiGrid }].map(v => (
                 <button key={v.id} type="button" onClick={() => setVista(v.id)}
                   className="ps-vista-btn"
-                  style={vista === v.id ? { backgroundColor: '#2C3E50' } : {}}>
+                  style={vista === v.id ? { backgroundColor: 'var(--color-texto-titulo)' } : {}}>
                   <v.Icon size={14} color={vista === v.id ? '#FFFFFF' : colors.textSecondary} />
                 </button>
               ))}
@@ -1472,7 +1473,7 @@ function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ver
         <div className="ps-row" style={{ gap: 10 }}>
           <TourGuiado variante="encabezado" zIndex={3000} steps={PASOS_TOUR_USUARIOS} />
           <button type="button" className="ps-reset-btn" onClick={onClose}>
-            <FiX size={20} color="#7F8C8D" />
+            <FiX size={20} color="var(--color-texto-secundario)" />
           </button>
         </div>
       </div>
@@ -1495,7 +1496,7 @@ function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ver
             {[{ id: 'cards', Icon: FiGrid }, { id: 'tabla', Icon: FiList }].map(v => (
               <button key={v.id} type="button" onClick={() => setVista(v.id)}
                 className="ps-vista-btn"
-                style={vista === v.id ? { backgroundColor: '#2C3E50' } : {}}>
+                style={vista === v.id ? { backgroundColor: 'var(--color-texto-titulo)' } : {}}>
                 <v.Icon size={14} color={vista === v.id ? '#FFFFFF' : colors.textSecondary} />
               </button>
             ))}
@@ -1680,14 +1681,14 @@ export default function PersonalModal({ visible, onClose }) {
       >
         {cargando ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' }}>
-            <Spinner size={32} color="#2C3E50" />
-            <span style={{ marginTop: 12, color: '#7F8C8D', fontSize: 13 }}>Cargando personal…</span>
+            <Spinner size={32} color="var(--color-texto-titulo)" />
+            <span style={{ marginTop: 12, color: 'var(--color-texto-secundario)', fontSize: 13 }}>Cargando personal…</span>
           </div>
         ) : error ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', padding: 24 }}>
-            <FiAlertTriangle size={28} color="#E24B4A" style={{ marginBottom: 10 }} />
-            <p style={{ fontSize: 15, fontWeight: 600, color: '#2C3E50', marginBottom: 6 }}>Ocurrió un error</p>
-            <p style={{ fontSize: 13, color: '#7F8C8D', textAlign: 'center', marginBottom: 20 }}>{error}</p>
+            <FiAlertTriangle size={28} color="var(--color-peligro)" style={{ marginBottom: 10 }} />
+            <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--color-texto-titulo)', marginBottom: 6 }}>Ocurrió un error</p>
+            <p style={{ fontSize: 13, color: 'var(--color-texto-secundario)', textAlign: 'center', marginBottom: 20 }}>{error}</p>
             <button type="button" onClick={onClose} className="ps-btn ps-btn-secondary" style={{ flex: 'none', paddingLeft: 24, paddingRight: 24 }}>
               <span className="ps-btn-secondary-text">Cerrar</span>
             </button>

@@ -1,26 +1,29 @@
 import { signOut } from 'firebase/auth';
 import { auth } from '../firebase';
+import { ROLES_TEMA, LOCALES_TEMA } from '../theme/tema';
 
 
 
 // ─── Locales ──────────────────────────────────────────────────────────────────
 export const LOCALES_LIST = ['comidaRapida', 'almacen', 'cafeteria'];
 
-export const LOCAL_LABELS = { comidaRapida: 'ComidaRápida', almacen: 'Almacén', cafeteria: 'Cafetería' };
+export const LOCAL_LABELS = { comidaRapida: 'Comida Rápida', almacen: 'Almacén', cafeteria: 'Cafetería' };
 
+// Los colores de cada local se definen UNA vez en theme/tema.js
 export const LOCAL_COLORS = {
-  comidaRapida: { bg: '#E6F1FB', text: '#0C447C' },
-  almacen:      { bg: '#EAF3DE', text: '#27500A' },
-  cafeteria:    { bg: '#FAEEDA', text: '#633806' },
+  comidaRapida: LOCALES_TEMA.comidaRapida,
+  almacen:      LOCALES_TEMA.almacen,
+  cafeteria:    LOCALES_TEMA.cafeteria,
 };
 
 // ─── Roles ────────────────────────────────────────────────────────────────────
+// Los colores (bg / text) de cada rol se definen UNA vez en theme/tema.js
 export const ROLES = {
-  admin:      { label: 'Administrador', bg: '#EEEDFE', text: '#3C3489', unSoloLocal: false, tieneTurno: false },
-  supervisor: { label: 'Supervisor',    bg: '#EAF3DE', text: '#27500A', unSoloLocal: false, tieneTurno: false },
-  cajero:     { label: 'Cajero',        bg: '#E6F1FB', text: '#0C447C', unSoloLocal: true,  tieneTurno: true  },
-  cocinero:   { label: 'Cocinero',      bg: '#FCE8E6', text: '#9C2C20', unSoloLocal: true,  tieneTurno: true  },
-  delivery:   { label: 'Delivery',      bg: '#FAEEDA', text: '#633806', unSoloLocal: true,  tieneTurno: true  },
+  admin:      { label: 'Administrador', ...ROLES_TEMA.admin,      unSoloLocal: false, tieneTurno: false },
+  supervisor: { label: 'Supervisor',    ...ROLES_TEMA.supervisor, unSoloLocal: false, tieneTurno: false },
+  cajero:     { label: 'Cajero',        ...ROLES_TEMA.cajero,     unSoloLocal: true,  tieneTurno: true  },
+  cocinero:   { label: 'Cocinero',      ...ROLES_TEMA.cocinero,   unSoloLocal: true,  tieneTurno: true  },
+  delivery:   { label: 'Delivery',      ...ROLES_TEMA.delivery,   unSoloLocal: true,  tieneTurno: true  },
 };
 
 export const ROL_ADMIN = 'admin';

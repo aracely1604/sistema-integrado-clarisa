@@ -1,3 +1,4 @@
+import AvisoCentral from '../../components/AvisoCentral';
 import { useState, useEffect } from 'react';
 import { FiCheckCircle, FiX } from 'react-icons/fi';
 import { useAuth, localesAsignados } from '../../controllers/AuthContext';
@@ -17,46 +18,46 @@ const CSS = `
 .rel-overlay { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center;
   padding: 20px; background: rgba(0, 0, 0, 0.5); }
 .rel-card { width: 100%; max-height: calc(100vh - 40px); overflow-y: auto; box-sizing: border-box; padding: 22px;
-  border-radius: 18px; background: var(--c-surface, #fff); color: var(--c-textPrimary, #1B1B1B);
-  border: 1px solid var(--c-border, #E4E2DD); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
+  border-radius: 18px; background: var(--c-surface, #fff); color: var(--c-textPrimary, var(--color-texto));
+  border: 1px solid var(--c-border, var(--color-borde)); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
 .rel-title { margin: 0; font-size: 18px; font-weight: 700; }
-.rel-hint { margin: 4px 0 16px; font-size: 13px; color: var(--c-textSecondary, #7F8C8D); }
-.rel-close { background: none; border: none; cursor: pointer; padding: 4px; color: var(--c-textSecondary, #7F8C8D); display: flex; }
+.rel-hint { margin: 4px 0 16px; font-size: 13px; color: var(--c-textSecondary, var(--color-texto-secundario)); }
+.rel-close { background: none; border: none; cursor: pointer; padding: 4px; color: var(--c-textSecondary, var(--color-texto-secundario)); display: flex; }
 .rel-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .rel-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.rel-local { padding: 16px; border-radius: 14px; border: 1.5px solid var(--c-border, #D5D2CB); background: var(--c-surface2, #F6F5F2); }
-.rel-local-ok { border-color: #639922; }
+.rel-local { padding: 16px; border-radius: 14px; border: 1.5px solid var(--c-border, var(--color-borde-fuerte)); background: var(--c-surface2, #F6F5F2); }
+.rel-local-ok { border-color: var(--color-exito); }
 .rel-local-title { margin: 0 0 14px; font-size: 15px; font-weight: 700; }
 .rel-field { margin-bottom: 14px; }
 .rel-label { display: block; margin-bottom: 6px; font-size: 12.5px; font-weight: 600; color: var(--c-textSecondary, #5F6B6C); }
 .rel-input { width: 100%; box-sizing: border-box; padding: 11px 12px; font-size: 15px; border-radius: 10px;
-  border: 1.5px solid var(--c-textSecondary, #8C8A84); background: var(--c-surface, #fff); color: var(--c-textPrimary, #1B1B1B);
+  border: 1.5px solid var(--c-textSecondary, #8C8A84); background: var(--c-surface, #fff); color: var(--c-textPrimary, var(--color-texto));
   outline: none; transition: border-color .15s, box-shadow .15s; }
 .rel-input::placeholder { color: var(--c-placeholder, #A3A19B); }
-.rel-input:focus { border-color: var(--c-btnBg, #1B1B1B); box-shadow: 0 0 0 3px rgba(80, 120, 200, 0.25); }
+.rel-input:focus { border-color: var(--c-btnBg, var(--color-texto)); box-shadow: 0 0 0 3px rgba(80, 120, 200, 0.25); }
 .rel-input:disabled { opacity: .6; cursor: not-allowed; }
-.rel-input-error { border-color: #E24B4A; }
-.rel-error { margin: 6px 0 0; font-size: 12px; color: #E24B4A; }
+.rel-input-error { border-color: var(--color-peligro); }
+.rel-error { margin: 6px 0 0; font-size: 12px; color: var(--color-peligro); }
 .rel-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 6px 0; }
 .rel-switch-text { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; }
-.rel-switch-sub { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--c-textSecondary, #7F8C8D); }
+.rel-switch-sub { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--c-textSecondary, var(--color-texto-secundario)); }
 .rel-switch { position: relative; flex-shrink: 0; width: 44px; height: 24px; padding: 0; border: none; border-radius: 999px;
   cursor: pointer; background: var(--c-border, #C9C6BF); transition: background .15s; }
 .rel-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
   background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform .15s; }
-.rel-switch-on { background: #639922; }
+.rel-switch-on { background: var(--color-exito); }
 .rel-switch-on::after { transform: translateX(20px); }
 .rel-switch:disabled { opacity: .6; cursor: not-allowed; }
 .rel-alert { margin-top: 6px; padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.5;
   border: 1px solid #F2C94C; background: rgba(242, 201, 76, 0.12); }
 .rel-actions { display: flex; gap: 10px; margin-top: 18px; }
 .rel-btn { flex: 1; padding: 13px 16px; font-size: 14px; font-weight: 600; border-radius: 12px; cursor: pointer;
-  border: 1.5px solid var(--c-border, #D5D2CB); background: var(--c-surface, #fff); color: var(--c-textPrimary, #1B1B1B); }
-.rel-btn-primary { background: var(--c-btnBg, #1B1B1B); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, #1B1B1B); }
+  border: 1.5px solid var(--c-border, var(--color-borde-fuerte)); background: var(--c-surface, #fff); color: var(--c-textPrimary, var(--color-texto)); }
+.rel-btn-primary { background: var(--c-btnBg, var(--color-texto)); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, var(--color-texto)); }
 .rel-btn:disabled { opacity: .5; cursor: not-allowed; }
 .rel-chip { padding: 10px 16px; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer;
-  border: 1.5px solid var(--c-border, #D5D2CB); background: var(--c-surface, #fff); color: var(--c-textPrimary, #1B1B1B); }
-.rel-chip-on { background: var(--c-btnBg, #1B1B1B); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, #1B1B1B); }
+  border: 1.5px solid var(--c-border, var(--color-borde-fuerte)); background: var(--c-surface, #fff); color: var(--c-textPrimary, var(--color-texto)); }
+.rel-chip-on { background: var(--c-btnBg, var(--color-texto)); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, var(--color-texto)); }
 `;
 
 // ─── Estado inicial ───
@@ -246,10 +247,10 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
     return overlay(
       <>
         <div style={{ textAlign: 'center', padding: '12px 0 8px' }}>
-          <FiCheckCircle size={36} color="#639922" />
+          <FiCheckCircle size={36} color="var(--color-exito)" />
           <h2 className="rel-title" style={{ marginTop: 10 }}>Producto creado</h2>
           <p style={{ margin: '6px 0 4px', fontWeight: 600, fontSize: 14 }}>{producto.nombre}</p>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--c-textSecondary, #7F8C8D)' }}>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
             Código de barras
           </p>
           <p style={{ margin: '2px 0 0', fontSize: 22, fontWeight: 700, letterSpacing: 1, fontFamily: 'monospace' }}>
@@ -318,28 +319,17 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
   // ─── Paso 4: confirmación ───
   if (paso === 'listo') {
     const atodos = elegidos.length === LOCALES_LIST.length;
-    return overlay(
-      <>
-        <div style={{ textAlign: 'center', padding: '12px 0 8px' }}>
-          <FiCheckCircle size={36} color="#639922" />
-          <h2 className="rel-title" style={{ marginTop: 10 }}>
-            {atodos ? 'Asignado a todos los locales' : (elegidos.length === 1 ? 'Asignado al local' : 'Asignado a los locales')}
-          </h2>
-          <p style={{ margin: '8px 0 0', fontSize: 14 }}>
-            “{producto.nombre}” se asignó {atodos ? 'a todos los locales' : `a ${listarLocales(elegidos)}`}.
-          </p>
-          {elegidos.some((l) => datosLocal(l).reposEstado === 'ok') && (
-            <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--c-textSecondary, #7F8C8D)' }}>
-              Reposición registrada en {listarLocales(elegidos.filter((l) => datosLocal(l).reposEstado === 'ok'))}.
-            </p>
-          )}
-        </div>
-        <div className="rel-actions">
-          <button type="button" className="rel-btn rel-btn-primary" onClick={onTerminar} autoFocus>
-            Aceptar
-          </button>
-        </div>
-      </>
+    const conRepos = elegidos.filter((l) => datosLocal(l).reposEstado === 'ok');
+    return (
+      <AvisoCentral
+        aviso={{
+          tipo: 'exito',
+          titulo: atodos ? 'Asignado a todos los locales' : (elegidos.length === 1 ? 'Asignado al local' : 'Asignado a los locales'),
+          texto: `“${producto.nombre}” se asignó ${atodos ? 'a todos los locales' : `a ${listarLocales(elegidos)}`}.`
+            + (conRepos.length > 0 ? ` Reposición registrada en ${listarLocales(conRepos)}.` : ''),
+        }}
+        onAceptar={onTerminar}
+      />
     );
   }
 
@@ -368,7 +358,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
               <div key={local} className={`rel-local ${d.reposEstado === 'ok' ? 'rel-local-ok' : ''}`}>
                 <p className="rel-local-title">
                   {LOCAL_LABELS[local]}
-                  {d.reposEstado === 'ok' && <span style={{ color: '#3B6D11', fontWeight: 600 }}> · Repuesto ✓</span>}
+                  {d.reposEstado === 'ok' && <span style={{ color: 'var(--color-exito-texto)', fontWeight: 600 }}> · Repuesto ✓</span>}
                 </p>
 
                 <div className="rel-field">
@@ -495,7 +485,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
             <div key={local} className={`rel-local ${d.estado === 'ok' ? 'rel-local-ok' : ''}`}>
               <p className="rel-local-title">
                 {LOCAL_LABELS[local]}
-                {d.estado === 'ok' && <span style={{ color: '#3B6D11', fontWeight: 600 }}> · Registrado ✓</span>}
+                {d.estado === 'ok' && <span style={{ color: 'var(--color-exito-texto)', fontWeight: 600 }}> · Registrado ✓</span>}
               </p>
 
               <div className="rel-field">
@@ -561,12 +551,12 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
               </div>
 
               <div className="rel-switch-row">
-                <span className="rel-switch-text">Se usa para receta (ingrediente)</span>
+                <span className="rel-switch-text">Se usa como ingrediente</span>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={d.usoReceta}
-                  aria-label="Se usa para receta"
+                  aria-label="Se usa como ingrediente"
                   className={`rel-switch ${d.usoReceta ? 'rel-switch-on' : ''}`}
                   disabled={bloqueado}
                   onClick={() => actualizarLocal(local, { usoReceta: !d.usoReceta, venta: false })}
@@ -579,7 +569,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
                     <p className="rel-hint" style={{ margin: '0 0 10px' }}>
                       {Number(producto.contenidoPorUnidad) > 0
                         ? `Contenido por unidad (definido en el catálogo): ${formatearCantidadBase(producto.contenidoPorUnidad, producto.unidadContenido)}.`
-                        : 'Sin contenido por unidad en el catálogo: las recetas lo usarán por unidad.'}
+                        : 'Sin contenido por unidad en el catálogo: los productos elaborados lo usarán por unidad.'}
                     </p>
                   )}
                   <div className="rel-switch-row">
@@ -598,7 +588,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
                     />
                   </div>
                   <div className="rel-alert" role="note">
-                    <div><strong>Uso para receta activado:</strong> podrás asignarlo como ingrediente en las recetas y su stock se descontará al vender esas recetas.</div>
+                    <div><strong>Uso como ingrediente activado:</strong> podrás asignarlo como ingrediente en los productos elaborados y su stock se descontará al vender esos productos elaborados.</div>
                     <div style={{ marginTop: 4 }}>
                       {d.venta
                         ? <><strong>Venta activada:</strong> además se mostrará en la caja para venderlo directamente.</>

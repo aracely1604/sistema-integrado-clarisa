@@ -9,8 +9,8 @@
 
 .locales-modal h2 {
   margin: 0;
-  font-size: 20px;
-  color: #0f172a;
+  font-size: var(--texto-titulo-pagina-tam);
+  color: var(--color-claro-texto-titulo);
 }
 
 /* ---- Tabs de local ---- */
@@ -23,9 +23,9 @@
 }
 
 .locales-tab {
-  border: 1px solid #cbd5e1;
-  background: white;
-  color: #334155;
+  border: 1px solid var(--color-claro-borde-fuerte);
+  background: var(--color-claro-superficie);
+  color: var(--color-claro-texto);
   border-radius: 8px;
   padding: 10px 6px;
   font: inherit;
@@ -36,9 +36,9 @@
 }
 
 .locales-tab.activo {
-  background: #0f766e;
-  border-color: #0f766e;
-  color: white;
+  background: var(--color-marca);
+  border-color: var(--color-marca);
+  color: var(--color-sobre-color);
 }
 
 /* ---- Tabs de tipo de turno (Día / Noche) ---- */
@@ -51,9 +51,9 @@
 }
 
 .turno-tab {
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
-  color: #334155;
+  border: 1px solid var(--color-claro-borde-fuerte);
+  background: var(--color-claro-fondo-suave);
+  color: var(--color-claro-texto);
   border-radius: 999px;
   padding: 9px 6px;
   font: inherit;
@@ -68,9 +68,9 @@
 }
 
 .turno-tab.activo {
-  background: #ea580c;
-  border-color: #ea580c;
-  color: white;
+  background: var(--color-naranja);
+  border-color: var(--color-naranja);
+  color: var(--color-sobre-color);
 }
 
 .locales-modal .form-grid {
@@ -98,17 +98,17 @@
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #64748b;
+  color: var(--color-claro-texto-secundario);
   font-weight: 800;
 }
 
 .resumen-item strong {
   font-size: 22px;
-  color: #0f172a;
+  color: var(--color-claro-texto-titulo);
 }
 
 .resumen-flecha {
-  color: #94a3b8;
+  color: var(--color-claro-texto-suave);
   font-size: 20px;
 }
 

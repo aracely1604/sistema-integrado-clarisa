@@ -64,14 +64,14 @@ export function validarReceta(receta, recetasExistentes = [], idRecetaActual = n
   const erroresIngredientes = [];
 
   if (!normalizarTexto(receta.nombre)) {
-    errores.nombre = 'El nombre de la receta es obligatorio';
+    errores.nombre = 'El nombre del producto elaborado es obligatorio';
   } else {
     const nombreNormalizado = normalizarTexto(receta.nombre);
     const existeDuplicado = recetasExistentes.some(r =>
       r.id !== idRecetaActual && normalizarTexto(r.nombre) === nombreNormalizado
     );
     if (existeDuplicado) {
-      errores.nombre = 'Ya existe una receta con este nombre';
+      errores.nombre = 'Ya existe un producto elaborado con este nombre';
     }
   }
 
@@ -95,7 +95,7 @@ export function validarReceta(receta, recetasExistentes = [], idRecetaActual = n
     if (nombresVistos.has(nombreNormalizado)) {
       erroresIngredientes[index] = {
         ...erroresIngredientes[index],
-        nombre: 'Ingrediente repetido en esta receta',
+        nombre: 'Ingrediente repetido en este producto elaborado',
       };
     }
     nombresVistos.add(nombreNormalizado);

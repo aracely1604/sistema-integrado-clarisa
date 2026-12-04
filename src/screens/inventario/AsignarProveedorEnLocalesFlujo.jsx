@@ -4,37 +4,38 @@ import { useAuth, localesAsignados } from '../../controllers/AuthContext';
 import { asignarProveedorExistenteALocal } from '../../controllers/ProveedorControl';
 import { nombreProveedor } from '../../models/ProveedorModel';
 import { LOCAL_LABELS, LOCALES_LIST, DIAS_SEMANA } from './inventarioData';
+import AvisoCentral from '../../components/AvisoCentral';
 
 // ─── Estilos (mismo look que RegistroEnLocalesFlujo) ───
 const CSS = `
 .apl-overlay { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center;
   padding: 20px; background: rgba(0, 0, 0, 0.5); }
 .apl-card { width: 100%; max-height: calc(100vh - 40px); overflow-y: auto; box-sizing: border-box; padding: 22px;
-  border-radius: 18px; background: var(--c-surface, #fff); color: var(--c-textPrimary, #1B1B1B);
-  border: 1px solid var(--c-border, #E4E2DD); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
+  border-radius: 18px; background: var(--c-surface, #fff); color: var(--c-textPrimary, var(--color-texto));
+  border: 1px solid var(--c-border, var(--color-borde)); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
 .apl-title { margin: 0; font-size: 18px; font-weight: 700; }
-.apl-hint { margin: 4px 0 16px; font-size: 13px; color: var(--c-textSecondary, #7F8C8D); }
-.apl-close { background: none; border: none; cursor: pointer; padding: 4px; color: var(--c-textSecondary, #7F8C8D); display: flex; }
+.apl-hint { margin: 4px 0 16px; font-size: 13px; color: var(--c-textSecondary, var(--color-texto-secundario)); }
+.apl-close { background: none; border: none; cursor: pointer; padding: 4px; color: var(--c-textSecondary, var(--color-texto-secundario)); display: flex; }
 .apl-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .apl-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.apl-local { padding: 16px; border-radius: 14px; border: 1.5px solid var(--c-border, #D5D2CB); background: var(--c-surface2, #F6F5F2); }
-.apl-local-ok { border-color: #639922; }
+.apl-local { padding: 16px; border-radius: 14px; border: 1.5px solid var(--c-border, var(--color-borde-fuerte)); background: var(--c-surface2, #F6F5F2); }
+.apl-local-ok { border-color: var(--color-exito); }
 .apl-local-title { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
 .apl-label { display: block; margin-bottom: 8px; font-size: 12.5px; font-weight: 600; color: var(--c-textSecondary, #5F6B6C); }
 .apl-dias { display: flex; flex-wrap: wrap; gap: 7px; }
 .apl-dia { padding: 8px 12px; font-size: 13px; font-weight: 600; border-radius: 999px; cursor: pointer;
-  border: 1.5px solid var(--c-border, #D5D2CB); background: var(--c-surface, #fff); color: var(--c-textPrimary, #1B1B1B); }
-.apl-dia-on { background: var(--c-btnBg, #1B1B1B); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, #1B1B1B); }
+  border: 1.5px solid var(--c-border, var(--color-borde-fuerte)); background: var(--c-surface, #fff); color: var(--c-textPrimary, var(--color-texto)); }
+.apl-dia-on { background: var(--c-btnBg, var(--color-texto)); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, var(--color-texto)); }
 .apl-dia:disabled { opacity: .6; cursor: not-allowed; }
-.apl-error { margin: 8px 0 0; font-size: 12px; color: #E24B4A; }
+.apl-error { margin: 8px 0 0; font-size: 12px; color: var(--color-peligro); }
 .apl-actions { display: flex; gap: 10px; margin-top: 18px; }
 .apl-btn { flex: 1; padding: 13px 16px; font-size: 14px; font-weight: 600; border-radius: 12px; cursor: pointer;
-  border: 1.5px solid var(--c-border, #D5D2CB); background: var(--c-surface, #fff); color: var(--c-textPrimary, #1B1B1B); }
-.apl-btn-primary { background: var(--c-btnBg, #1B1B1B); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, #1B1B1B); }
+  border: 1.5px solid var(--c-border, var(--color-borde-fuerte)); background: var(--c-surface, #fff); color: var(--c-textPrimary, var(--color-texto)); }
+.apl-btn-primary { background: var(--c-btnBg, var(--color-texto)); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, var(--color-texto)); }
 .apl-btn:disabled { opacity: .5; cursor: not-allowed; }
 .apl-chip { padding: 10px 16px; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer;
-  border: 1.5px solid var(--c-border, #D5D2CB); background: var(--c-surface, #fff); color: var(--c-textPrimary, #1B1B1B); }
-.apl-chip-on { background: var(--c-btnBg, #1B1B1B); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, #1B1B1B); }
+  border: 1.5px solid var(--c-border, var(--color-borde-fuerte)); background: var(--c-surface, #fff); color: var(--c-textPrimary, var(--color-texto)); }
+.apl-chip-on { background: var(--c-btnBg, var(--color-texto)); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, var(--color-texto)); }
 `;
 
 const ESTADO_INICIAL = { dias: [], estado: 'pendiente', error: '' };
@@ -122,19 +123,15 @@ export default function AsignarProveedorEnLocalesFlujo({ proveedor, onTerminar }
 
   // ─── Sin locales asignados al usuario ───
   if (localesDisponibles.length === 0) {
-    return overlay(
-      <>
-        <div style={{ textAlign: 'center', padding: '12px 0 8px' }}>
-          <FiCheckCircle size={36} color="#639922" />
-          <h2 className="apl-title" style={{ marginTop: 10 }}>Proveedor creado</h2>
-          <p className="apl-hint">
-            “{nombre}” quedó registrado, pero tu usuario no tiene locales asignados para agregarlo a una agenda.
-          </p>
-        </div>
-        <div className="apl-actions">
-          <button type="button" className="apl-btn apl-btn-primary" onClick={onTerminar} autoFocus>Aceptar</button>
-        </div>
-      </>
+    return (
+      <AvisoCentral
+        aviso={{
+          tipo: 'exito',
+          titulo: 'Proveedor creado',
+          texto: `“${nombre}” quedó registrado, pero tu usuario no tiene locales asignados para agregarlo a una agenda.`,
+        }}
+        onAceptar={() => onTerminar({ asignado: true })}
+      />
     );
   }
 
@@ -180,21 +177,15 @@ export default function AsignarProveedorEnLocalesFlujo({ proveedor, onTerminar }
   // ─── Paso: confirmación ───
   if (paso === 'listo') {
     const atodos = elegidos.length === LOCALES_LIST.length;
-    return overlay(
-      <>
-        <div style={{ textAlign: 'center', padding: '12px 0 8px' }}>
-          <FiCheckCircle size={36} color="#639922" />
-          <h2 className="apl-title" style={{ marginTop: 10 }}>
-            {elegidos.length === 1 ? 'Asignado al local' : 'Asignado a los locales'}
-          </h2>
-          <p style={{ margin: '8px 0 0', fontSize: 14 }}>
-            “{nombre}” se asignó {atodos ? 'a todos los locales' : `a ${listarLocales(elegidos)}`}.
-          </p>
-        </div>
-        <div className="apl-actions">
-          <button type="button" className="apl-btn apl-btn-primary" onClick={onTerminar} autoFocus>Aceptar</button>
-        </div>
-      </>
+    return (
+      <AvisoCentral
+        aviso={{
+          tipo: 'exito',
+          titulo: elegidos.length === 1 ? 'Asignado al local' : 'Asignado a los locales',
+          texto: `“${nombre}” se asignó ${atodos ? 'a todos los locales' : `a ${listarLocales(elegidos)}`}.`,
+        }}
+        onAceptar={() => onTerminar({ asignado: true })}
+      />
     );
   }
 
@@ -221,7 +212,7 @@ export default function AsignarProveedorEnLocalesFlujo({ proveedor, onTerminar }
             <div key={local} className={`apl-local ${d.estado === 'ok' ? 'apl-local-ok' : ''}`}>
               <p className="apl-local-title">
                 {LOCAL_LABELS[local]}
-                {d.estado === 'ok' && <span style={{ color: '#3B6D11', fontWeight: 600 }}> · Asignado ✓</span>}
+                {d.estado === 'ok' && <span style={{ color: 'var(--color-exito-texto)', fontWeight: 600 }}> · Asignado ✓</span>}
               </p>
               <span className="apl-label">Días de visita *</span>
               <div className="apl-dias">

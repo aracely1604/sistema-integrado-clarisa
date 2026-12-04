@@ -47,7 +47,7 @@ export function validarProducto({ nombre, categoria, codigoBarra, unidadMedida }
 export function normalizarContenidoGlobal({ unidadMedida, contenidoPorUnidad, unidadContenido }) {
   const c = Number(contenidoPorUnidad);
   if (unidadMedida !== 'unidad' || !c) return { contenidoPorUnidad: 0, unidadContenido: null };
-  if (!Number.isFinite(c) || c < 0 || c > 10000000 || !['g', 'ml'].includes(unidadContenido)) {
+  if (!Number.isFinite(c) || c < 0 || c > 10000000 || !['g', 'ml', 'ud'].includes(unidadContenido)) {
     const err = new Error('Contenido por unidad inválido');
     err.errores = { contenidoPorUnidad: 'Ingresa un contenido válido (mayor que 0)' };
     throw err;
@@ -185,7 +185,7 @@ export async function migrarContenidoLocalesAGlobal() {
     snap.docs.forEach((d) => {
       const c = Number(d.data().contenidoPorUnidad) || 0;
       const u = d.data().unidadContenido;
-      if (c <= 0 || !['g', 'ml'].includes(u)) return;
+      if (c <= 0 || !['g', 'ml', 'ud'].includes(u)) return;
       const g = globales.get(d.id);
       if (!g || g.unidadMedida !== 'unidad') return;
       const actual = g.contenidoPorUnidad > 0 ? { contenidoPorUnidad: g.contenidoPorUnidad, unidadContenido: g.unidadContenido } : aplicar.get(d.id);

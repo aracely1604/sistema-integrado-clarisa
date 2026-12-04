@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useCategorias } from '../../controllers/useCategorias';
+import useScrollInfinito from '../../components/useScrollInfinito';
 import BarcodeScanner from '../../components/BarcodeScanner';
 import { normalizarCodigo } from './codigoBarraUtils';
 import { useTheme } from '../../context/ThemeContext';
@@ -298,6 +299,17 @@ export default function GestionProductosModal({
     return matchBusqueda && matchCategoria && matchProveedor && matchEstado;
   });
 
+  // Se muestran 12 productos y, al seguir bajando, se cargan otros 12
+  const { cantidad: cantidadVisible, hayMas, sentinelRef } = useScrollInfinito(
+    productosFiltrados.length, 12, [busqueda, filtroCategoria, filtroProveedor, filtroEstado, vista],
+  );
+  const productosVisibles = productosFiltrados.slice(0, cantidadVisible);
+  const marcaCargaMas = hayMas && (
+    <div ref={sentinelRef} style={{ gridColumn: '1 / -1', padding: 12, textAlign: 'center', fontSize: 12, opacity: 0.6 }}>
+      Cargando más productos…
+    </div>
+  );
+
   // ─── Acciones ───
   function abrirDetalle(producto) {
     setProductoActual(producto);
@@ -443,7 +455,6 @@ export default function GestionProductosModal({
       });
       const nombreCreado = regProductoGlobal.nombre;
       resetRegistrar();
-      setModalRegistrar(false);
       mostrarAviso(`"${nombreCreado}" se registró en ${localLabel || 'este local'}.`, 'exito', 'Producto registrado');
     } catch (err) {
       setRegErrors(err?.errores ?? { general: 'No se pudo guardar el producto. Intenta nuevamente.' });
@@ -482,7 +493,6 @@ export default function GestionProductosModal({
         usuario,
       });
       resetActualizar();
-      setModalActualizar(false);
       mostrarAviso('El movimiento de stock se registró correctamente.', 'exito', 'Movimiento registrado');
     } catch (err) {
       setUpdErrors(err?.errores ?? { general: 'No se pudo registrar el movimiento. Intenta nuevamente.' });
@@ -509,7 +519,7 @@ export default function GestionProductosModal({
       await cambiarUsoRecetaProductoLocal(local, productoActual.id, nuevoUso);
       setProductoActual((prev) => (prev ? { ...prev, usoReceta: nuevoUso, venta: !nuevoUso } : prev));
     } catch (err) {
-      mostrarAviso('No se pudo actualizar el uso para receta. Intenta nuevamente.', 'error', 'No se pudo actualizar');
+      mostrarAviso('No se pudo actualizar el uso como ingrediente. Intenta nuevamente.', 'error', 'No se pudo actualizar');
     }
   }
 
@@ -566,7 +576,6 @@ export default function GestionProductosModal({
       });
       const destinoLabel = LOCAL_LABELS?.[transLocal] ?? transLocal;
       resetTransferencia();
-      setModalTransferir(false);
       mostrarAviso(`${formatStock(convertirACantidadBase(cant, unidadBase), unidadBase)} enviados a "${destinoLabel}".`, 'exito', 'Transferencia realizada');
     } catch (err) {
       setTransErrors(err?.errores ?? { general: 'No se pudo realizar la transferencia. Intenta nuevamente.' });
@@ -710,15 +719,17 @@ export default function GestionProductosModal({
           <div className={`gp-master-panel${productoActual ? ' has-selection' : ''}`}>
             {vista === 'grid' ? (
               <div className="gp-grid">
-                {productosFiltrados.map((item) => (
+                {productosVisibles.map((item) => (
                   <TarjetaProductoGrid key={item.id} item={item} selected={productoActual?.id === item.id} onClick={() => abrirDetalle(item)} />
                 ))}
+                {marcaCargaMas}
               </div>
             ) : (
               <div className="gp-list">
-                {productosFiltrados.map((item) => (
+                {productosVisibles.map((item) => (
                   <TarjetaProducto key={item.id} item={item} selected={productoActual?.id === item.id} onClick={() => abrirDetalle(item)} />
                 ))}
+                {marcaCargaMas}
               </div>
             )}
             <div className="gp-fab-row">
@@ -757,15 +768,17 @@ export default function GestionProductosModal({
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           {vista === 'grid' ? (
             <div className="gp-grid">
-              {productosFiltrados.map((item) => (
+              {productosVisibles.map((item) => (
                 <TarjetaProductoGrid key={item.id} item={item} onClick={() => abrirDetalle(item)} />
               ))}
+              {marcaCargaMas}
             </div>
           ) : (
             <div className="gp-list">
-              {productosFiltrados.map((item) => (
+              {productosVisibles.map((item) => (
                 <TarjetaProducto key={item.id} item={item} onClick={() => abrirDetalle(item)} />
               ))}
+              {marcaCargaMas}
             </div>
           )}
           <div className="gp-fab-row">

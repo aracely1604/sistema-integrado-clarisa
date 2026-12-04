@@ -98,22 +98,22 @@ export function SelectorRecetaGlobal({ visible, isDesktop, recetas, busqueda, se
   const filtradas = recetas.filter(r => r.nombre.toLowerCase().includes(busqueda.toLowerCase()));
 
   return (
-    <ModalShell isDesktop={isDesktop} onClose={onCerrar} title="Nueva receta">
+    <ModalShell isDesktop={isDesktop} onClose={onCerrar} title="Nuevo producto elaborado">
       <div className="rec-form-wrap">
         <p className="rec-form-help">
-          Selecciona una receta del recetario global para asignarle productos de este local.
+          Selecciona un producto elaborado del catálogo global para asignarle productos de este local.
         </p>
 
         <input
           className="rec-search-input"
           style={{ background: 'var(--rec-surface2)' }}
-          placeholder="Buscar receta..."
+          placeholder="Buscar producto elaborado..."
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />
 
         {filtradas.length === 0 ? (
-          <p className="rec-form-help">No hay recetas globales disponibles para asignar.</p>
+          <p className="rec-form-help">No hay productos elaborados globales disponibles para asignar.</p>
         ) : (
           <div className="rec-list" style={{ padding: 0, margin: '0 -16px' }}>
             {filtradas.map((receta) => (
@@ -162,7 +162,7 @@ export function FormAsignacionReceta({
 
         <p className="rec-form-help">
           Asigna el producto de tu inventario que corresponde a cada ingrediente. La cantidad y
-          unidad de medida vienen fijas desde la receta global y no se pueden modificar acá.
+          unidad de medida vienen fijas desde el producto elaborado global y no se pueden modificar acá.
         </p>
 
         <div className={`rec-hero compact ${heroNivel}`}>
@@ -222,7 +222,7 @@ export function FormAsignacionReceta({
               )}
               {opciones.length === 0 && (
                 <div className="rec-asig-hint">
-                  No hay productos marcados como "Uso para receta" disponibles para este ingrediente.
+                  No hay productos marcados como "Uso como ingrediente" disponibles para este ingrediente.
                   Márcalos en Gestión de productos.
                 </div>
               )}
@@ -353,7 +353,7 @@ function IngredienteItem({
               : nombreProducto}
           </div>
           {desactivado && (
-            <div className="rec-ing-select-stock">Asigna otro producto para completar la receta.</div>
+            <div className="rec-ing-select-stock">Asigna otro producto para completar el producto elaborado.</div>
           )}
           {!sinAsignar && (
             <div className="rec-ing-select-stock">
@@ -373,7 +373,7 @@ function IngredienteItem({
         <div className="rec-opt-list" role="listbox">
           {opciones.length === 0 && (
             <div className="rec-opt-empty">
-              No hay otros productos marcados como "Uso para receta" para este ingrediente.
+              No hay otros productos marcados como "Uso como ingrediente" para este ingrediente.
             </div>
           )}
           {opciones.map((op) => (
@@ -503,7 +503,7 @@ function HistorialReceta({ local, receta }) {
 
       {!cargando && modificaciones.length === 0 && (
         <p className="rec-stat-sub rec-hist-empty">
-          Todavía no se ha modificado el precio ni los productos de esta receta en este local.
+          Todavía no se ha modificado el precio ni los productos de este producto elaborado en este local.
         </p>
       )}
 
@@ -747,7 +747,7 @@ export function DetalleContenido({
                 ? 'Vista previa con los cambios sin guardar'
                 : asignados < filas.length
                   ? (nDesactivados > 0
-                    ? `Receta incompleta: ${nDesactivados} ingrediente(s) con producto desactivado`
+                    ? `Producto elaborado incompleto: ${nDesactivados} ingrediente(s) con producto desactivado`
                     : `Faltan ${filas.length - asignados} ingrediente(s) por asignar`)
                   : limitante && !limitante.sinAsignar
                     ? <>Limita: <strong>{limitante.nombreIngrediente}</strong></>
@@ -860,7 +860,7 @@ export function DetalleContenido({
         <div className="rec-info-block">
           <div className="rec-info-row">
             <div style={{ flex: 1 }}>
-              <div className="rec-info-key">Receta activa</div>
+              <div className="rec-info-key">Producto elaborado activo</div>
               <div className="rec-switch-sub">
                 {asignacion.activo ? 'Disponible para la venta' : 'Desactivada: no se ofrece en caja'}
               </div>
@@ -868,7 +868,7 @@ export function DetalleContenido({
             <button
               className={`rec-switch-track ${asignacion.activo ? 'rec-switch-on' : 'rec-switch-off'}`}
               onClick={onToggleActiva}
-              aria-label="Alternar receta activa"
+              aria-label="Alternar producto elaborado activo"
             >
               <span className="rec-switch-thumb" />
             </button>

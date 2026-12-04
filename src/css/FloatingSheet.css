@@ -10,7 +10,7 @@
 }
 
 .inv-fl-sheet {
-  background-color: var(--c-surface, #FFFFFF);
+  background-color: var(--c-surface, var(--color-superficie));
   border-radius: 20px;
   overflow: hidden;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
@@ -23,14 +23,14 @@
   align-items: center;
   justify-content: space-between;
   padding: 18px 22px;
-  border-bottom: 0.5px solid var(--c-border, #E2E6EA);
+  border-bottom: 0.5px solid var(--c-border, var(--color-borde));
   flex-shrink: 0;
 }
 
 .inv-fl-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--c-textPrimary, #1A1916);
+  font-size: var(--texto-titulo-tam);
+  font-weight: var(--texto-titulo-peso);
+  color: var(--c-textPrimary, var(--color-texto));
   margin: 0;
 }
 
@@ -39,7 +39,7 @@
   border: none;
   padding: 6px;
   cursor: pointer;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   display: flex;
 }
 
@@ -50,20 +50,20 @@
 
 .inv-fl-muted-label {
   font-size: 12px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   margin: 0 0 12px 0;
 }
 
 .inv-fl-section-label {
   font-size: 11px;
   font-weight: 600;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   letter-spacing: 0.5px;
   margin: 0 0 8px 0;
 }
 
 .inv-fl-empty {
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   font-size: 13px;
   text-align: center;
   padding: 20px 0;
@@ -82,7 +82,7 @@
   border-radius: 8px;
   border: 1px solid rgba(0, 0, 0, 0.12);
   background: transparent;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -90,20 +90,20 @@
 }
 
 .inv-rep-pill-active {
-  background-color: var(--c-btnBg, #1A1916);
-  border-color: var(--c-btnBg, #1A1916);
-  color: var(--c-btnText, #F4F2EE);
+  background-color: var(--c-btnBg, var(--color-boton));
+  border-color: var(--c-btnBg, var(--color-boton));
+  color: var(--c-btnText, var(--color-boton-texto));
 }
 
 .inv-rep-infobox {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  border: 0.5px solid var(--c-border, #E2E6EA);
+  border: 0.5px solid var(--c-border, var(--color-borde));
   border-radius: 10px;
   padding: 12px;
-  background-color: var(--c-surface2, #F8F9FA);
-  color: var(--c-textSecondary, #7A7670);
+  background-color: var(--c-surface2, var(--color-superficie-suave));
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   font-size: 12px;
 }
 
@@ -114,10 +114,10 @@
   gap: 8px;
   width: 100%;
   padding: 13px;
-  border-radius: 10px;
+  border-radius: var(--radio-boton);
   border: none;
-  background-color: var(--c-btnBg, #1A1916);
-  color: var(--c-btnText, #F4F2EE);
+  background-color: var(--c-btnBg, var(--color-boton));
+  color: var(--c-btnText, var(--color-boton-texto));
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -127,7 +127,7 @@
 
 /* Visitan hoy */
 .inv-vhf-sheet {
-  background-color: var(--c-surface, #FFFFFF);
+  background-color: var(--c-surface, var(--color-superficie));
   border-radius: 20px;
   overflow: hidden;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
@@ -139,15 +139,15 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  border-bottom: 0.5px solid var(--c-border, #E2E6EA);
-  color: var(--c-accentText, #185FA5);
+  border-bottom: 0.5px solid var(--c-border, var(--color-borde));
+  color: var(--c-accentText, var(--color-acento));
   flex-shrink: 0;
 }
 
 .inv-vhf-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--c-textPrimary, #1A1916);
+  font-size: var(--texto-titulo-tam);
+  font-weight: var(--texto-titulo-peso);
+  color: var(--c-textPrimary, var(--color-texto));
   margin: 0;
 }
 
@@ -164,16 +164,16 @@
   gap: 10px;
   padding: 12px;
   border-radius: 10px;
-  border: 0.5px solid var(--c-border, #E2E6EA);
-  background-color: var(--c-surface2, #F8F9FA);
+  border: 0.5px solid var(--c-border, var(--color-borde));
+  background-color: var(--c-surface2, var(--color-superficie-suave));
 }
 
 .inv-vhf-avatar {
   width: 42px;
   height: 42px;
   border-radius: 21px;
-  background-color: #E6F1FB;
-  color: #0C447C;
+  background-color: var(--color-info-fondo);
+  color: var(--color-info-texto);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -190,13 +190,13 @@
 .inv-vhf-nombre {
   font-size: 14px;
   font-weight: 600;
-  color: var(--c-textPrimary, #1A1916);
+  color: var(--c-textPrimary, var(--color-texto));
   margin: 0;
 }
 
 .inv-vhf-empresa {
   font-size: 12px;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
   margin: 2px 0 0 0;
 }
 
@@ -204,7 +204,7 @@
   display: flex;
   gap: 10px;
   padding: 14px;
-  border-top: 0.5px solid var(--c-border, #E2E6EA);
+  border-top: 0.5px solid var(--c-border, var(--color-borde));
   flex-shrink: 0;
 }
 
@@ -212,7 +212,7 @@
   flex: 1;
   width: 100%;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: var(--radio-boton);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -221,14 +221,14 @@
 }
 
 .inv-vhf-btn-secondary {
-  border-color: var(--c-border, #E2E6EA);
+  border-color: var(--c-border, var(--color-borde));
   background: transparent;
-  color: var(--c-textSecondary, #7A7670);
+  color: var(--c-textSecondary, var(--color-texto-secundario));
 }
 
 .inv-vhf-btn-primary {
-  background-color: var(--c-btnBg, #1A1916);
-  color: var(--c-btnText, #F4F2EE);
+  background-color: var(--c-btnBg, var(--color-boton));
+  color: var(--c-btnText, var(--color-boton-texto));
 }
 
 /* Botón Ver reporte de rentabilidad */
@@ -239,10 +239,10 @@
   gap: 8px;
   width: 100%;
   padding: 13px;
-  border-radius: 10px;
+  border-radius: var(--radio-boton);
   border: none;
-  background-color: var(--c-btnBg, #1A1916);
-  color: var(--c-btnText, #F4F2EE);
+  background-color: var(--c-btnBg, var(--color-boton));
+  color: var(--c-btnText, var(--color-boton-texto));
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -258,3 +258,7 @@
 .inv-rep-rentabilidad-btn:active {
   opacity: 0.75;
 }
+
+/* ─── Mismo estilo de botones que el resto del sistema (App.css) ─── */
+.inv-rep-genbtn, .inv-vhf-btn-primary { box-shadow: var(--sombra-boton-primario); }
+.inv-vhf-btn-secondary { background: var(--color-boton-secundario); color: var(--color-boton-secundario-texto); border-color: transparent; }
