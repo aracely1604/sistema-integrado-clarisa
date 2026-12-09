@@ -612,7 +612,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
                   <BarChart data={datosComparacion} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="nombre" interval={0} tick={{ fontSize: 11 }} tickFormatter={(n) => recortar(n)} />
-                    <YAxis tick={{ fontSize: 11 }} tickFormatter={formatoCompacto} />
+                    <YAxis tick={{ fontSize: 11 }} tickFormatter={(valor) => `$${formatoCompacto(valor)}`} />
                     <Tooltip content={<TooltipReporte />} />
                     <Legend />
                     <Bar dataKey="costo" name="Costo" fill="var(--color-grafico-costo)" radius={[5, 5, 0, 0]} />
@@ -663,7 +663,7 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
                 <LineChart data={evolucion} margin={{ top: 10, right: 15, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="periodo" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 11 }} tickFormatter={formatoCompacto} />
+                  <YAxis tick={{ fontSize: 11 }} tickFormatter={(valor) => `$${formatoCompacto(valor)}`} />
                   <Tooltip content={<TooltipReporte />} />
                   <Line
                     type="monotone"

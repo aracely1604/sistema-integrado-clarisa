@@ -71,7 +71,7 @@ const formatearFechaHora = (valor) => {
 };
 const fechaISO = (valor) => valor?.toDate?.()?.toISOString?.() || (valor?.seconds ? new Date(valor.seconds * 1000).toISOString() : valor || new Date().toISOString());
 
-export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {} }) {
+export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}, modoHistorialInicial = false }) {
   const { usuario: cajero } = useAuth();
   const [pedidos, setPedidos] = useState([]);
   const [clientesMap, setClientesMap] = useState({});
@@ -82,6 +82,7 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
   const [codigosRetiro, setCodigosRetiro] = useState({});
   const [retirosAbiertos, setRetirosAbiertos] = useState({});
   const [actualizandoId, setActualizandoId] = useState('');
+  const [modoHistorial, setModoHistorial] = useState(modoHistorialInicial);
 
   useEffect(() => {
     const cancelarClientes = onSnapshot(query(collection(db, 'clientes')), (snapshot) => {
@@ -115,13 +116,21 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
     return datos ? [datos.nombre || datos.nombres, datos.apellido || datos.apellidos].filter(Boolean).join(' ') : (typeof pedido.cliente === 'string' ? pedido.cliente : 'Cliente');
   };
 
-  const pedidosFiltrados = useMemo(() => pedidos.filter((pedido) => (
-    (filtro === 'todos' || estadoGrupo(pedido) === filtro)
-    && (modalidad === 'todas' || modalidadPedido(pedido) === modalidad)
+  const pedidosFiltrados = useMemo(() => {
+    const ordenados = pedidos.filter((pedido) => (
+    (modoHistorial ? estadoGrupo(pedido) === 'entregado' : filtro === 'todos' || estadoGrupo(pedido) === filtro)
+    && (modoHistorial || modalidad === 'todas' || modalidadPedido(pedido) === modalidad)
   )).sort((a, b) => {
     const fecha = (valor) => valor?.toDate?.()?.getTime?.() || new Date(valor || 0).getTime() || 0;
     return fecha(b.creadoEn || b.createdAt || b.fecha) - fecha(a.creadoEn || a.createdAt || a.fecha);
-  }), [pedidos, filtro, modalidad]);
+  });
+    if (modoHistorial) return ordenados.filter((pedido) => estadoGrupo(pedido) === 'entregado').slice(4);
+    if (filtro === 'todos') {
+      let completados = 0;
+      return ordenados.filter((pedido) => estadoGrupo(pedido) !== 'entregado' || completados++ < 4);
+    }
+    return ordenados;
+  }, [pedidos, filtro, modalidad, modoHistorial]);
 
   const cantidadPendientes = pedidos.filter(estaPendienteDeRecepcion).length;
   const actualizarEstado = async (pedido, nuevoEstado, codigoRetiro = '') => {
@@ -191,21 +200,21 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
   return (
     <section className="online-orders">
       <header className="online-orders-head">
-        <div><p className="eyebrow">Pedidos web</p><h2>Gestión de pedidos</h2><p className="muted">Actualización en tiempo real · {cantidadPendientes} pendientes</p></div>
+        <div><p className="eyebrow">Pedidos web</p><h2>{modoHistorial ? 'Historial de pedidos' : 'Gestión de pedidos'}</h2><p className="muted">Actualización en tiempo real · {cantidadPendientes} pendientes</p></div>
         <div className="online-orders-return">
           <button className="btn btn-secondary" onClick={() => setMostrarMonitor(false)}>Volver a la caja</button>
-          <div className="online-pending-count" role="status" aria-live="polite">
+          {!modoHistorial ? <div className="online-pending-count" role="status" aria-live="polite">
             <strong>Pedidos Pendientes:</strong><span>{cantidadPendientes}</span>
-          </div>
+          </div> : <div className="online-pending-count" role="status"><strong>Pedidos anteriores:</strong><span>{pedidosFiltrados.length}</span></div>}
         </div>
       </header>
-      <nav className="online-order-tabs" aria-label="Filtrar por estado">
-        {pestañas.map(([id, label]) => <button key={id} type="button" className={filtro === id ? 'active' : ''} onClick={() => setFiltro(id)}>{label}<span>{id === 'todos' ? pedidos.length : pedidos.filter((p) => estadoGrupo(p) === id).length}</span></button>)}
-      </nav>
-      <div className="online-order-filters" role="group" aria-label="Modalidad de entrega">
+      {!modoHistorial && <nav className="online-order-tabs" aria-label="Filtrar por estado">
+        {pestañas.map(([id, label]) => <button key={id} type="button" className={!modoHistorial && filtro === id ? 'active' : ''} onClick={() => { setModoHistorial(false); setFiltro(id); }}>{label}<span>{id === 'todos' ? pedidos.length : pedidos.filter((p) => estadoGrupo(p) === id).length}</span></button>)}
+      </nav>}
+      {!modoHistorial && <div className="online-order-filters" role="group" aria-label="Modalidad de entrega">
         <strong>Entrega</strong>
         {[['todas', 'Todas'], ['presencial', 'Presencial / retiro'], ['delivery', 'Delivery']].map(([id, label]) => <button key={id} className={modalidad === id ? 'active' : ''} onClick={() => setModalidad(id)}>{label}</button>)}
-      </div>
+      </div>}
       {pedidosFiltrados.length ? <div className="online-order-grid">
         {pedidosFiltrados.map((pedido) => {
           const grupo = estadoGrupo(pedido);
@@ -250,13 +259,13 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
               {modalidadPedido(pedido) !== 'presencial' && <p><strong>Dirección:</strong> {obtenerDireccionPedido(pedido, entrega, perfilCliente)}</p>}
               <p><strong>Teléfono:</strong> {telefonoCliente || 'No registrado'}</p>
               {modalidadPedido(pedido) === 'delivery' && <div className="online-order-driver-detail"><h4>Repartidor asignado</h4><p><strong>Nombre:</strong> {repartidor || 'Aún no asignado'}</p><p><strong>Vehículo:</strong> {[vehiculo.marca || vehiculo.marcaAuto, vehiculo.color, vehiculo.patente].filter(Boolean).join(' · ') || 'Sin datos registrados'}</p></div>}
-              <h4>Productos</h4><ul>{productos.map((producto, index) => <li key={producto.id || `${producto.nombre}-${index}`}><span>{producto.cantidad || 1} × {producto.nombre || producto.producto}</span><strong>${Number(producto.precio || 0).toLocaleString('es-CL')}</strong></li>)}</ul>
+              <h4>Productos</h4><ul>{productos.map((producto, index) => <li key={producto.id || `${producto.nombre}-${index}`}><span>{producto.cantidad || 1} × {producto.nombre || producto.producto}<small className="online-order-unit-price">Precio unitario: ${Number(producto.precioUnitario ?? producto.precio ?? 0).toLocaleString('es-CL')}</small></span><strong>${(Number(producto.precioUnitario ?? producto.precio ?? 0) * Number(producto.cantidad || 1)).toLocaleString('es-CL')}</strong></li>)}</ul>
               <p className="online-detail-total"><strong>Total</strong><strong>${Number(pedido.total || pedido.montoTotal || 0).toLocaleString('es-CL')}</strong></p>
               <div className="online-order-history"><h4>Historial del pedido</h4><ol>{historialPedido.map((evento, index) => <li key={`${evento.estado}-${evento.fecha || index}`}><strong>{String(evento.estado || 'estado actualizado').replaceAll('_', ' ')}</strong><span>{evento.actorNombre || evento.actorRol || 'Sistema'} · {formatearFechaHora(evento.fecha || evento.createdAt)}</span></li>)}</ol></div>
             </section>}
           </article>;
         })}
-      </div> : <div className="online-orders-empty"><strong>{filtro === 'pendiente' ? 'No hay pedidos pendientes por recibir' : 'No hay pedidos para mostrar'}</strong><p>{filtro === 'pendiente' ? 'Los pedidos nuevos aparecerán aquí para que caja los reciba y los envíe a cocina.' : 'Prueba con otro estado o modalidad de entrega.'}</p></div>}
+      </div> : <div className="online-orders-empty"><strong>{modoHistorial ? 'No hay pedidos anteriores en el historial' : filtro === 'pendiente' ? 'No hay pedidos pendientes por recibir' : 'No hay pedidos para mostrar'}</strong><p>{modoHistorial ? 'Los cuatro pedidos finalizados más recientes se muestran en “Todos”; aquí aparecen los anteriores.' : filtro === 'pendiente' ? 'Los pedidos nuevos aparecerán aquí para que caja los reciba y los envíe a cocina.' : 'Prueba con otro estado o modalidad de entrega.'}</p></div>}
     </section>
   );
 }

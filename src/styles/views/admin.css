@@ -6,12 +6,12 @@
 }
 
 .admin-local-panel {
-  max-width: 1120px;
+  max-width: none;
   margin: 30px auto 50px;
 }
 
 .admin-users-panel {
-  max-width: 1120px;
+  max-width: none;
   margin: 30px auto 50px;
 }
 

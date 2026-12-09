@@ -18,6 +18,21 @@ function Login({ navigate, notify }) {
 
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
+  const [bloqueadoHasta, setBloqueadoHasta] = useState(0);
+  const intentosKey = `login-intentos:${user.trim().toLowerCase()}`;
+  const bloqueado = bloqueadoHasta > Date.now();
+  useEffect(() => {
+    const registro = JSON.parse(localStorage.getItem(intentosKey) || '{"fallidos":0,"bloqueadoHasta":0}');
+    setBloqueadoHasta(Number(registro.bloqueadoHasta || 0));
+    if (registro.bloqueadoHasta > Date.now()) {
+      const timer = setTimeout(() => {
+        localStorage.removeItem(intentosKey);
+        setBloqueadoHasta(0);
+      }, registro.bloqueadoHasta - Date.now());
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [intentosKey]);
   const [modoRegistro, setModoRegistro] = useState(false);
   const [solicitudPendienteUid, setSolicitudPendienteUid] = useState(() => localStorage.getItem('solicitudPendienteUid') || '');
   const [registro, setRegistro] = useState({
@@ -159,6 +174,7 @@ function Login({ navigate, notify }) {
   };
 
   const handleLogin = async () => {
+    if (bloqueado) return;
     const email = user.trim().toLowerCase();
     const p = pass.trim();
 
@@ -173,6 +189,8 @@ function Login({ navigate, notify }) {
       // the approved role and does not keep the earlier role-less profile.
       if (auth.currentUser) await signOut(auth);
       const credenciales = await signInWithEmailAndPassword(auth, email, p);
+      localStorage.removeItem(intentosKey);
+      setBloqueadoHasta(0);
       const uid = credenciales.user.uid;
       const docSnap = await getDoc(doc(db, 'usuarios', uid));
 
@@ -214,7 +232,12 @@ function Login({ navigate, notify }) {
       notify('Tu cuenta existe en Auth, pero aún no fue aprobada por el administrador.', 'info');
     } catch (error) {
       console.error(error);
-      notify('Correo o contraseña incorrectos, o cuenta aún no aprobada.', 'error');
+      const registro = JSON.parse(localStorage.getItem(intentosKey) || '{"fallidos":0,"bloqueadoHasta":0}');
+      const fallidos = Number(registro.fallidos || 0) + 1;
+      const nuevo = fallidos >= 3 ? { fallidos: 0, bloqueadoHasta: Date.now() + 15 * 60 * 1000 } : { fallidos, bloqueadoHasta: 0 };
+      localStorage.setItem(intentosKey, JSON.stringify(nuevo));
+      setBloqueadoHasta(nuevo.bloqueadoHasta);
+      notify(fallidos >= 3 ? 'Alcanzaste el límite de 3 intentos. Espera 15 minutos antes de volver a intentarlo.' : `Correo o contraseña incorrectos, o cuenta aún no aprobada. Te quedan ${3 - fallidos} intento(s).`, 'error');
     }
   };
 
@@ -227,6 +250,7 @@ function Login({ navigate, notify }) {
     }
 
     try {
+      auth.languageCode = 'es';
       await sendPasswordResetEmail(auth, email);
       notify('Te enviamos un correo para restablecer la contraseña.', 'success');
     } catch (error) {
@@ -377,8 +401,8 @@ function Login({ navigate, notify }) {
             <button type="button" onClick={restablecerContrasena} className="link-button auth-reset">
               ¿Olvidaste tu contraseña?
             </button>
-            <button onClick={handleLogin} className="btn btn-primary btn-full">
-              Entrar
+            <button onClick={handleLogin} className="btn btn-primary btn-full" disabled={bloqueado}>
+              {bloqueado ? 'Acceso bloqueado temporalmente' : 'Entrar'}
             </button>
           </>
         )}
