@@ -904,8 +904,8 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
             <h2 id="producto-nuevo-pregunta">Producto no encontrado</h2>
             <p>El código <strong>{codigoNuevoPendiente}</strong> no está registrado. ¿Quieres agregar este producto al inventario y al {destinoProductoNuevo === 'autoconsumo' ? 'autoconsumo' : 'carrito'}?</p>
             <div className="modal-actions">
-              <button type="button" className="btn btn-secondary" onClick={cancelarAltaProductoNuevo}>No, cancelar</button>
-              <button type="button" className="btn btn-primary" onClick={() => setMostrarFormularioProductoNuevo(true)}>Sí, agregar</button>
+              <button type="button" className="btn btn-danger" onClick={cancelarAltaProductoNuevo}>Cancelar</button>
+              <button type="button" className="btn btn-primary" onClick={() => setMostrarFormularioProductoNuevo(true)}>Aceptar</button>
             </div>
           </section>
         </div>
