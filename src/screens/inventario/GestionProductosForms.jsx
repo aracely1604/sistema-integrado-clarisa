@@ -11,9 +11,8 @@ import {
 } from '../../models/UnidadesMedidaModel';
 import { normalizarCodigo } from './codigoBarraUtils';
 import { nombreProveedor } from '../../models/ProveedorModel';
-import {
-  suscribirHistorialProductoLocal, suscribirModificacionesProducto, suscribirUltimaReposicionProducto,
-} from '../../controllers/HistorialStockControl';
+import { suscribirUltimaReposicionProducto } from '../../controllers/HistorialStockControl';
+import useHistorialPaginado, { VISTA_PREVIA_HISTORIAL, TAMANO_PAGINA_HISTORIAL } from './useHistorialPaginado';
 
 // ─── Campo de formulario reutilizable ───
 export function FormField({ label, value, onChangeText, placeholder, type = 'text', maxLength }) {
@@ -505,20 +504,34 @@ function formatMonto(valor) {
   return '$' + Number(valor).toLocaleString('es-CL');
 }
 
-const LIMITE_HISTORIAL = 5;
+// Botones "Ver más" / "Cargar 12 más" / "Ver menos" (paginación por cursor: cada página se lee una sola vez)
+function ControlesHistorial({ paginacion }) {
+  const { items, expandido, hayMas, mostrarVerMas, cargandoMas, verMas, cargarMas, verMenos } = paginacion;
 
-function BotonVerTodos({ total, verTodos, onToggle }) {
-  if (total <= LIMITE_HISTORIAL) return null;
+  if (!expandido) {
+    if (!mostrarVerMas) return null;
+    return (
+      <button type="button" className="gp-hist-more" onClick={verMas}>Ver más</button>
+    );
+  }
+
   return (
-    <button type="button" className="gp-hist-more" onClick={onToggle}>
-      {verTodos ? 'Ver menos' : 'Ver todos'}
-    </button>
+    <>
+      {hayMas && (
+        <button type="button" className="gp-hist-more" onClick={cargarMas} disabled={cargandoMas}>
+          {cargandoMas ? 'Cargando...' : `Cargar ${TAMANO_PAGINA_HISTORIAL} más`}
+        </button>
+      )}
+      {items.length > VISTA_PREVIA_HISTORIAL && (
+        <button type="button" className="gp-hist-more" onClick={verMenos}>Ver menos</button>
+      )}
+    </>
   );
 }
 
-function ListaMovimientos({ producto, historial, cargando, verTodos, onToggleVerTodos }) {
+function ListaMovimientos({ producto, paginacion }) {
   const [expandidoId, setExpandidoId] = useState(null);
-  const visibles = verTodos ? historial : historial.slice(0, LIMITE_HISTORIAL);
+  const { items: historial, visibles, cargando } = paginacion;
   const etiqueta = etiquetaUnidadIngreso(producto.unidad);
 
   return (
@@ -577,9 +590,7 @@ function ListaMovimientos({ producto, historial, cargando, verTodos, onToggleVer
         );
       })}
 
-      {!cargando && (
-        <BotonVerTodos total={historial.length} verTodos={verTodos} onToggle={onToggleVerTodos} />
-      )}
+      {!cargando && <ControlesHistorial paginacion={paginacion} />}
     </>
   );
 }
@@ -599,9 +610,9 @@ function formatValorModificacion(campo, valor, producto) {
   return String(valor ?? '—');
 }
 
-function ListaModificaciones({ producto, modificaciones, cargando, verTodos, onToggleVerTodos }) {
+function ListaModificaciones({ producto, paginacion }) {
   const [expandidoId, setExpandidoId] = useState(null);
-  const visibles = verTodos ? modificaciones : modificaciones.slice(0, LIMITE_HISTORIAL);
+  const { items: modificaciones, visibles, cargando } = paginacion;
   const etiqueta = etiquetaUnidadIngreso(producto.unidad);
 
   return (
@@ -652,9 +663,7 @@ function ListaModificaciones({ producto, modificaciones, cargando, verTodos, onT
         );
       })}
 
-      {!cargando && (
-        <BotonVerTodos total={modificaciones.length} verTodos={verTodos} onToggle={onToggleVerTodos} />
-      )}
+      {!cargando && <ControlesHistorial paginacion={paginacion} />}
     </>
   );
 }
@@ -662,45 +671,13 @@ function ListaModificaciones({ producto, modificaciones, cargando, verTodos, onT
 // ─── Historial con switch: movimientos | modificaciones ───
 function HistorialProducto({ local, producto }) {
   const [vista, setVista] = useState('movimientos');
-
-  const [movimientos, setMovimientos] = useState([]);
-  const [cargandoMov, setCargandoMov] = useState(true);
-  const [cargarTodosMov, setCargarTodosMov] = useState(false);
-  const [expandidoMov, setExpandidoMov] = useState(false);
-
-  useEffect(() => {
-    const unsubscribe = suscribirHistorialProductoLocal(
-      local, producto.id,
-      (lista) => { setMovimientos(lista); setCargandoMov(false); },
-      { limite: cargarTodosMov ? null : LIMITE_HISTORIAL + 1 },
-    );
-    return () => unsubscribe?.();
-  }, [local, producto.id, cargarTodosMov]);
-
   const [modVisitada, setModVisitada] = useState(false);
-  const [modificaciones, setModificaciones] = useState([]);
-  const [cargandoMod, setCargandoMod] = useState(true);
-  const [cargarTodasMod, setCargarTodasMod] = useState(false);
-  const [expandidoMod, setExpandidoMod] = useState(false);
 
-  useEffect(() => {
-    if (!modVisitada) return undefined;
-    const unsubscribe = suscribirModificacionesProducto(
-      local, producto.id,
-      (lista) => { setModificaciones(lista); setCargandoMod(false); },
-      { limite: cargarTodasMod ? null : LIMITE_HISTORIAL + 1 },
-    );
-    return () => unsubscribe?.();
-  }, [local, producto.id, modVisitada, cargarTodasMod]);
+  // Movimientos: en vivo solo los 5 más recientes; el resto se pide de a 12 al pulsar "Ver más".
+  const movimientos = useHistorialPaginado('movimientos', local, producto.id);
+  // Modificaciones: no se lee nada hasta abrir la pestaña.
+  const modificaciones = useHistorialPaginado('modificaciones', local, producto.id, modVisitada);
 
-  function alternarVerTodosMov() {
-    setCargarTodosMov(true);
-    setExpandidoMov((v) => !v);
-  }
-  function alternarVerTodasMod() {
-    setCargarTodasMod(true);
-    setExpandidoMod((v) => !v);
-  }
   function abrirModificaciones() {
     setModVisitada(true);
     setVista('modificaciones');
@@ -728,15 +705,9 @@ function HistorialProducto({ local, producto }) {
       </div>
 
       {vista === 'movimientos' ? (
-        <ListaMovimientos
-          producto={producto} historial={movimientos} cargando={cargandoMov}
-          verTodos={expandidoMov} onToggleVerTodos={alternarVerTodosMov}
-        />
+        <ListaMovimientos producto={producto} paginacion={movimientos} />
       ) : (
-        <ListaModificaciones
-          producto={producto} modificaciones={modificaciones} cargando={cargandoMod}
-          verTodos={expandidoMod} onToggleVerTodos={alternarVerTodasMod}
-        />
+        <ListaModificaciones producto={producto} paginacion={modificaciones} />
       )}
     </div>
   );

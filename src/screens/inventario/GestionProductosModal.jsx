@@ -140,6 +140,7 @@ export default function GestionProductosModal({
 
   const [proveedoresLocal, setProveedoresLocal] = useState([]);
   const [ultimoProveedorPorProducto, setUltimoProveedorPorProducto] = useState(() => new Map());
+  const [ultimoProveedorCargado, setUltimoProveedorCargado] = useState(false);
 
   const [transCantidad, setTransCantidad] = useState('');
   const [transLocal, setTransLocal] = useState('');
@@ -170,11 +171,18 @@ export default function GestionProductosModal({
     return () => unsubscribe?.();
   }, [local]);
 
+  // El último proveedor solo sirve para el filtro por proveedor: se lee únicamente cuando ese filtro está activo
+  const usaFiltroProveedor = Boolean(filtroProveedor);
   useEffect(() => {
     setUltimoProveedorPorProducto(new Map());
-    const unsubscribe = suscribirUltimoProveedorPorProducto(local, setUltimoProveedorPorProducto);
+    setUltimoProveedorCargado(false);
+    if (!usaFiltroProveedor) return undefined;
+    const unsubscribe = suscribirUltimoProveedorPorProducto(local, (mapa) => {
+      setUltimoProveedorPorProducto(mapa);
+      setUltimoProveedorCargado(true);
+    });
     return () => unsubscribe?.();
-  }, [local]);
+  }, [local, usaFiltroProveedor]);
 
   useEffect(() => {
     setCargandoProductos(true);
@@ -292,8 +300,9 @@ export default function GestionProductosModal({
       p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
       p.codigo.includes(busqueda);
     const matchCategoria = !filtroCategoria || p.categoria === filtroCategoria;
-    const matchProveedor = !filtroProveedor
-      || (filtroProveedor === SIN_PROVEEDOR ? !p.idUltimoProveedor : p.idUltimoProveedor === filtroProveedor);
+    // Mientras llega el último proveedor no se muestra nada, para no enseñar resultados incorrectos
+    const matchProveedor = !filtroProveedor || (ultimoProveedorCargado
+      && (filtroProveedor === SIN_PROVEEDOR ? !p.idUltimoProveedor : p.idUltimoProveedor === filtroProveedor));
     const matchEstado = !filtroEstado
       || (filtroEstado === ESTADO_SIN_STOCK ? Number(p.stock) <= 0 : p.activo === false);
     return matchBusqueda && matchCategoria && matchProveedor && matchEstado;
@@ -610,7 +619,7 @@ export default function GestionProductosModal({
           <div>
             <p className="gp-topbar-title">Gestión de productos</p>
             <p className="gp-topbar-sub">
-              {cargandoProductos
+              {cargandoProductos || (usaFiltroProveedor && !ultimoProveedorCargado)
                 ? 'Cargando productos...'
                 : `${productosFiltrados.length} productos${localLabel ? ` · ${localLabel}` : ''}`}
             </p>

@@ -5,6 +5,7 @@ import {
 import { db } from '../firebase';
 import { ProductoModel } from '../models/ProductoModel';
 import { subirImagen, eliminarImagen, exigirImagenValida } from './ImagenControl';
+import { suscribirCompartido } from './SuscripcionesCompartidas';
 
 // ─── Constantes ───
 const COLECCION = 'productos';
@@ -162,13 +163,15 @@ export async function obtenerProductosGlobales() {
 }
 
 // ─── Suscripción en vivo a todos los productos globales ───
+// La escucha es compartida y sigue abierta un rato tras cerrar la pantalla (ver SuscripcionesCompartidas):
+// quien la pida después recibe el catálogo al instante y solo llegan los documentos que cambiaron.
 export function suscribirProductosGlobales(callback) {
-  const q = query(collection(db, COLECCION));
-  const unsubscribe = onSnapshot(q, (snap) => {
-    const productos = snap.docs.map((d) => ProductoModel.fromFirebase(d.id, d.data()));
-    callback(productos);
-  });
-  return unsubscribe;
+  return suscribirCompartido('productosGlobales', (emitir) => {
+    const q = query(collection(db, COLECCION));
+    return onSnapshot(q, (snap) => {
+      emitir(snap.docs.map((d) => ProductoModel.fromFirebase(d.id, d.data())));
+    });
+  }, callback);
 }
 
 // ─── Migración única: contenido por unidad de los locales → producto global ───

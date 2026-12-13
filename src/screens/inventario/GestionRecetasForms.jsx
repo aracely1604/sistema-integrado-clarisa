@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { productosDisponiblesParaIngrediente, calcularProduccionEstimada } from '../../models/RecetaLocalModel';
-import { suscribirModificacionesReceta, leerStockBase } from '../../controllers/HistorialRecetaControl';
+import { leerStockBase } from '../../controllers/HistorialRecetaControl';
+import useScrollInfinito from '../../components/useScrollInfinito';
+import useHistorialPaginado, { VISTA_PREVIA_HISTORIAL, TAMANO_PAGINA_HISTORIAL } from './useHistorialPaginado';
 import { formatStock } from './gestionProductosData';
 import {
   contenidoDeProducto, unidadDeContenido, stockEnBaseReceta, formatearCantidadBase,
@@ -92,6 +94,30 @@ export function DropdownPicker({ label, titulo, valor, opciones, onSeleccionar, 
 }
 
 // ─── Selector de receta global ───
+// Se muestran 12 y, al seguir bajando, se cargan otros 12
+function ListaRecetasGlobales({ recetas, busqueda, onSeleccionar }) {
+  const { cantidad, hayMas, sentinelRef } = useScrollInfinito(recetas.length, 12, [busqueda]);
+
+  return (
+    <div className="rec-list" style={{ padding: 0, margin: '0 -16px' }}>
+      {recetas.slice(0, cantidad).map((receta) => (
+        <button key={receta.id} className="rec-card" onClick={() => onSeleccionar(receta)}>
+          <div className="rec-card-icon">🍽️</div>
+          <div className="rec-card-info">
+            <div className="rec-card-nombre">{receta.nombre}</div>
+            <div className="rec-card-sub">{receta.ingredientes.length} ingredientes</div>
+          </div>
+        </button>
+      ))}
+      {hayMas && (
+        <div ref={sentinelRef} style={{ padding: 12, textAlign: 'center', fontSize: 12, opacity: 0.6 }}>
+          Cargando más…
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SelectorRecetaGlobal({ visible, isDesktop, recetas, busqueda, setBusqueda, onSeleccionar, onCerrar }) {
   if (!visible) return null;
 
@@ -115,17 +141,7 @@ export function SelectorRecetaGlobal({ visible, isDesktop, recetas, busqueda, se
         {filtradas.length === 0 ? (
           <p className="rec-form-help">No hay productos elaborados globales disponibles para asignar.</p>
         ) : (
-          <div className="rec-list" style={{ padding: 0, margin: '0 -16px' }}>
-            {filtradas.map((receta) => (
-              <button key={receta.id} className="rec-card" onClick={() => onSeleccionar(receta)}>
-                <div className="rec-card-icon">🍽️</div>
-                <div className="rec-card-info">
-                  <div className="rec-card-nombre">{receta.nombre}</div>
-                  <div className="rec-card-sub">{receta.ingredientes.length} ingredientes</div>
-                </div>
-              </button>
-            ))}
-          </div>
+          <ListaRecetasGlobales recetas={filtradas} busqueda={busqueda} onSeleccionar={onSeleccionar} />
         )}
         <div style={{ height: 8 }} />
       </div>
@@ -455,7 +471,28 @@ function ConfirmarCambios({ titulo, sub, filas, error, guardando, onCancelar, on
 }
 
 // ─── Historial de modificaciones ───
-const LIMITE_HISTORIAL = 5;
+// Botones "Ver más" / "Cargar 12 más" / "Ver menos" (paginación por cursor: cada página se lee una sola vez)
+function ControlesHistorialReceta({ paginacion }) {
+  const { items, expandido, hayMas, mostrarVerMas, cargandoMas, verMas, cargarMas, verMenos } = paginacion;
+
+  if (!expandido) {
+    if (!mostrarVerMas) return null;
+    return <button type="button" className="rec-hist-more" onClick={verMas}>Ver más</button>;
+  }
+
+  return (
+    <>
+      {hayMas && (
+        <button type="button" className="rec-hist-more" onClick={cargarMas} disabled={cargandoMas}>
+          {cargandoMas ? 'Cargando...' : `Cargar ${TAMANO_PAGINA_HISTORIAL} más`}
+        </button>
+      )}
+      {items.length > VISTA_PREVIA_HISTORIAL && (
+        <button type="button" className="rec-hist-more" onClick={verMenos}>Ver menos</button>
+      )}
+    </>
+  );
+}
 
 function DetalleRow({ k, v }) {
   return (
@@ -478,22 +515,10 @@ function formatStockCambio(stock, unidad) {
 }
 
 function HistorialReceta({ local, receta }) {
-  const [modificaciones, setModificaciones] = useState([]);
-  const [cargando, setCargando] = useState(true);
-  const [cargarTodas, setCargarTodas] = useState(false);
-  const [verTodas, setVerTodas] = useState(false);
+  // En vivo solo las 5 más recientes; el resto se pide de a 12 al pulsar "Ver más"
+  const paginacion = useHistorialPaginado('modificacionesReceta', local, receta.id);
+  const { items: modificaciones, visibles, cargando } = paginacion;
   const [expandidoId, setExpandidoId] = useState(null);
-
-  useEffect(() => {
-    const unsubscribe = suscribirModificacionesReceta(
-      local, receta.id,
-      (lista) => { setModificaciones(lista); setCargando(false); },
-      { limite: cargarTodas ? null : LIMITE_HISTORIAL + 1 },
-    );
-    return () => unsubscribe?.();
-  }, [local, receta.id, cargarTodas]);
-
-  const visibles = verTodas ? modificaciones : modificaciones.slice(0, LIMITE_HISTORIAL);
 
   return (
     <div className="rec-info-block">
@@ -554,15 +579,7 @@ function HistorialReceta({ local, receta }) {
         );
       })}
 
-      {!cargando && modificaciones.length > LIMITE_HISTORIAL && (
-        <button
-          type="button"
-          className="rec-hist-more"
-          onClick={() => { setCargarTodas(true); setVerTodas((v) => !v); }}
-        >
-          {verTodas ? 'Ver menos' : 'Ver todos'}
-        </button>
-      )}
+      {!cargando && <ControlesHistorialReceta paginacion={paginacion} />}
     </div>
   );
 }

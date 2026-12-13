@@ -1,7 +1,9 @@
 import { initializeApp } from "firebase/app";
 import { getAnalytics } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import {
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+} from "firebase/firestore";
 import { getStorage } from "firebase/storage";            // 1) importar
 
 const firebaseConfig = {
@@ -18,7 +20,17 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const analytics = getAnalytics(app);
 const auth = getAuth(app);
-const db = getFirestore(app);
+
+// Caché persistente (IndexedDB): al reabrir la app los datos salen del disco y Firestore solo cobra
+// lo que cambió (dentro de la ventana de ~30 min de la escucha). Se comparte entre pestañas.
+let db;
+try {
+  db = initializeFirestore(app, {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  });
+} catch {
+  db = getFirestore(app); // ya estaba inicializado (recarga en caliente)
+}
 const storage = getStorage(app);                           // 2) crear
 
 export { app, analytics, auth, db, storage, firebaseConfig }; // 3) exportar

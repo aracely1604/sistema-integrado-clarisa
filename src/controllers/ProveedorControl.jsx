@@ -9,6 +9,7 @@ import {
 import {
   proveedoresColRef, proveedorAsignadoDocRef, proveedorGlobalDocRef, proveedorGlobalColRef,
 } from '../models/LocalModel';
+import { suscribirCompartido, leerCompartido } from './SuscripcionesCompartidas';
 
 // ─── Errores ───
 class ProveedorInvalidoError extends Error {
@@ -16,6 +17,45 @@ class ProveedorInvalidoError extends Error {
     super('Datos de proveedor inválidos');
     this.errores = errores;
   }
+}
+
+// ─── Escuchas compartidas ───
+// Cada colección se escucha UNA sola vez y se reparte entre todos los consumidores; sigue abierta un
+// rato tras cerrar la pantalla (ver SuscripcionesCompartidas). Así, abrir otro modal no vuelve a leer
+// todos los proveedores.
+function mapaDeDocs(snap) {
+  const mapa = new Map();
+  snap.forEach((docSnap) => mapa.set(docSnap.id, docSnap.data()));
+  return mapa;
+}
+
+// Map<idProveedor, datos> de todos los proveedores globales
+function suscribirMapaProveedoresGlobales(callback) {
+  return suscribirCompartido('proveedoresGlobales', (emitir) => (
+    onSnapshot(proveedorGlobalColRef(), (snap) => emitir(mapaDeDocs(snap)))
+  ), callback);
+}
+
+// Map<idProveedor, asignación> de un local
+function suscribirMapaAsignacionesLocal(local, callback) {
+  return suscribirCompartido(`asignacionesLocal:${local}`, (emitir) => (
+    onSnapshot(proveedoresColRef(local), (snap) => emitir(mapaDeDocs(snap)))
+  ), callback);
+}
+
+// Map<local, Map<idProveedor, asignación>> de todos los locales
+function suscribirMapaAsignacionesTodas(callback) {
+  return suscribirCompartido('asignacionesTodas', (emitir) => (
+    onSnapshot(collectionGroup(db, 'proveedores'), (snap) => {
+      const porLocal = new Map();
+      snap.forEach((docSnap) => {
+        const local = docSnap.ref.parent.parent.id;
+        if (!porLocal.has(local)) porLocal.set(local, new Map());
+        porLocal.get(local).set(docSnap.id, docSnap.data());
+      });
+      emitir(porLocal);
+    })
+  ), callback);
 }
 
 // ─── Proveedores globales ───
@@ -50,28 +90,38 @@ export async function actualizarProveedorGlobal(id, { nombre, telefono }) {
 }
 
 export async function obtenerProveedoresGlobales() {
+  // Si el catálogo ya se está escuchando en vivo se usa esa copia (0 lecturas)
+  const compartido = leerCompartido('proveedoresGlobales');
+  if (compartido) return [...compartido.valor].map(([id, datos]) => ({ id, ...datos }));
+
   const snap = await getDocs(proveedorGlobalColRef());
   return snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
 }
 
+async function obtenerIdsAsignadosLocal(local) {
+  const compartido = leerCompartido(`asignacionesLocal:${local}`);
+  if (compartido) return [...compartido.valor.keys()];
+
+  const snap = await getDocs(proveedoresColRef(local));
+  return snap.docs.map(d => d.id);
+}
+
 export function suscribirProveedoresGlobales(callback) {
-  return onSnapshot(proveedorGlobalColRef(), (snap) => {
-    callback(snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })));
+  return suscribirMapaProveedoresGlobales((mapa) => {
+    callback([...mapa].map(([id, datos]) => ({ id, ...datos })));
   });
 }
 
 // ─── Proveedores disponibles por local ───
 export async function obtenerProveedoresGlobalesDisponibles(local) {
-  const [globalSnap, asignSnap] = await Promise.all([
-    getDocs(proveedorGlobalColRef()),
-    getDocs(proveedoresColRef(local)),
+  const [globales, idsAsignados] = await Promise.all([
+    obtenerProveedoresGlobales(),
+    obtenerIdsAsignadosLocal(local),
   ]);
-  if (globalSnap.empty) return [];
+  if (globales.length === 0) return [];
 
-  const yaAsignados = new Set(asignSnap.docs.map(d => d.id));
-  return globalSnap.docs
-    .filter(docSnap => !yaAsignados.has(docSnap.id))
-    .map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
+  const yaAsignados = new Set(idsAsignados);
+  return globales.filter(proveedor => !yaAsignados.has(proveedor.id));
 }
 
 // ─── Asignación a locales ───
@@ -118,22 +168,18 @@ export function suscribirProveedoresPorLocal(local, callback) {
 
   const recalcular = () => {
     if (ultimasAsignaciones === null || ultimosProveedores === null) return;
-    const lista = Object.entries(ultimasAsignaciones).map(([id, asignacion]) =>
-      ProveedorModel.fromFirebase(local, id, ultimosProveedores[id] ?? {}, asignacion)
+    const lista = [...ultimasAsignaciones].map(([id, asignacion]) =>
+      ProveedorModel.fromFirebase(local, id, ultimosProveedores.get(id) ?? {}, asignacion)
     );
     callback(lista);
   };
 
-  const unsubAsign = onSnapshot(proveedoresColRef(local), (snap) => {
-    const mapa = {};
-    snap.forEach(docSnap => { mapa[docSnap.id] = docSnap.data(); });
+  const unsubAsign = suscribirMapaAsignacionesLocal(local, (mapa) => {
     ultimasAsignaciones = mapa;
     recalcular();
   });
 
-  const unsubProv = onSnapshot(proveedorGlobalColRef(), (snap) => {
-    const mapa = {};
-    snap.forEach(docSnap => { mapa[docSnap.id] = docSnap.data(); });
+  const unsubProv = suscribirMapaProveedoresGlobales((mapa) => {
     ultimosProveedores = mapa;
     recalcular();
   });
@@ -152,28 +198,20 @@ export function suscribirProveedores(callback) {
   const recalcular = () => {
     if (ultimasAsignaciones === null || ultimosProveedores === null) return;
     const lista = [];
-    Object.entries(ultimasAsignaciones).forEach(([local, asignaciones]) => {
-      Object.entries(asignaciones).forEach(([id, asignacion]) => {
-        lista.push(ProveedorModel.fromFirebase(local, id, ultimosProveedores[id] ?? {}, asignacion));
+    ultimasAsignaciones.forEach((asignaciones, local) => {
+      asignaciones.forEach((asignacion, id) => {
+        lista.push(ProveedorModel.fromFirebase(local, id, ultimosProveedores.get(id) ?? {}, asignacion));
       });
     });
     callback(lista);
   };
 
-  const unsubAsign = onSnapshot(collectionGroup(db, 'proveedores'), (snap) => {
-    const porLocal = {};
-    snap.forEach(docSnap => {
-      const local = docSnap.ref.parent.parent.id;
-      if (!porLocal[local]) porLocal[local] = {};
-      porLocal[local][docSnap.id] = docSnap.data();
-    });
-    ultimasAsignaciones = porLocal;
+  const unsubAsign = suscribirMapaAsignacionesTodas((mapa) => {
+    ultimasAsignaciones = mapa;
     recalcular();
   });
 
-  const unsubProv = onSnapshot(proveedorGlobalColRef(), (snap) => {
-    const mapa = {};
-    snap.forEach(docSnap => { mapa[docSnap.id] = docSnap.data(); });
+  const unsubProv = suscribirMapaProveedoresGlobales((mapa) => {
     ultimosProveedores = mapa;
     recalcular();
   });
