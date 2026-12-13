@@ -4,7 +4,6 @@ import Reloj from './Reloj';
 import { cerrarSesion } from '../models/authModel';
 import { obtenerProductosLocal } from '../models/productModel';
 import MonitorPedidosWeb from './MonitorPedidosWeb';
-import CashierInventoryButton from '../components/CashierInventoryButton';
 
 import { useAuth } from '../controllers/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -14,6 +13,7 @@ function ComidaRapida({ notify }) {
   const { usuario: sesion } = useAuth();
   
   const [mostrarMonitor, setMostrarMonitor] = useState(false);
+  const [modoHistorial, setModoHistorial] = useState(false);
 
   if (!sesion) {
     setTimeout(() => navigate('login'), 0);
@@ -32,8 +32,8 @@ function ComidaRapida({ notify }) {
           <Reloj />
         </div>
         <div className="admin-actions" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          <CashierInventoryButton />
-          <button data-tour="caja-pedidos-online" className="btn btn-primary" onClick={() => setMostrarMonitor(true)}>Ver Pedidos Online</button>
+          <button data-tour="caja-pedidos-online" className="btn btn-primary" onClick={() => { setModoHistorial(false); setMostrarMonitor(true); }}>Ver Pedidos Online</button>
+          <button className="btn btn-secondary" onClick={() => { setModoHistorial(true); setMostrarMonitor(true); }}>Historial de pedidos</button>
 
           <button className="btn btn-secondary" onClick={() => navigate('/admin')}>Volver a administración</button>
 
@@ -46,7 +46,7 @@ function ComidaRapida({ notify }) {
       {mostrarMonitor && (
           <div className="modal-backdrop online-monitor-backdrop">
             <div className="modal-card online-monitor-modal">
-              <MonitorPedidosWeb setMostrarMonitor={setMostrarMonitor} notify={notify} />
+              <MonitorPedidosWeb setMostrarMonitor={setMostrarMonitor} notify={notify} modoHistorialInicial={modoHistorial} />
             </div>
           </div>
       )}

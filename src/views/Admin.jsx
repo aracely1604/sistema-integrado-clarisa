@@ -241,32 +241,50 @@ const obtenerNombreUsuarioVenta = (venta, usuariosPorCorreo) => {
 
 function Barras({ datos, campos }) {
   const maximo = Math.max(1, ...datos.flatMap((dato) => campos.map((campo) => dato[campo.id] || 0)));
+  const intervaloBase = maximo <= 10000 ? 1000 : 10000;
+  const intervalo = intervaloBase * Math.max(1, Math.ceil(maximo / (intervaloBase * 10)));
+  const topeEscala = Math.ceil(maximo / intervalo) * intervalo;
+  const marcasEscala = [];
+  for (let valor = topeEscala; valor >= 0; valor -= intervalo) marcasEscala.push(valor);
 
   if (datos.length === 0) {
     return <p className="muted chart-empty">Aún no hay ventas registradas para mostrar.</p>;
   }
 
   return (
-    <div className="bar-chart">
-      {datos.map((dato) => (
-        <div className="bar-group" key={dato.clave}>
-          <div className="bar-stack">
-            {campos.map((campo) => {
-              const valor = dato[campo.id] || 0;
-              const alto = Math.max(8, Math.round((valor / maximo) * 140));
-              return (
-                <span
-                  className={`bar-fill ${campo.className}`}
-                  style={{ height: `${alto}px` }}
-                  title={`${campo.nombre}: $${valor.toLocaleString('es-CL')}`}
-                  key={campo.id}
-                />
-              );
-            })}
-          </div>
-          <small>{dato.etiqueta}</small>
+    <div className="chart-plot">
+      <small className="chart-axis-note">Montos en miles de pesos chilenos</small>
+      <div className="chart-axis-money" aria-label={`Escala vertical en miles de pesos; intervalo de ${intervalo / 1000} mil pesos`}>
+        {marcasEscala.map((valor) => <span key={valor}>{valor === 0 ? '$0' : `$${(valor / 1000).toLocaleString('es-CL')} mil`}</span>)}
+      </div>
+      <div className="bar-chart">
+        <div className="chart-gridlines" aria-hidden="true">
+          {marcasEscala.map((valor) => <span key={valor} />)}
         </div>
-      ))}
+        {datos.map((dato) => {
+          const totalGrupo = campos.reduce((suma, campo) => suma + Number(dato[campo.id] || 0), 0);
+          const maximoGrupo = Math.max(0, ...campos.map((campo) => Number(dato[campo.id] || 0)));
+          const altoMaximo = Math.round((maximoGrupo / topeEscala) * 140);
+          return <div className="bar-group" key={dato.clave}>
+            <div className="bar-stack">
+              {totalGrupo > 0 && <strong className="bar-group-value" style={{ bottom: `${altoMaximo + 5}px` }}>${totalGrupo.toLocaleString('es-CL')}</strong>}
+              {campos.map((campo) => {
+                const valor = Number(dato[campo.id] || 0);
+                const alto = Math.max(8, Math.round((valor / topeEscala) * 140));
+                return (
+                  <span
+                    className={`bar-fill ${campo.className}`}
+                    style={{ height: `${alto}px` }}
+                    title={`${campo.nombre}: $${valor.toLocaleString('es-CL')}`}
+                    key={campo.id}
+                  />
+                );
+              })}
+            </div>
+            <small>{dato.etiqueta}</small>
+          </div>
+        })}
+      </div>
     </div>
   );
 }
@@ -495,13 +513,13 @@ function Admin({ notify = () => {} }) {
       ? localesVisibles.map((local) => ({
           id: local.id,
           nombre: local.nombre,
-          className: `bar-${local.id}`,
+          className: local.id === 'comidaRapida' ? 'bar-comida_rapida' : `bar-${local.id}`,
         }))
       : [
           {
             id: localActivo,
             nombre: nombreLocalActivo,
-            className: `bar-${localActivo}`,
+            className: localActivo === 'comidaRapida' ? 'bar-comida_rapida' : `bar-${localActivo}`,
           },
         ];
   const camposMetodosActivos =
@@ -925,25 +943,25 @@ function Admin({ notify = () => {} }) {
           </div>
 
           <div className="action-grid">
-            {localesVisibles.some((local) => local.id === 'almacen') && <button className="module-card module-green" onClick={() => navigate('/almacen', { state: { volverA: '/admin' } })}>
+            {localesVisibles.some((local) => local.id === 'almacen') && <button className="module-card local-card-almacen" onClick={() => navigate('/almacen', { state: { volverA: '/admin' } })}>
               <span className="module-icon">Almacén</span>
               <strong>Punto de venta</strong>
               <small>Ingresar al punto de venta del almacén.</small>
             </button>}
 
-            {localesVisibles.some((local) => local.id === 'cafeteria') && <button className="module-card module-blue" onClick={() => navigate('/cafeteria', { state: { volverA: '/admin' } })}>
+            {localesVisibles.some((local) => local.id === 'cafeteria') && <button className="module-card local-card-cafeteria" onClick={() => navigate('/cafeteria', { state: { volverA: '/admin' } })}>
               <span className="module-icon">Cafetería</span>
               <strong>Punto de venta</strong>
               <small>Ingresar al punto de venta de cafetería.</small>
             </button>}
 
-            {localesVisibles.some((local) => local.id === 'comidaRapida') && <button className="module-card module-orange" onClick={() => navigate('/comidaRapida', { state: { volverA: '/admin' } })}>
+            {localesVisibles.some((local) => local.id === 'comidaRapida') && <button className="module-card local-card-comida-rapida" onClick={() => navigate('/comidaRapida', { state: { volverA: '/admin' } })}>
               <span className="module-icon">Comida</span>
               <strong>Punto de venta</strong>
               <small>Ingresar al punto de venta de comida rápida.</small>
             </button>}
 
-            <button className="module-card module-blue" onClick={() => navigate('/delivery')}>
+            <button className="module-card local-card-delivery" onClick={() => navigate('/delivery')}>
               <span className="module-icon">Delivery</span>
               <strong>Pedidos online</strong>
               <small>Ver los pedidos disponibles para reparto.</small>

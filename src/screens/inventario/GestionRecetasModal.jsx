@@ -2,10 +2,11 @@ import { useState, useEffect } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../controllers/AuthContext';
 import SessionWarningBanner from '../../controllers/SessionWarningBanner';
+import useScrollInfinito from '../../components/useScrollInfinito';
 import AvisoCentral, { useAviso } from '../../components/AvisoCentral';
 import { FormAsignacionReceta, SelectorRecetaGlobal, DetalleContenido, DetalleModal } from './GestionRecetasForms';
 import {
-  obtenerRecetasConEstadoLocal, suscribirProductosLocalEnriquecidos,
+  suscribirRecetasConEstadoLocal, suscribirProductosLocalEnriquecidos,
   guardarAsignacionReceta, toggleActivoRecetaLocal,
 } from '../../controllers/RecetaLocalControl';
 import { guardarCambiosAsignacionReceta } from '../../controllers/HistorialRecetaControl';
@@ -120,18 +121,15 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  // En vivo y compartido: reabrir el modal no vuelve a leer todas las recetas
   useEffect(() => {
-    let cancelado = false;
     setCargando(true);
-    obtenerRecetasConEstadoLocal(local)
-      .then((conEstado) => {
-        if (!cancelado) setRecetasConEstado(conEstado);
-      })
-      .catch(() => {
-        if (!cancelado) setRecetasConEstado([]);
-      })
-      .finally(() => { if (!cancelado) setCargando(false); });
-    return () => { cancelado = true; };
+    const unsubscribe = suscribirRecetasConEstadoLocal(
+      local,
+      (conEstado) => { setRecetasConEstado(conEstado); setCargando(false); },
+      () => { setRecetasConEstado([]); setCargando(false); },
+    );
+    return () => unsubscribe?.();
   }, [local]);
 
   useEffect(() => {
@@ -246,6 +244,17 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
     item.receta.nombre.toLowerCase().includes(busqueda.toLowerCase())
   );
 
+  // Se muestran 12 tarjetas y, al seguir bajando, se cargan otras 12
+  const { cantidad: cantidadVisible, hayMas, sentinelRef } = useScrollInfinito(
+    recetasFiltradas.length, 12, [busqueda, vista],
+  );
+  const recetasVisibles = recetasFiltradas.slice(0, cantidadVisible);
+  const marcaCargaMas = hayMas && (
+    <div ref={sentinelRef} style={{ gridColumn: '1 / -1', padding: 12, textAlign: 'center', fontSize: 12, opacity: 0.6 }}>
+      Cargando más productos elaborados…
+    </div>
+  );
+
   // ─── Variables CSS de tema ───
   const themeVars = {
     '--rec-bg': colors.bg,
@@ -327,13 +336,14 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
           <div className={`rec-master-panel${recetaActual ? ' has-selection' : ''}`}>
             {vista === 'grid' ? (
               <div className="rec-grid">
-                {recetasFiltradas.map((item) => (
+                {recetasVisibles.map((item) => (
                   <TarjetaRecetaGrid key={item.receta.id} item={item} productosLocal={productosLocal} selected={recetaActual?.receta.id === item.receta.id} onClick={() => abrirDetalle(item)} />
                 ))}
+                {marcaCargaMas}
               </div>
             ) : (
               <div className="rec-list">
-                {recetasFiltradas.map((item) => (
+                {recetasVisibles.map((item) => (
                   <TarjetaReceta
                     key={item.receta.id}
                     item={item}
@@ -342,6 +352,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
                     onClick={() => abrirDetalle(item)}
                   />
                 ))}
+                {marcaCargaMas}
               </div>
             )}
             <div className="rec-fab-row">
@@ -375,15 +386,17 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           {vista === 'grid' ? (
             <div className="rec-grid">
-              {recetasFiltradas.map((item) => (
+              {recetasVisibles.map((item) => (
                 <TarjetaRecetaGrid key={item.receta.id} item={item} productosLocal={productosLocal} onClick={() => abrirDetalle(item)} />
               ))}
+              {marcaCargaMas}
             </div>
           ) : (
             <div className="rec-list">
-              {recetasFiltradas.map((item) => (
+              {recetasVisibles.map((item) => (
                 <TarjetaReceta key={item.receta.id} item={item} productosLocal={productosLocal} isSelected={false} onClick={() => abrirDetalle(item)} />
               ))}
+              {marcaCargaMas}
             </div>
           )}
           <div className="rec-fab-row">

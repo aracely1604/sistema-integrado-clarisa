@@ -1,7 +1,7 @@
 // ─── Controller: Receta Global ───
 import {
   collection, setDoc, getDocs, getDoc, doc,
-  updateDoc, deleteDoc, query,
+  updateDoc, deleteDoc, query, onSnapshot,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import {
@@ -10,14 +10,31 @@ import {
 } from '../models/RecetaModel';
 
 import { subirImagen, eliminarImagen, exigirImagenValida } from './ImagenControl';
+import { suscribirCompartido, leerCompartido } from './SuscripcionesCompartidas';
 
 // ─── Constantes ───
 const RECETAS_COLLECTION = 'recetas';
 
 // ─── Lectura ───
 export async function obtenerRecetasGlobales() {
+  // Si el catálogo ya se está escuchando en vivo se usa esa copia (0 lecturas)
+  const compartido = leerCompartido('recetasGlobales');
+  if (compartido) return compartido.valor;
+
   const snapshot = await getDocs(query(collection(db, RECETAS_COLLECTION)));
   return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
+}
+
+// ─── Escucha en vivo del catálogo (compartida) ───
+// Una sola escucha para todos; sigue abierta un rato tras cerrar la pantalla (ver SuscripcionesCompartidas).
+export function suscribirRecetasGlobales(callback, alError) {
+  return suscribirCompartido('recetasGlobales', (emitir, fallar) => (
+    onSnapshot(
+      query(collection(db, RECETAS_COLLECTION)),
+      (snap) => emitir(snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }))),
+      (error) => { console.error('[recetas] No se pudo leer el catálogo en vivo:', error); fallar(error); },
+    )
+  ), callback, undefined, alError);
 }
 
 export async function obtenerRecetaGlobalPorId(idReceta) {

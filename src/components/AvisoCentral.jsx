@@ -4,8 +4,7 @@ import { FiCheckCircle, FiAlertCircle, FiAlertTriangle, FiInfo } from 'react-ico
 import { C } from '../theme/tema';
 
 // ─── Aviso único del sistema ─────────────────────────────────────────────────
-// Reemplaza TODOS los avisos (éxito al crear / registrar / modificar / asignar, errores, avisos
-// automáticos): siempre es un cuadro centrado con un botón "Aceptar", en escritorio y en móvil.
+// Avisos centrados del sistema, con acciones según el tipo de aviso.
 const TIPOS = {
   exito: { Icono: FiCheckCircle,   color: C.exito,   titulo: 'Listo' },
   error: { Icono: FiAlertCircle,   color: C.peligro, titulo: 'No se pudo completar' },
@@ -13,13 +12,16 @@ const TIPOS = {
   info:  { Icono: FiInfo,          color: C.info,    titulo: 'Aviso' },
 };
 
-export default function AvisoCentral({ aviso, onAceptar }) {
+export default function AvisoCentral({ aviso, onAceptar, onCancelar = onAceptar }) {
   useEffect(() => {
     if (!aviso) return undefined;
-    const alTeclear = (e) => { if (e.key === 'Escape' || e.key === 'Enter') onAceptar?.(); };
+    const alTeclear = (e) => {
+      if (e.key === 'Escape') (aviso.esDecision ? onCancelar : onAceptar)?.();
+      if (e.key === 'Enter') onAceptar?.();
+    };
     window.addEventListener('keydown', alTeclear);
     return () => window.removeEventListener('keydown', alTeclear);
-  }, [aviso, onAceptar]);
+  }, [aviso, onAceptar, onCancelar]);
 
   if (!aviso) return null;
   const { Icono, color, titulo: tituloBase } = TIPOS[aviso.tipo] ?? TIPOS.exito;
@@ -58,18 +60,35 @@ export default function AvisoCentral({ aviso, onAceptar }) {
         <p style={{ margin: 0, fontSize: 'var(--texto-cuerpo-tam)', lineHeight: 1.45, color: C.textoSubtitulo }}>
           {aviso.texto}
         </p>
-        <button
-          type="button"
-          autoFocus
-          onClick={onAceptar}
-          style={{
-            width: '100%', marginTop: 20, padding: '13px 16px', fontSize: 14, fontWeight: 600,
-            borderRadius: 'var(--radio-boton)', cursor: 'pointer',
-            border: 'none', background: C.boton, color: C.botonTexto, boxShadow: 'var(--sombra-boton-primario)',
-          }}
-        >
-          Aceptar
-        </button>
+        <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+          {aviso.esDecision && (
+            <button
+              type="button"
+              onClick={onCancelar}
+              style={{
+                flex: 1, padding: '13px 16px', fontSize: 14, fontWeight: 700,
+                borderRadius: 'var(--radio-boton)', cursor: 'pointer',
+                border: 'none', background: C.peligro, color: C.textoInverso,
+              }}
+            >
+              Cancelar
+            </button>
+          )}
+          <button
+            type="button"
+            autoFocus={aviso.esDecision}
+            onClick={onAceptar}
+            style={{
+              flex: 1, padding: '13px 16px', fontSize: 14, fontWeight: 700,
+              borderRadius: 'var(--radio-boton)', cursor: 'pointer',
+              border: 'none', background: aviso.esDecision ? C.boton : C.peligro,
+              color: aviso.esDecision ? C.botonTexto : C.textoInverso,
+              ...(aviso.esDecision ? { boxShadow: 'var(--sombra-boton-primario)' } : {}),
+            }}
+          >
+            {aviso.esDecision ? 'Aceptar' : 'Cerrar'}
+          </button>
+        </div>
       </div>
     </div>,
     document.body,

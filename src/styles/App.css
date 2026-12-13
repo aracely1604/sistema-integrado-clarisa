@@ -270,7 +270,7 @@
 .pos-layout,
 .cash-panel,
 .profile-panel {
-  max-width: 1120px;
+  max-width: none;
   margin: 0 auto;
 }
 
@@ -285,7 +285,7 @@
 }
 
 .analytics-panel {
-  max-width: 1120px;
+  max-width: none;
   margin: 18px auto 0;
   padding: 22px;
   text-align: left;
@@ -296,7 +296,7 @@
 }
 
 .open-cash-panel {
-  max-width: 1120px;
+  max-width: none;
   margin: 18px auto 0;
   padding: 22px;
   text-align: left;
@@ -431,6 +431,7 @@
 }
 
 .bar-chart {
+  position: relative;
   min-height: 210px;
   display: grid;
   grid-auto-flow: column;
@@ -442,6 +443,8 @@
 }
 
 .bar-group {
+  position: relative;
+  z-index: 1;
   min-width: 54px;
   display: grid;
   justify-items: center;
@@ -449,6 +452,7 @@
 }
 
 .bar-stack {
+  position: relative;
   height: 150px;
   display: flex;
   align-items: end;
@@ -464,15 +468,15 @@
 }
 
 .bar-almacen {
-  background: #0f766e;
-}
-
-.bar-cafeteria {
   background: #2563eb;
 }
 
+.bar-cafeteria {
+  background: #795548;
+}
+
 .bar-comida_rapida {
-  background: #ea580c;
+  background: #dc2626;
 }
 
 .bar-total {
@@ -529,15 +533,15 @@
 }
 
 .legend-dot.bar-almacen {
-  color: #0f766e;
-}
-
-.legend-dot.bar-cafeteria {
   color: #2563eb;
 }
 
+.legend-dot.bar-cafeteria {
+  color: #795548;
+}
+
 .legend-dot.bar-comida_rapida {
-  color: #ea580c;
+  color: #dc2626;
 }
 
 .legend-dot.bar-pay-debito {
@@ -1111,6 +1115,26 @@ button.active {
   background: #2563eb;
   color: white;
 }
+
+/* Paneles de caja a ancho completo y colores propios de cada local. */
+.dashboard-page { width: 100%; }
+.dashboard-topbar { max-width: none; }
+.chart-plot { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: stretch; gap: 6px 10px; }
+.chart-axis-note { grid-column: 1 / -1; color: #475569; font-size: 12px; font-weight: 700; }
+.chart-axis-money { min-height: 210px; padding: 30px 0; display: flex; flex-direction: column; justify-content: space-between; color: #64748b; font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart-axis-money span { line-height: 1; }
+.chart-gridlines { position: absolute; z-index: 0; top: 30px; right: 0; bottom: 30px; left: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.chart-gridlines span { width: 100%; border-top: 1px solid #cbd5e1; }
+.bar-group-value { position: absolute; left: 50%; z-index: 2; color: #0f172a; font-size: 11px; line-height: 1; white-space: nowrap; transform: translateX(-50%); }
+.admin-local-panel .local-card-almacen { background: #eff6ff; border-color: #bfdbfe; }
+.admin-local-panel .local-card-almacen .module-icon { background: #2563eb; }
+.admin-local-panel .local-card-cafeteria { background: #f5eee9; border-color: #d7c3b8; }
+.admin-local-panel .local-card-cafeteria .module-icon { background: #795548; }
+.admin-local-panel .local-card-comida-rapida { background: #fef2f2; border-color: #fecaca; }
+.admin-local-panel .local-card-comida-rapida .module-icon { background: #dc2626; }
+.admin-local-panel .local-card-delivery { background: #ecfdf5; border-color: #a7f3d0; }
+.admin-local-panel .local-card-delivery .module-icon { background: #0f766e; }
+.online-order-unit-price { display: block; margin-top: 4px; color: #64748b; font-size: 12px; }
 .stat-card {
   background: white;
   border-radius: 12px;

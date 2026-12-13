@@ -8,6 +8,7 @@ import { productosColRef, modificacionesProductoColRef } from '../models/LocalMo
 import { LocalProductoModel } from '../models/LocalProductoModel';
 import { HistorialStockModel, TIPOS_MOVIMIENTO_STOCK } from '../models/HistorialStockModel';
 import { candidatoDeTransferencia } from './HistorialStockControl';
+import { suscribirCompartido } from './SuscripcionesCompartidas';
 
 // ─── Utilidades ───
 const HISTORIAL_STOCK_COLLECTION = 'historialStock';
@@ -319,13 +320,15 @@ export async function sincronizarProveedoresDeProducto(local, idProducto) {
 }
 
 // ─── Suscripción en vivo a todos los productos de un local ───
+// La escucha es compartida y sigue abierta un rato tras cerrar la pantalla (ver SuscripcionesCompartidas):
+// reabrir el modal no vuelve a leer todos los productos, solo llegan los que cambiaron.
 export function suscribirProductosLocal(local, callback) {
-  const q = query(productosColRef(local));
-  const unsubscribe = onSnapshot(q, (snap) => {
-    const productos = snap.docs.map((d) => conContenido(LocalProductoModel.fromFirebase(d.id, d.data()), d.data()));
-    callback(productos);
-  });
-  return unsubscribe;
+  return suscribirCompartido(`productosLocal:${local}`, (emitir) => {
+    const q = query(productosColRef(local));
+    return onSnapshot(q, (snap) => {
+      emitir(snap.docs.map((d) => conContenido(LocalProductoModel.fromFirebase(d.id, d.data()), d.data())));
+    });
+  }, callback);
 }
 
 // ─── Movimientos de stock (Reposición / Transferencia / Devolución) ───

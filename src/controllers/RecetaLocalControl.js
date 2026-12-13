@@ -1,9 +1,9 @@
 // ─── Controller: Asignación de recetas por local ───
 
-import { getDoc, getDocs, doc, setDoc, updateDoc, onSnapshot, collection } from 'firebase/firestore';
-import { db } from '../firebase';
+import { getDoc, getDocs, doc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { recetasColRef, productosColRef } from '../models/LocalModel';
-import { obtenerRecetasGlobales } from './RecetaControl';
+import { obtenerRecetasGlobales, suscribirRecetasGlobales } from './RecetaControl';
+import { suscribirCompartido } from './SuscripcionesCompartidas';
 import { obtenerProductosGlobales, suscribirProductosGlobales } from './ProductoControl';
 import { suscribirProductosLocal } from './LocalProductoControl';
 import { validarAsignacion, esAsignacionValida } from '../models/RecetaLocalModel';
@@ -98,7 +98,10 @@ export async function obtenerRecetasConEstadoLocal(local) {
 
 // ─── Lo mismo, pero EN VIVO ───
 
-export function suscribirRecetasConEstadoLocal(local, callback) {
+// Las dos lecturas (catálogo de recetas y asignaciones del local) son escuchas compartidas: reabrir el
+// modal dentro del plazo de gracia no vuelve a leerlas, solo llegan los documentos que cambiaron.
+// `alError` (opcional) se avisa si alguna de las dos escuchas falla.
+export function suscribirRecetasConEstadoLocal(local, callback, alError) {
   let globales = null;
   let asignaciones = null;
 
@@ -108,16 +111,19 @@ export function suscribirRecetasConEstadoLocal(local, callback) {
     callback(globales.map((receta) => ({ receta, asignacion: asignacionesPorId.get(receta.id) ?? null })));
   }
 
-  const alFallar = (err) => console.error('[recetas] No se pudo leer en vivo:', err);
+  const alFallar = (err) => {
+    console.error('[recetas] No se pudo leer en vivo:', err);
+    if (alError) alError(err);
+  };
 
-  const unsubGlobales = onSnapshot(collection(db, 'recetas'), (snap) => {
-    globales = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    emitir();
-  }, alFallar);
-  const unsubLocal = onSnapshot(recetasColRef(local), (snap) => {
-    asignaciones = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    emitir();
-  }, alFallar);
+  const unsubGlobales = suscribirRecetasGlobales((lista) => { globales = lista; emitir(); }, alFallar);
+  const unsubLocal = suscribirCompartido(`recetasAsignadas:${local}`, (emitirValor, fallar) => (
+    onSnapshot(
+      recetasColRef(local),
+      (snap) => emitirValor(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (error) => { console.error('[recetas] No se pudieron leer las asignaciones del local:', error); fallar(error); },
+    )
+  ), (lista) => { asignaciones = lista; emitir(); }, undefined, alFallar);
 
   return () => {
     unsubGlobales();

@@ -24,10 +24,11 @@ import { AuthProvider, useAuth } from './controllers/AuthContext';
 import SessionWarningBanner from './controllers/SessionWarningBanner';
 import { asegurarAdminInicial, crearToast } from './controllers/appController';
 import { localesDeUsuario, normalizarRol } from './models/authModel';
+import AvisoCentral from './components/AvisoCentral';
 
 import './styles/App.css';
 
-function AppRoutes({ notify }) {
+function AppRoutes({ notify, notifyInventario }) {
   const { usuario, cargando } = useAuth();
   const navigate = useNavigate();
   const rol = normalizarRol(usuario?.rol);
@@ -64,7 +65,7 @@ function AppRoutes({ notify }) {
         </>
       ) : (
         <>
-          <Route path="/alertas" element={<AlertasScreen notify={notify} />} />
+          <Route path="/alertas" element={<AlertasScreen notify={notifyInventario} />} />
 
           <Route path="/portal" element={<Portal navigate={navegarVista} notify={notify} />} />
           <Route path="/admin" element={['admin', 'supervisor'].includes(rol) ? <Admin notify={notify} /> : <Navigate to="/portal" replace />} />
@@ -84,11 +85,23 @@ function AppRoutes({ notify }) {
 
 function App() {
   const [toast, setToast] = useState(null);
+  const [aviso, setAviso] = useState(null);
 
-  const notify = (message, type = 'info') => {
+  const notifyInventario = (message, type = 'info') => {
     setToast(crearToast(message, type));
     window.clearTimeout(window.__toastTimer);
     window.__toastTimer = window.setTimeout(() => setToast(null), 8000);
+  };
+  const notify = (message, type = 'info', decision = null) => {
+    window.clearTimeout(window.__toastTimer);
+    setToast(null);
+    setAviso({
+      texto: message,
+      tipo: type === 'success' ? 'exito' : type,
+      esDecision: typeof decision?.onAceptar === 'function',
+      alAceptar: decision?.onAceptar,
+      alCancelar: decision?.onCancelar,
+    });
   };
 
   useEffect(() => {
@@ -100,8 +113,13 @@ function App() {
       <AuthProvider>
         <BrowserRouter>
           <div className="app-container">
-            <AppRoutes notify={notify} />
+            <AppRoutes notify={notify} notifyInventario={notifyInventario} />
             <SessionWarningBanner />
+            <AvisoCentral
+              aviso={aviso}
+              onAceptar={() => { aviso?.alAceptar?.(); setAviso(null); }}
+              onCancelar={() => { aviso?.alCancelar?.(); setAviso(null); }}
+            />
             {toast && (
               <div className={`toast toast-${toast.type}`} role="status">
                 <span className="toast-icon">

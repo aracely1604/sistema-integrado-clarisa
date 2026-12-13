@@ -41,7 +41,7 @@ const formatearFechaHora = (fecha) => {
 // Tour guiado del punto de venta (HU-50). Lo usan Almacén, Cafetería y Comida Rápida.
 // Los pasos cuyo elemento no exista en la pantalla activa se omiten automáticamente.
 const crearPasosTourCaja = (esComidaRapida) => [
-  { target: '.dashboard-topbar .admin-actions', content: 'Accesos de la parte superior: "Inventario" (para cajeros) abre el inventario, "Volver" regresa a la pantalla anterior, tu foto abre tu perfil y "Cerrar sesión" termina tu sesión.' },
+  { target: '.dashboard-topbar .admin-actions', content: 'Usa "Volver" para regresar a la pantalla anterior y "Cerrar sesión" para terminar tu sesión.' },
   { target: '[data-tour="caja-pedidos-online"]', content: 'Abre el monitor de pedidos online: puedes filtrarlos por estado y ver el detalle de cada uno.' },
   { target: '[data-tour="perfil"]', content: 'Tu perfil: toca tu foto para cambiarla y para editar tu correo y tu teléfono.' },
   { target: '[data-tour="caja-estado"]', content: 'Estado de tu caja. Para vender, primero ingresa el efectivo con el que empiezas el día y presiona "Abrir caja"; al terminar tu turno usa "Cerrar caja". Con la caja cerrada no se pueden agregar productos.' },
@@ -904,8 +904,8 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
             <h2 id="producto-nuevo-pregunta">Producto no encontrado</h2>
             <p>El código <strong>{codigoNuevoPendiente}</strong> no está registrado. ¿Quieres agregar este producto al inventario y al {destinoProductoNuevo === 'autoconsumo' ? 'autoconsumo' : 'carrito'}?</p>
             <div className="modal-actions">
-              <button type="button" className="btn btn-secondary" onClick={cancelarAltaProductoNuevo}>No, cancelar</button>
-              <button type="button" className="btn btn-primary" onClick={() => setMostrarFormularioProductoNuevo(true)}>Sí, agregar</button>
+              <button type="button" className="btn btn-danger" onClick={cancelarAltaProductoNuevo}>Cancelar</button>
+              <button type="button" className="btn btn-primary" onClick={() => setMostrarFormularioProductoNuevo(true)}>Aceptar</button>
             </div>
           </section>
         </div>
