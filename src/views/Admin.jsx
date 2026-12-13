@@ -3,7 +3,7 @@ import { collection, doc, getDocs, onSnapshot, query, updateDoc, where } from 'f
 import jsPDF from 'jspdf';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
-import { Joyride, EVENTS } from 'react-joyride';
+import { Joyride, ACTIONS, EVENTS } from 'react-joyride';
 import { useAuth } from '../controllers/AuthContext';
 import { localesDeUsuario, normalizarRol } from '../models/authModel';
 import '../styles/views/admin.css';
@@ -845,7 +845,9 @@ function Admin({ notify = () => {} }) {
         run={tourActivo}
         continuous
         onEvent={(datos) => {
-          if (datos.type === EVENTS.TOUR_END) setTourActivo(false);
+          // La X de Joyride avanza al paso siguiente si no se maneja: aquí cierra el tour.
+          const cerroConX = datos.type === EVENTS.STEP_AFTER && datos.action === ACTIONS.CLOSE;
+          if (datos.type === EVENTS.TOUR_END || cerroConX) setTourActivo(false);
         }}
         options={{
           skipBeacon: true,

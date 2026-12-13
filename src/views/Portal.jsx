@@ -14,7 +14,7 @@ import { TIPOS_CAMBIO } from '../models/HistorialCambiosModel';
 import PersonalModal, { RolIcon, LocalIcon, TurnoIcon } from '../screens/PersonalScreen';
 import LocalesModal from '../screens/LocalesScreen';
 import '../styles/views/portal.css';
-import { Joyride, EVENTS, STATUS } from 'react-joyride';
+import { Joyride, ACTIONS, EVENTS, STATUS } from 'react-joyride';
 import TourGuiado from '../components/TourGuiado';
 
 // Tour de la ventana "Aprobar solicitudes" (HU-50). Los pasos cuyo elemento no exista se omiten
@@ -74,10 +74,12 @@ function Portal({ navigate, notify }) {
   };
 
   const manejarEventoTutorial = (datos) => {
-    if (datos.type !== EVENTS.TOUR_END) return;
+    // Cerrar con la X cuenta como omitir el tutorial (si no, la X solo avanza de paso).
+    const cerroConX = datos.type === EVENTS.STEP_AFTER && datos.action === ACTIONS.CLOSE;
+    if (datos.type !== EVENTS.TOUR_END && !cerroConX) return;
     setTutorialManual(false);
     setTutorialCerrado(true);
-    guardarEstadoTutorial(datos.status === STATUS.SKIPPED ? 'omitido' : 'completado');
+    guardarEstadoTutorial(cerroConX || datos.status === STATUS.SKIPPED ? 'omitido' : 'completado');
   };
 
   const reactivarTutorial = () => {

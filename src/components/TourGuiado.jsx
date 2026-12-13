@@ -13,7 +13,7 @@
 // secciones que solo existen en la versión de escritorio o en la móvil).
 
 import { useState } from 'react';
-import { Joyride, EVENTS } from 'react-joyride';
+import { Joyride, ACTIONS, EVENTS } from 'react-joyride';
 import './TourGuiado.css';
 
 function elementoVisible(selector) {
@@ -26,22 +26,27 @@ function elementoVisible(selector) {
 function TourGuiado({ steps, variante = 'flotante', zIndex = 100 }) {
   const [activo, setActivo] = useState(false);
   const [pasosVisibles, setPasosVisibles] = useState([]);
+  const [clave, setClave] = useState(0); // cambia en cada apertura para empezar siempre desde el paso 1
 
   const abrir = () => {
     const disponibles = steps.filter((paso) => elementoVisible(paso.target));
     if (disponibles.length === 0) return;
     setPasosVisibles(disponibles);
+    setClave((c) => c + 1);
     setActivo(true);
   };
 
   return (
     <>
       <Joyride
+        key={clave}
         run={activo}
         continuous
         steps={pasosVisibles}
         onEvent={(datos) => {
-          if (datos.type === EVENTS.TOUR_END) setActivo(false);
+          // La X de Joyride avanza al paso siguiente si no se maneja: aquí cierra el tour.
+          const cerroConX = datos.type === EVENTS.STEP_AFTER && datos.action === ACTIONS.CLOSE;
+          if (datos.type === EVENTS.TOUR_END || cerroConX) setActivo(false);
         }}
         options={{
           skipBeacon: true,

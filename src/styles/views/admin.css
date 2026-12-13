@@ -256,7 +256,7 @@
   cursor: pointer;
   box-shadow: 0 12px 28px rgba(37, 99, 235, 0.45);
   transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-  animation: tutorial-fab-pulso 2s ease-out 3;
+  animation: tutorial-fab-pulso 6s ease-out infinite;
 }
 
 .tutorial-fab:hover {
@@ -270,10 +270,10 @@
   outline-offset: 3px;
 }
 
-/* Anillo suave que se repite 3 veces al cargar para llamar la atención */
+/* Anillo suave que se repite cada 6 segundos (pulso corto y pausa) para que el botón se note siempre */
 @keyframes tutorial-fab-pulso {
   0%   { box-shadow: 0 12px 28px rgba(37, 99, 235, 0.45), 0 0 0 0 rgba(37, 99, 235, 0.5); }
-  70%  { box-shadow: 0 12px 28px rgba(37, 99, 235, 0.45), 0 0 0 22px rgba(37, 99, 235, 0); }
+  30%  { box-shadow: 0 12px 28px rgba(37, 99, 235, 0.45), 0 0 0 22px rgba(37, 99, 235, 0); }
   100% { box-shadow: 0 12px 28px rgba(37, 99, 235, 0.45), 0 0 0 0 rgba(37, 99, 235, 0); }
 }
 
