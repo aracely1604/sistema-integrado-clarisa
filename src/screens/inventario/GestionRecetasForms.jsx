@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { productosDisponiblesParaIngrediente, calcularProduccionEstimada } from '../../models/RecetaLocalModel';
 import { leerStockBase } from '../../controllers/HistorialRecetaControl';
-import useScrollInfinito from '../../components/useScrollInfinito';
+import useScrollInfinito, { RETARDO_CARGA_MS } from '../../components/useScrollInfinito';
+import MarcaCargaMas from '../../components/MarcaCargaMas';
 import useHistorialPaginado, { VISTA_PREVIA_HISTORIAL, TAMANO_PAGINA_HISTORIAL } from './useHistorialPaginado';
 import { formatStock } from './gestionProductosData';
 import {
@@ -96,7 +97,7 @@ export function DropdownPicker({ label, titulo, valor, opciones, onSeleccionar, 
 // ─── Selector de receta global ───
 // Se muestran 12 y, al seguir bajando, se cargan otros 12
 function ListaRecetasGlobales({ recetas, busqueda, onSeleccionar }) {
-  const { cantidad, hayMas, sentinelRef } = useScrollInfinito(recetas.length, 12, [busqueda]);
+  const { cantidad, hayMas, sentinelRef } = useScrollInfinito(recetas.length, 12, [busqueda], RETARDO_CARGA_MS);
 
   return (
     <div className="rec-list" style={{ padding: 0, margin: '0 -16px' }}>
@@ -109,11 +110,7 @@ function ListaRecetasGlobales({ recetas, busqueda, onSeleccionar }) {
           </div>
         </button>
       ))}
-      {hayMas && (
-        <div ref={sentinelRef} style={{ padding: 12, textAlign: 'center', fontSize: 12, opacity: 0.6 }}>
-          Cargando más…
-        </div>
-      )}
+      {hayMas && <MarcaCargaMas sentinelRef={sentinelRef} texto="Cargando más…" />}
     </div>
   );
 }

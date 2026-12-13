@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../controllers/AuthContext';
 import SessionWarningBanner from '../../controllers/SessionWarningBanner';
-import useScrollInfinito from '../../components/useScrollInfinito';
+import useScrollInfinito, { RETARDO_CARGA_MS } from '../../components/useScrollInfinito';
+import MarcaCargaMas from '../../components/MarcaCargaMas';
 import AvisoCentral, { useAviso } from '../../components/AvisoCentral';
 import { FormAsignacionReceta, SelectorRecetaGlobal, DetalleContenido, DetalleModal } from './GestionRecetasForms';
 import {
@@ -246,14 +247,10 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
 
   // Se muestran 12 tarjetas y, al seguir bajando, se cargan otras 12
   const { cantidad: cantidadVisible, hayMas, sentinelRef } = useScrollInfinito(
-    recetasFiltradas.length, 12, [busqueda, vista],
+    recetasFiltradas.length, 12, [busqueda, vista], RETARDO_CARGA_MS,
   );
   const recetasVisibles = recetasFiltradas.slice(0, cantidadVisible);
-  const marcaCargaMas = hayMas && (
-    <div ref={sentinelRef} style={{ gridColumn: '1 / -1', padding: 12, textAlign: 'center', fontSize: 12, opacity: 0.6 }}>
-      Cargando más productos elaborados…
-    </div>
-  );
+  const marcaCargaMas = hayMas && <MarcaCargaMas sentinelRef={sentinelRef} texto="Cargando más productos elaborados…" />;
 
   // ─── Variables CSS de tema ───
   const themeVars = {

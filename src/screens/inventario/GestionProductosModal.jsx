@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useCategorias } from '../../controllers/useCategorias';
-import useScrollInfinito from '../../components/useScrollInfinito';
+import useScrollInfinito, { RETARDO_CARGA_MS } from '../../components/useScrollInfinito';
+import MarcaCargaMas from '../../components/MarcaCargaMas';
 import BarcodeScanner from '../../components/BarcodeScanner';
 import { normalizarCodigo } from './codigoBarraUtils';
 import { useTheme } from '../../context/ThemeContext';
@@ -310,14 +311,10 @@ export default function GestionProductosModal({
 
   // Se muestran 12 productos y, al seguir bajando, se cargan otros 12
   const { cantidad: cantidadVisible, hayMas, sentinelRef } = useScrollInfinito(
-    productosFiltrados.length, 12, [busqueda, filtroCategoria, filtroProveedor, filtroEstado, vista],
+    productosFiltrados.length, 12, [busqueda, filtroCategoria, filtroProveedor, filtroEstado, vista], RETARDO_CARGA_MS,
   );
   const productosVisibles = productosFiltrados.slice(0, cantidadVisible);
-  const marcaCargaMas = hayMas && (
-    <div ref={sentinelRef} style={{ gridColumn: '1 / -1', padding: 12, textAlign: 'center', fontSize: 12, opacity: 0.6 }}>
-      Cargando más productos…
-    </div>
-  );
+  const marcaCargaMas = hayMas && <MarcaCargaMas sentinelRef={sentinelRef} texto="Cargando más productos…" />;
 
   // ─── Acciones ───
   function abrirDetalle(producto) {
