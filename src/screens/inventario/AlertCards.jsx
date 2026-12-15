@@ -3,7 +3,20 @@ import { Badge } from './InventarioShared';
 import { StockBar } from './InventarioShared';
 import { DIAS, HOY_IDX } from './inventarioData';
 import { getLevel, getPct, getVencLevel } from './inventarioHelpers';
+import ImagenConFallback, { FOTO_CUBRE, CONTENEDOR_FOTO } from '../../components/ImagenConFallback';
 import '../../css/AlertCards.css';
+
+// Cuadro del producto en las tarjetas: su foto si existe; si no (o si el enlace falla), el ícono de estado
+function IconoProducto({ className, item, fondo, children }) {
+  return (
+    <span
+      className={className}
+      style={{ ...(fondo ? { backgroundColor: fondo } : null), ...(item.imagenUrl ? CONTENEDOR_FOTO : null) }}
+    >
+      <ImagenConFallback url={item.imagenUrl} alt={item.nombre} fallback={children} style={FOTO_CUBRE} />
+    </span>
+  );
+}
 
 // ─── Stock Alert Card ───
 export function StockAlertCard({ item, onVerDetalle, compact = false }) {
@@ -22,9 +35,9 @@ export function StockAlertCard({ item, onVerDetalle, compact = false }) {
         className="inv-alert-card-compact"
         style={{ borderLeftColor: accentColor }}
       >
-        <span className="inv-alert-icon-sm" style={{ backgroundColor: isCritical ? '#FCEBEB' : '#FAEEDA' }}>
+        <IconoProducto className="inv-alert-icon-sm" item={item} fondo={isCritical ? '#FCEBEB' : '#FAEEDA'}>
           {isCritical ? <FiAlertTriangle size={11} color="#791F1F" /> : <FiArrowDown size={11} color="#633806" />}
-        </span>
+        </IconoProducto>
         <span className="inv-alert-info-compact">
           <span className="inv-alert-nombre-compact">{item.nombre}</span>
           <span className="inv-alert-meta-compact">{item.qty} {item.unit} · mín {item.min} {item.unit}</span>
@@ -37,9 +50,9 @@ export function StockAlertCard({ item, onVerDetalle, compact = false }) {
 
   return (
     <button type="button" onClick={() => onVerDetalle(item)} className="inv-alert-card" style={{ borderLeftColor: accentColor }}>
-      <span className="inv-alert-icon" style={{ backgroundColor: isCritical ? '#FCEBEB' : '#FAEEDA' }}>
+      <IconoProducto className="inv-alert-icon" item={item} fondo={isCritical ? '#FCEBEB' : '#FAEEDA'}>
         {isCritical ? <FiAlertTriangle size={16} color="#791F1F" /> : <FiArrowDown size={16} color="#633806" />}
-      </span>
+      </IconoProducto>
       <span className="inv-alert-info">
         <span className="inv-alert-nombre">{item.nombre}</span>
         <span className="inv-alert-meta">
@@ -72,9 +85,9 @@ export function VencimientoCard({ item, onVerDetalle, compact = false }) {
   if (compact) {
     return (
       <button type="button" onClick={() => onVerDetalle(item)} className="inv-alert-card-compact" style={{ borderLeftColor: accentColor }}>
-        <span className="inv-alert-icon-sm" style={{ backgroundColor: iconBg }}>
+        <IconoProducto className="inv-alert-icon-sm" item={item} fondo={iconBg}>
           <Icon size={11} color={iconColor} />
-        </span>
+        </IconoProducto>
         <span className="inv-alert-info-compact">
           <span className="inv-alert-nombre-compact">{item.nombre}</span>
           <span className="inv-alert-meta-compact">{item.qty} {item.unitQty} · Últ. reposición: {item.fechaReposicion ?? item.lote}</span>
@@ -87,9 +100,9 @@ export function VencimientoCard({ item, onVerDetalle, compact = false }) {
 
   return (
     <button type="button" onClick={() => onVerDetalle(item)} className="inv-alert-card" style={{ borderLeftColor: accentColor }}>
-      <span className="inv-alert-icon" style={{ backgroundColor: iconBg }}>
+      <IconoProducto className="inv-alert-icon" item={item} fondo={iconBg}>
         <Icon size={16} color={iconColor} />
-      </span>
+      </IconoProducto>
       <span className="inv-alert-info">
         <span className="inv-alert-nombre">{item.nombre}</span>
         <span className="inv-alert-meta">
@@ -217,7 +230,7 @@ export function CalendarioSemanal({ proveedores, onDiaPress, compact = false }) 
 export function ProductoRecienteCard({ item }) {
   return (
     <div className="inv-prc-card">
-      <span className="inv-prc-icon"><FiPackage size={14} /></span>
+      <IconoProducto className="inv-prc-icon" item={item}><FiPackage size={14} /></IconoProducto>
       <span className="inv-prc-body">
         <span className="inv-prc-nombre">{item.nombre}</span>
         <span className="inv-prc-meta">{item.cantidad} {item.unit} · {item.hora}</span>

@@ -6,7 +6,7 @@ import { useTheme } from '../../context/ThemeContext';
 import {
   FiX, FiAlertOctagon, FiClock, FiClipboard,
   FiCheckCircle, FiAlertTriangle, FiArrowDown, FiChevronLeft,
-  FiChevronRight, FiUsers, FiUserPlus, FiPlusCircle, FiImage, FiCamera,
+  FiChevronRight, FiUsers, FiUserPlus, FiPlusCircle, FiImage, FiCamera, FiPackage,
 } from 'react-icons/fi';
 import { Badge, LocalChip, ToggleSwitch } from './InventarioShared';
 import { EtiquetaDesactivado } from './AlertasInventarioShared';
@@ -34,6 +34,7 @@ import {
 import { validarImagen, TAMANO_MAX_MB } from '../../controllers/ImagenControl';
 import ContenidoPorUnidadInput from './ContenidoPorUnidadInput';
 import AvisoCentral from '../../components/AvisoCentral';
+import ImagenConFallback, { FOTO_CUBRE, CONTENEDOR_FOTO } from '../../components/ImagenConFallback';
 import { contenidoDesdeIngreso, ingresoDesdeContenido } from '../../models/UnidadesMedidaModel';
 import { CATEGORIAS, UNIDADES_MEDIDA, convertirBaseAIngreso } from './gestionProductosData';
 import { useCategorias } from '../../controllers/useCategorias';
@@ -158,6 +159,22 @@ function SelectorImagen({ archivo, urlActual = '', onChange, error = '', disable
 }
 
 // ─── Modal detalle de stock ───
+// ─── Foto del producto en la cabecera de los modales de detalle (sin foto no se muestra nada) ───
+function FotoDetalle({ item }) {
+  if (!item.imagenUrl) return null;
+  return (
+    <span
+      style={{
+        width: 52, height: 52, flexShrink: 0, borderRadius: 12, overflow: 'hidden',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: 'var(--c-surface2, var(--color-info-fondo))', color: 'var(--c-textSecondary)',
+      }}
+    >
+      <ImagenConFallback url={item.imagenUrl} alt={item.nombre} fallback={<FiPackage size={22} />} style={FOTO_CUBRE} />
+    </span>
+  );
+}
+
 export function ModalDetalleStock({ item, onClose, onVerVencimiento }) {
   if (!item) return null;
   const level      = getLevel(item);
@@ -186,9 +203,12 @@ export function ModalDetalleStock({ item, onClose, onVerVencimiento }) {
       <div className="inv-modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="inv-modal-handle" />
         <div className="inv-modal-row-between">
-          <div>
-            <h2 className="inv-modal-title">{item.nombre}</h2>
-            <div style={{ marginTop: 4 }}><LocalChip local={item.local} /></div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <FotoDetalle item={item} />
+            <div style={{ minWidth: 0 }}>
+              <h2 className="inv-modal-title">{item.nombre}</h2>
+              <div style={{ marginTop: 4 }}><LocalChip local={item.local} /></div>
+            </div>
           </div>
           <button type="button" className="inv-modal-close" onClick={onClose} aria-label="Cerrar">
             <FiX size={20} />
@@ -435,9 +455,12 @@ export function ModalDetalleVencimiento({ item, onClose, onAviso }) {
       <div className="inv-modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="inv-modal-handle" />
         <div className="inv-modal-row-between">
-          <div>
-            <h2 className="inv-modal-title">{item.nombre}</h2>
-            <div style={{ marginTop: 4 }}><LocalChip local={item.local} /></div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <FotoDetalle item={item} />
+            <div style={{ minWidth: 0 }}>
+              <h2 className="inv-modal-title">{item.nombre}</h2>
+              <div style={{ marginTop: 4 }}><LocalChip local={item.local} /></div>
+            </div>
           </div>
           <button type="button" className="inv-modal-close" onClick={onClose} aria-label="Cerrar">
             <FiX size={20} />
@@ -2353,7 +2376,9 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
                     }}
                   >
                     <div className="inv-modal-row" style={{ gap: 10 }}>
-                      <span className="inv-avatar-lg" style={{ width: 34, height: 34, fontSize: 13 }}>{getInitials(p.nombre)}</span>
+                      <span className="inv-avatar-lg" style={{ width: 34, height: 34, fontSize: 13, ...(p.imagenUrl ? CONTENEDOR_FOTO : null) }}>
+                        <ImagenConFallback url={p.imagenUrl} alt={p.nombre} fallback={getInitials(p.nombre)} style={FOTO_CUBRE} />
+                      </span>
                       <div>
                         <p style={{ margin: 0, fontWeight: 600, fontSize: 13.5 }}>{p.nombre}</p>
                         <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
@@ -2935,7 +2960,9 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
                       }}
                     >
                       <div className="inv-modal-row" style={{ gap: 10 }}>
-                        <span className="inv-avatar-lg" style={{ width: 34, height: 34, fontSize: 13 }}>{getInitials(r.nombre)}</span>
+                        <span className="inv-avatar-lg" style={{ width: 34, height: 34, fontSize: 13, ...(r.imagenUrl ? CONTENEDOR_FOTO : null) }}>
+                          <ImagenConFallback url={r.imagenUrl} alt={r.nombre} fallback={getInitials(r.nombre)} style={FOTO_CUBRE} />
+                        </span>
                         <div>
                           <p style={{ margin: 0, fontWeight: 600, fontSize: 13.5 }}>{r.nombre}</p>
                           <p style={{ margin: 0, fontSize: 12, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>

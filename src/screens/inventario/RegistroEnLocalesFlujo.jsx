@@ -1,9 +1,12 @@
 import AvisoCentral from '../../components/AvisoCentral';
-import { useState, useEffect } from 'react';
-import { FiCheckCircle, FiX } from 'react-icons/fi';
+import { useState, useEffect, useRef } from 'react';
+import { FiCheckCircle, FiX, FiImage } from 'react-icons/fi';
 import { useAuth, localesAsignados } from '../../controllers/AuthContext';
 import { crearProductoEnLocal, registrarMovimientoStock } from '../../controllers/LocalProductoControl';
 import { suscribirProveedoresPorLocal } from '../../controllers/ProveedorControl';
+import { actualizarImagenProductoGlobal } from '../../controllers/ProductoControl';
+import { validarImagen, TAMANO_MAX_MB } from '../../controllers/ImagenControl';
+import ImagenConFallback from '../../components/ImagenConFallback';
 import { nombreProveedor } from '../../models/ProveedorModel';
 import { LOCAL_LABELS, LOCALES_LIST } from './inventarioData';
 import { formatearCantidadBase } from '../../models/UnidadesMedidaModel';
@@ -58,6 +61,17 @@ const CSS = `
 .rel-chip { padding: 10px 16px; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer;
   border: 1.5px solid var(--c-border, var(--color-borde-fuerte)); background: var(--c-surface, #fff); color: var(--c-textPrimary, var(--color-texto)); }
 .rel-chip-on { background: var(--c-btnBg, var(--color-texto)); color: var(--c-btnText, #fff); border-color: var(--c-btnBg, var(--color-texto)); }
+.rel-foto { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 14px 0 6px; }
+.rel-foto-img { width: 96px; height: 96px; border-radius: 14px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  border: 1.5px dashed var(--c-border, var(--color-borde-fuerte)); background: var(--c-surface2, #F6F5F2);
+  color: var(--c-textSecondary, var(--color-texto-secundario)); }
+.rel-foto-img-ok { border-style: solid; }
+.rel-foto-img-error { border-color: var(--color-peligro); }
+.rel-foto-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rel-foto-btn { padding: 7px 16px; font-size: 12.5px; font-weight: 600; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid var(--c-border, var(--color-borde-fuerte)); background: var(--c-surface, #fff); color: var(--c-textPrimary, var(--color-texto)); }
+.rel-foto-btn:disabled { opacity: .6; cursor: not-allowed; }
+.rel-foto-hint { margin: 0; font-size: 11.5px; color: var(--c-textSecondary, var(--color-texto-secundario)); }
 `;
 
 // ─── Estado inicial ───
@@ -83,6 +97,61 @@ function traducirErroresRepos(errores) {
   return salida;
 }
 
+// ─── Foto del producto: se ve la actual y se puede agregar o cambiar (ImagenControl) ───
+function FotoProducto({ producto, onSubiendo }) {
+  const inputRef = useRef(null);
+  const [foto, setFoto]         = useState({ url: producto.imagenUrl ?? '', path: producto.imagenPath ?? '' });
+  const [subiendo, setSubiendo] = useState(false);
+  const [progreso, setProgreso] = useState(0);
+  const [error, setError]       = useState('');
+
+  async function alElegir(e) {
+    const archivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!archivo) return;
+    const mensaje = validarImagen(archivo);
+    if (mensaje) { setError(mensaje); return; }
+
+    setError('');
+    setProgreso(0);
+    setSubiendo(true);
+    onSubiendo?.(true);
+    try {
+      const nueva = await actualizarImagenProductoGlobal(producto.id, archivo, foto.path, setProgreso);
+      setFoto({ url: nueva.imagenUrl, path: nueva.imagenPath });
+    } catch (err) {
+      setError(err?.errores?.imagen ?? 'No se pudo guardar la imagen. Intenta nuevamente.');
+    } finally {
+      setSubiendo(false);
+      onSubiendo?.(false);
+    }
+  }
+
+  return (
+    <div className="rel-foto">
+      <div className={`rel-foto-img${foto.url ? ' rel-foto-img-ok' : ''}${error ? ' rel-foto-img-error' : ''}`}>
+        <ImagenConFallback url={foto.url} alt={producto.nombre} fallback={<FiImage size={28} />} />
+      </div>
+      {producto.id && (
+        <>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={alElegir}
+            style={{ display: 'none' }}
+          />
+          <button type="button" className="rel-foto-btn" disabled={subiendo} onClick={() => inputRef.current?.click()}>
+            {subiendo ? `Subiendo… ${progreso}%` : foto.url ? 'Cambiar foto' : 'Agregar foto'}
+          </button>
+          <p className="rel-foto-hint">JPG, PNG o WebP · máx. {TAMANO_MAX_MB} MB</p>
+        </>
+      )}
+      {error && <p className="rel-error" style={{ margin: 0 }}>{error}</p>}
+    </div>
+  );
+}
+
 // ─── Componente ───
 export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
   const { usuario } = useAuth();
@@ -94,6 +163,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
   const [porLocal, setPorLocal]   = useState({});
   const [guardando, setGuardando] = useState(false);
   const [proveedoresPorLocal, setProveedoresPorLocal] = useState({});
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
 
   // ─── Proveedores por local ───
   useEffect(() => {
@@ -249,6 +319,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
         <div style={{ textAlign: 'center', padding: '12px 0 8px' }}>
           <FiCheckCircle size={36} color="var(--color-exito)" />
           <h2 className="rel-title" style={{ marginTop: 10 }}>Producto creado</h2>
+          <FotoProducto producto={producto} onSubiendo={setSubiendoFoto} />
           <p style={{ margin: '6px 0 4px', fontWeight: 600, fontSize: 14 }}>{producto.nombre}</p>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
             Código de barras
@@ -269,7 +340,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
           )}
         </div>
         <div className="rel-actions">
-          <button type="button" className="rel-btn rel-btn-primary" onClick={continuarDesdeCreado}>
+          <button type="button" className="rel-btn rel-btn-primary" onClick={continuarDesdeCreado} disabled={subiendoFoto}>
             Aceptar
           </button>
         </div>

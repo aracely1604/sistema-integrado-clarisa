@@ -1,5 +1,6 @@
-import { FiSlash, FiInfo, FiChevronRight, FiAlertTriangle, FiCheckCircle } from 'react-icons/fi';
+import { FiSlash, FiInfo, FiChevronRight, FiAlertTriangle, FiCheckCircle, FiPackage } from 'react-icons/fi';
 import { getLevel, getVencLevel, formatearPrecio } from './inventarioHelpers';
+import ImagenConFallback, { FOTO_CUBRE } from '../../components/ImagenConFallback';
 
 // ─── Etiqueta "Desactivado" (producto con activo:false) ───
 export function EtiquetaDesactivado({ style }) {
@@ -133,6 +134,22 @@ const ESTILO_FILA = {
   borderBottom: '1px solid var(--c-border, rgba(128,128,128,.25))', fontSize: 13,
 };
 
+// Miniatura del producto para las filas de las listas (su foto, o un ícono si no tiene)
+const ESTILO_MINIATURA = {
+  width: 32, height: 32, borderRadius: 8, overflow: 'hidden', flexShrink: 0,
+  display: 'flex', alignItems: 'center', justifyContent: 'center',
+  background: 'var(--c-surface2, var(--color-info-fondo))', color: 'var(--c-textSecondary)',
+};
+const ESTILO_CON_MINIATURA = { display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 };
+
+function MiniaturaFila({ item, fallback = <FiPackage size={14} /> }) {
+  return (
+    <span style={ESTILO_MINIATURA}>
+      <ImagenConFallback url={item.imagenUrl} alt={item.nombre} fallback={fallback} style={FOTO_CUBRE} />
+    </span>
+  );
+}
+
 function TituloSeccion({ children }) {
   return (
     <p style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 700, letterSpacing: 0.4, color: 'var(--c-textSecondary)' }}>
@@ -168,7 +185,9 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
             const vencido = getVencLevel(i.vence) === 'expired';
             return (
               <div key={i.id} style={ESTILO_FILA}>
-                <span style={{ minWidth: 0 }}>
+                <span style={ESTILO_CON_MINIATURA}>
+                  <MiniaturaFila item={i} />
+                  <span style={{ minWidth: 0 }}>
                   <span style={{ display: 'block', fontWeight: 600 }}>
                     {i.nombre}{i.inactivo && <EtiquetaDesactivado />}
                   </span>
@@ -177,6 +196,7 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
                     {vencido
                       ? `venció hace ${Math.abs(i.vence)} ${Math.abs(i.vence) === 1 ? 'día' : 'días'}`
                       : i.vence === 0 ? 'vence hoy' : `vence en ${i.vence} ${i.vence === 1 ? 'día' : 'días'}`}
+                  </span>
                   </span>
                 </span>
                 <strong>{formatearPrecio(m.valorDe(i))}</strong>
@@ -196,12 +216,15 @@ export function DetalleMetricas({ vencLocal, ofertasActivas }) {
           const descuento = o.precioVenta > 0 ? Math.round((1 - o.oferta / o.precioVenta) * 100) : 0;
           return (
             <div key={o.id} style={ESTILO_FILA}>
-              <span style={{ minWidth: 0 }}>
-                <span style={{ display: 'block', fontWeight: 600 }}>
-                  {o.nombre}{o.inactivo && <EtiquetaDesactivado />}
-                </span>
-                <span style={{ fontSize: 11.5, color: 'var(--c-textSecondary)' }}>
-                  Stock: {o.qty} {o.unitQty}
+              <span style={ESTILO_CON_MINIATURA}>
+                <MiniaturaFila item={o} />
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', fontWeight: 600 }}>
+                    {o.nombre}{o.inactivo && <EtiquetaDesactivado />}
+                  </span>
+                  <span style={{ fontSize: 11.5, color: 'var(--c-textSecondary)' }}>
+                    Stock: {o.qty} {o.unitQty}
+                  </span>
                 </span>
               </span>
               <span style={{ textAlign: 'right' }}>
@@ -258,9 +281,12 @@ function TileResumen({ label, value, color }) {
 function FilaReceta({ r, sub, subColor, derecha }) {
   return (
     <div style={{ ...ESTILO_FILA, alignItems: 'flex-start' }}>
-      <span style={{ minWidth: 0 }}>
-        <span style={{ display: 'block', fontWeight: 600 }}>{r.nombre}</span>
-        <span style={{ display: 'block', fontSize: 11.5, marginTop: 1, color: subColor ?? 'var(--c-textSecondary)' }}>{sub}</span>
+      <span style={{ ...ESTILO_CON_MINIATURA, alignItems: 'flex-start' }}>
+        <MiniaturaFila item={r} fallback="🍽️" />
+        <span style={{ minWidth: 0 }}>
+          <span style={{ display: 'block', fontWeight: 600 }}>{r.nombre}</span>
+          <span style={{ display: 'block', fontSize: 11.5, marginTop: 1, color: subColor ?? 'var(--c-textSecondary)' }}>{sub}</span>
+        </span>
       </span>
       {derecha}
     </div>

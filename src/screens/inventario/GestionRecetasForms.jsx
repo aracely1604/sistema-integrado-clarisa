@@ -3,6 +3,7 @@ import { productosDisponiblesParaIngrediente, calcularProduccionEstimada } from 
 import { leerStockBase } from '../../controllers/HistorialRecetaControl';
 import useScrollInfinito, { RETARDO_CARGA_MS } from '../../components/useScrollInfinito';
 import MarcaCargaMas from '../../components/MarcaCargaMas';
+import ImagenConFallback, { FOTO_CUBRE, CONTENEDOR_FOTO } from '../../components/ImagenConFallback';
 import useHistorialPaginado, { VISTA_PREVIA_HISTORIAL, TAMANO_PAGINA_HISTORIAL } from './useHistorialPaginado';
 import { formatStock } from './gestionProductosData';
 import {
@@ -103,7 +104,9 @@ function ListaRecetasGlobales({ recetas, busqueda, onSeleccionar }) {
     <div className="rec-list" style={{ padding: 0, margin: '0 -16px' }}>
       {recetas.slice(0, cantidad).map((receta) => (
         <button key={receta.id} className="rec-card" onClick={() => onSeleccionar(receta)}>
-          <div className="rec-card-icon">🍽️</div>
+          <div className="rec-card-icon" style={receta.imagenUrl ? CONTENEDOR_FOTO : undefined}>
+            <ImagenConFallback url={receta.imagenUrl} alt={receta.nombre} fallback="🍽️" style={FOTO_CUBRE} />
+          </div>
           <div className="rec-card-info">
             <div className="rec-card-nombre">{receta.nombre}</div>
             <div className="rec-card-sub">{receta.ingredientes.length} ingredientes</div>

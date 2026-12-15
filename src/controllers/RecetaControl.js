@@ -6,7 +6,7 @@ import {
 import { db } from '../firebase';
 import {
   validarReceta, validarIngrediente, esRecetaValida,
-  generarIdIngrediente, normalizarTexto,
+  generarIdIngrediente, normalizarTexto, recetaDesdeFirebase,
 } from '../models/RecetaModel';
 
 import { subirImagen, eliminarImagen, exigirImagenValida } from './ImagenControl';
@@ -22,7 +22,7 @@ export async function obtenerRecetasGlobales() {
   if (compartido) return compartido.valor;
 
   const snapshot = await getDocs(query(collection(db, RECETAS_COLLECTION)));
-  return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
+  return snapshot.docs.map(docSnap => recetaDesdeFirebase(docSnap.id, docSnap.data()));
 }
 
 // ─── Escucha en vivo del catálogo (compartida) ───
@@ -31,7 +31,7 @@ export function suscribirRecetasGlobales(callback, alError) {
   return suscribirCompartido('recetasGlobales', (emitir, fallar) => (
     onSnapshot(
       query(collection(db, RECETAS_COLLECTION)),
-      (snap) => emitir(snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }))),
+      (snap) => emitir(snap.docs.map(docSnap => recetaDesdeFirebase(docSnap.id, docSnap.data()))),
       (error) => { console.error('[recetas] No se pudo leer el catálogo en vivo:', error); fallar(error); },
     )
   ), callback, undefined, alError);
@@ -41,7 +41,7 @@ export async function obtenerRecetaGlobalPorId(idReceta) {
   const ref = doc(db, RECETAS_COLLECTION, idReceta);
   const snap = await getDoc(ref);
   if (!snap.exists()) return null;
-  return { id: snap.id, ...snap.data() };
+  return recetaDesdeFirebase(snap.id, snap.data());
 }
 
 // ─── Preparación de datos ───

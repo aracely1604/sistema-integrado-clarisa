@@ -156,6 +156,35 @@ export async function actualizarProductoGlobal(
   if (nueva) await eliminarImagen(imagenPathAnterior);
 }
 
+// ─── Agregar o cambiar solo la imagen de un producto global ───
+// Devuelve { imagenUrl, imagenPath }. Si falla guardar el dato, se borra la imagen recién subida;
+// si todo sale bien, se borra la anterior.
+export async function actualizarImagenProductoGlobal(
+  idProducto, archivoImagen, imagenPathAnterior = '', onProgress,
+) {
+  if (!idProducto || !archivoImagen) {
+    const err = new Error('Falta la imagen');
+    err.errores = { imagen: 'Selecciona una imagen' };
+    throw err;
+  }
+  exigirImagenValida(archivoImagen);
+
+  const nueva = await subirImagen('productos', idProducto, archivoImagen, onProgress);
+  try {
+    await updateDoc(doc(db, COLECCION, idProducto), {
+      imagenUrl:     nueva.imagenUrl,
+      imagenPath:    nueva.imagenPath,
+      actualizadoEn: new Date().toISOString(),
+    });
+  } catch (err) {
+    await eliminarImagen(nueva.imagenPath);
+    throw err;
+  }
+
+  await eliminarImagen(imagenPathAnterior);
+  return nueva;
+}
+
 // ─── Obtener todos los productos globales ───
 export async function obtenerProductosGlobales() {
   const snap = await getDocs(query(collection(db, COLECCION)));

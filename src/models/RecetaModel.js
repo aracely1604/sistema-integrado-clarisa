@@ -13,7 +13,21 @@ const UNIDADES_MEDIDA_VALIDAS = UNIDADES_MEDIDA_RECETA.map(u => u.value);
 export const RECETA_FORM_INIT = {
   nombre: '',
   ingredientes: [],
+  imagenUrl: '',
+  imagenPath: '',
 };
+
+// ─── Desde Firestore ────────────────────────────────────────────────────────
+// Igual que ProductoModel.fromFirebase: la receta siempre trae `imagenUrl` e `imagenPath`
+// (vacías si todavía no tiene foto), así quien la use no tiene que revisar si existen.
+export function recetaDesdeFirebase(id, data = {}) {
+  return {
+    id,
+    ...data,
+    imagenUrl:  data.imagenUrl  ?? '',
+    imagenPath: data.imagenPath ?? '',
+  };
+}
 
 export function crearIngredienteVacio() {
   return {

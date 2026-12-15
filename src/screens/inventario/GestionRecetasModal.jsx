@@ -4,6 +4,7 @@ import { useAuth } from '../../controllers/AuthContext';
 import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import useScrollInfinito, { RETARDO_CARGA_MS } from '../../components/useScrollInfinito';
 import MarcaCargaMas from '../../components/MarcaCargaMas';
+import ImagenConFallback, { FOTO_CUBRE, CONTENEDOR_FOTO } from '../../components/ImagenConFallback';
 import AvisoCentral, { useAviso } from '../../components/AvisoCentral';
 import { FormAsignacionReceta, SelectorRecetaGlobal, DetalleContenido, DetalleModal } from './GestionRecetasForms';
 import {
@@ -48,7 +49,9 @@ function TarjetaReceta({ item, productosLocal, isSelected, onClick }) {
       className={`rec-card${isSelected ? ' selected' : ''}${!asignacion.activo ? ' inactiva' : ''}`}
       onClick={onClick}
     >
-      <div className="rec-card-icon">🍽️</div>
+      <div className="rec-card-icon" style={receta.imagenUrl ? CONTENEDOR_FOTO : undefined}>
+        <ImagenConFallback url={receta.imagenUrl} alt={receta.nombre} fallback="🍽️" style={FOTO_CUBRE} />
+      </div>
       <div className="rec-card-info">
         <div className="rec-card-nombre">{receta.nombre}</div>
         <div className="rec-card-sub">
@@ -79,8 +82,13 @@ function TarjetaRecetaGrid({ item, productosLocal, onClick, selected = false }) 
       className={`rec-grid-card${!asignacion.activo ? ' inactiva' : ''}${selected ? ' selected' : ''}`}
       onClick={onClick}
     >
-      <div className="rec-grid-img-wrap">
-        <span className="rec-grid-img-fallback">🍽️</span>
+      <div className="rec-grid-img-wrap" style={receta.imagenUrl ? CONTENEDOR_FOTO : undefined}>
+        <ImagenConFallback
+          url={receta.imagenUrl}
+          alt={receta.nombre}
+          fallback={<span className="rec-grid-img-fallback">🍽️</span>}
+          style={FOTO_CUBRE}
+        />
       </div>
       <span className="rec-grid-name">{receta.nombre}</span>
       <PillPreparables cantidad={estimacion.cantidadPreparable} incompleta={estimacion.incompleta} />
