@@ -28,6 +28,7 @@ export function suscribirProductosVenta(localId, callback) {
           nombre:       g.nombre,
           categoria:    g.categoria,
           codigoBarra:  g.codigoBarra,
+          imagenUrl:    g.imagenUrl || '',
           unidadMedida: g.unidadMedida,
           precio:       enOferta ? lp.oferta : lp.precioVenta,
           precioNormal: lp.precioVenta,

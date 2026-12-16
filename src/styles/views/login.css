@@ -29,3 +29,21 @@
 .auth-reset + .btn-full {
   margin-top: 8px;
 }
+
+.auth-bloqueo {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  color: #7f1d1d;
+  background: #fef2f2;
+}
+
+.auth-bloqueo p {
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+
+.auth-bloqueo .btn-full {
+  margin-top: 12px;
+}

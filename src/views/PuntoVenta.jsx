@@ -9,6 +9,7 @@ import { ajustarStockLocal, actualizarProductoLocal, cambiarEstadoProductoLocal,
 import BarcodeScanner from '../components/BarcodeScanner';
 import { CATEGORIAS, UNIDADES_MEDIDA, convertirACantidadBase, unidadBaseDesdeUnidadMedida, etiquetaUnidadIngreso, formatStock } from '../screens/inventario/gestionProductosData';
 import TourGuiado from '../components/TourGuiado';
+import ImagenConFallback from '../components/ImagenConFallback';
 import '../styles/views/pointOfSale.css';
 
 const metodosBase = ['Débito', 'Efectivo', 'Transferencia'];
@@ -30,6 +31,13 @@ const formatearGranel = (cantidadBase, base) => (
 const montoABase = (monto, precioPorUnidad) => Math.round((Number(monto) * 1000) / Number(precioPorUnidad));
 
 const subtotalLinea = (item) => (item.esGranel ? item.monto : item.precio * (item.cantidad || 1));
+
+// Foto del producto en las tarjetas. Si no tiene, o el enlace falla, se muestra un ícono.
+const FotoProducto = ({ url, icono = '📦' }) => (
+  <div className="product-photo" aria-hidden="true">
+    <ImagenConFallback url={url} fallback={<i>{icono}</i>} />
+  </div>
+);
 
 const formatearFechaHora = (fecha) => {
   return fecha.toLocaleString('es-CL', {
@@ -1003,6 +1011,7 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
                   disabled={deshabilitado}
                   title={deshabilitado ? `No se puede elegir ${producto.nombre}: ${sinStock ? 'sin stock' : 'ya seleccionaste todo el stock disponible'}.` : `Stock disponible: ${stockDisponible - cantidadSeleccionada}`}
                 >
+                  <FotoProducto url={producto.imagenUrl} />
                   <span>{producto.nombre}</span>
                   <strong>${producto.precio.toLocaleString('es-CL')}</strong>
                   <small className="product-stock">{sinStock ? 'Sin stock' : `Stock disponible: ${stockDisponible - cantidadSeleccionada}`}</small>
@@ -1167,16 +1176,7 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
                     disabled={!cajaAbierta || sinStock}
                     key={receta.id}
                   >
-                    {/* Espacio para la foto de la receta (se llena cuando exista imagenUrl) */}
-                    <div style={{
-                      width: '100%', aspectRatio: '4 / 3', borderRadius: 8, overflow: 'hidden',
-                      background: 'rgba(127,127,127,0.12)', display: 'flex', alignItems: 'center',
-                      justifyContent: 'center', fontSize: 28, marginBottom: 6,
-                    }}>
-                      {receta.imagenUrl
-                        ? <img src={receta.imagenUrl} alt={receta.nombre} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        : <span aria-hidden="true">🍽️</span>}
-                    </div>
+                    <FotoProducto url={receta.imagenUrl} icono="🍽️" />
                     <span>{receta.nombre}</span>
                     <strong>${receta.precio.toLocaleString('es-CL')}</strong>
                     <small className="product-stock">
@@ -1198,6 +1198,7 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
                   disabled={!cajaAbierta || producto.stockActual <= 0}
                   key={producto.id}
                 >
+                  <FotoProducto url={producto.imagenUrl} />
                   <span>{producto.nombre}</span>
                   <strong>
                     ${producto.precio.toLocaleString('es-CL')}{granel ? ` / ${etiquetaGranel(base)}` : ''}

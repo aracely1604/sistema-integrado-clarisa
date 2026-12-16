@@ -7,6 +7,10 @@ import {
 } from '../models/authModel';
 import { auth, db } from '../firebase';
 import { iniciarRegistroSesion } from '../controllers/EmpleadoControl';
+import {
+  MAX_INTENTOS, contrasenaCambiadaTrasBloqueo, correoValido, esErrorDeCredenciales, normalizarCorreo,
+  obtenerBloqueo, quitarBloqueo, registrarIntentoFallido, suscribirBloqueo,
+} from '../controllers/BloqueoLoginControl';
 import '../styles/views/login.css';
 
 function Login({ navigate, notify }) {
@@ -18,21 +22,26 @@ function Login({ navigate, notify }) {
 
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
-  const [bloqueadoHasta, setBloqueadoHasta] = useState(0);
-  const intentosKey = `login-intentos:${user.trim().toLowerCase()}`;
-  const bloqueado = bloqueadoHasta > Date.now();
+  const passRef = useRef(null);
+  const botonEntrarRef = useRef(null);
+  const enviandoRef = useRef(false); // evita contar dos veces un mismo intento (doble Enter o doble clic)
+  const [enviando, setEnviando] = useState(false);
+
+  // Cuenta bloqueada por intentos fallidos (HU-51). No vence con el tiempo: la desbloquea el
+  // Administrador o el cambio de contraseña.
+  const [correoBloqueado, setCorreoBloqueado] = useState('');
+  const bloqueado = Boolean(correoBloqueado) && normalizarCorreo(user) === correoBloqueado;
+
+  // Si el Administrador la desbloquea mientras esta pantalla está abierta, se habilita sola.
   useEffect(() => {
-    const registro = JSON.parse(localStorage.getItem(intentosKey) || '{"fallidos":0,"bloqueadoHasta":0}');
-    setBloqueadoHasta(Number(registro.bloqueadoHasta || 0));
-    if (registro.bloqueadoHasta > Date.now()) {
-      const timer = setTimeout(() => {
-        localStorage.removeItem(intentosKey);
-        setBloqueadoHasta(0);
-      }, registro.bloqueadoHasta - Date.now());
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [intentosKey]);
+    if (!correoBloqueado) return undefined;
+    return suscribirBloqueo(correoBloqueado, (estado) => {
+      if (estado.bloqueado || enviandoRef.current) return; // durante un ingreso lo resuelve handleLogin
+      setCorreoBloqueado('');
+      notify('Tu cuenta fue desbloqueada. Ya puedes iniciar sesión.', 'success');
+    });
+  }, [correoBloqueado, notify]);
+
   const [modoRegistro, setModoRegistro] = useState(false);
   const [solicitudPendienteUid, setSolicitudPendienteUid] = useState(() => localStorage.getItem('solicitudPendienteUid') || '');
   const [registro, setRegistro] = useState({
@@ -173,24 +182,56 @@ function Login({ navigate, notify }) {
     setSolicitudPendienteUid(uid);
   };
 
-  const handleLogin = async () => {
-    if (bloqueado) return;
-    const email = user.trim().toLowerCase();
+  // El aviso se cierra con Enter. Se quita el foco del campo para que esa tecla no envíe otro intento.
+  const avisar = (mensaje, tipo) => {
+    document.activeElement?.blur?.();
+    notify(mensaje, tipo);
+  };
+
+  const mostrarBloqueo = (email) => {
+    setCorreoBloqueado(email);
+    avisar('Tu cuenta está bloqueada. Contacta con el Administrador para que la desbloquee, o puedes cambiar tu contraseña.', 'error');
+  };
+
+  const handleLogin = async ({ trasCambioDeContrasena = false } = {}) => {
+    if (enviandoRef.current || (bloqueado && !trasCambioDeContrasena)) return;
+    const email = normalizarCorreo(user);
     const p = pass.trim();
 
     if (!email || !p) {
-      notify('Por favor, ingresa tu correo y contraseña.', 'error');
+      avisar('Por favor, ingresa tu correo y contraseña.', 'error');
+      return;
+    }
+    if (!correoValido(email)) {
+      avisar('El correo no es válido.', 'error');
       return;
     }
 
+    enviandoRef.current = true;
+    setEnviando(true);
     try {
+      const estado = await obtenerBloqueo(email);
+      if (!estado.bloqueado) setCorreoBloqueado('');
+      if (estado.bloqueado) {
+        if (!trasCambioDeContrasena) {
+          mostrarBloqueo(email);
+          return;
+        }
+        if (!(await contrasenaCambiadaTrasBloqueo(email, p, estado.bloqueadoEn))) {
+          avisar('La cuenta sigue bloqueada. Cambia la contraseña desde el correo que te enviamos e ingresa con la nueva.', 'error');
+          return;
+        }
+      }
+
       // A newly approved account can still be signed in from the account
       // creation flow. Refresh the Firebase auth event so AuthContext reloads
       // the approved role and does not keep the earlier role-less profile.
       if (auth.currentUser) await signOut(auth);
       const credenciales = await signInWithEmailAndPassword(auth, email, p);
-      localStorage.removeItem(intentosKey);
-      setBloqueadoHasta(0);
+      setCorreoBloqueado('');
+      if (estado.fallidos > 0) {
+        quitarBloqueo(email).catch((error) => console.error('No se pudo reiniciar el conteo de intentos:', error));
+      }
       const uid = credenciales.user.uid;
       const docSnap = await getDoc(doc(db, 'usuarios', uid));
 
@@ -229,15 +270,25 @@ function Login({ navigate, notify }) {
       }
 
       activarEscuchaSolicitud(uid);
-      notify('Tu cuenta existe en Auth, pero aún no fue aprobada por el administrador.', 'info');
+      avisar('Tu cuenta existe en Auth, pero aún no fue aprobada por el administrador.', 'info');
     } catch (error) {
       console.error(error);
-      const registro = JSON.parse(localStorage.getItem(intentosKey) || '{"fallidos":0,"bloqueadoHasta":0}');
-      const fallidos = Number(registro.fallidos || 0) + 1;
-      const nuevo = fallidos >= 3 ? { fallidos: 0, bloqueadoHasta: Date.now() + 15 * 60 * 1000 } : { fallidos, bloqueadoHasta: 0 };
-      localStorage.setItem(intentosKey, JSON.stringify(nuevo));
-      setBloqueadoHasta(nuevo.bloqueadoHasta);
-      notify(fallidos >= 3 ? 'Alcanzaste el límite de 3 intentos. Espera 15 minutos antes de volver a intentarlo.' : `Correo o contraseña incorrectos, o cuenta aún no aprobada. Te quedan ${3 - fallidos} intento(s).`, 'error');
+      // Solo cuentan los errores de correo o contraseña; una falla de red no gasta un intento.
+      if (!esErrorDeCredenciales(error)) {
+        if (error?.code === 'auth/too-many-requests') avisar('Demasiados intentos seguidos. Espera un momento e inténtalo de nuevo.', 'error');
+        else avisar('No se pudo iniciar sesión. Revisa tu conexión e inténtalo de nuevo.', 'error');
+        return;
+      }
+      const { fallidos, bloqueado: quedoBloqueada } = await registrarIntentoFallido(email);
+      if (quedoBloqueada) {
+        mostrarBloqueo(email);
+        return;
+      }
+      const restantes = MAX_INTENTOS + 1 - fallidos;
+      avisar(`Correo o contraseña incorrectos, o cuenta aún no aprobada. ${restantes === 1 ? 'Te queda 1 intento' : `Te quedan ${restantes} intentos`} antes de que la cuenta se bloquee.`, 'error');
+    } finally {
+      enviandoRef.current = false;
+      if (montadoRef.current) setEnviando(false);
     }
   };
 
@@ -389,20 +440,62 @@ function Login({ navigate, notify }) {
               onChange={(e) => setUser(e.target.value)}
               placeholder="Correo electrónico"
               className="field"
+              type="email"
+              autoComplete="username"
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                e.stopPropagation();
+                passRef.current?.focus();
+              }}
             />
             <input
+              ref={passRef}
               type="password"
+              autoComplete="current-password"
               value={pass}
               onChange={(e) => setPass(e.target.value)}
               placeholder="Contraseña"
               className="field"
-              onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                e.stopPropagation();
+                botonEntrarRef.current?.click();
+              }}
             />
-            <button type="button" onClick={restablecerContrasena} className="link-button auth-reset">
-              ¿Olvidaste tu contraseña?
-            </button>
-            <button onClick={handleLogin} className="btn btn-primary btn-full" disabled={bloqueado}>
-              {bloqueado ? 'Acceso bloqueado temporalmente' : 'Entrar'}
+            {bloqueado ? (
+              <div className="auth-bloqueo" role="alert">
+                <strong>Cuenta bloqueada</strong>
+                <p>
+                  Superaste los {MAX_INTENTOS} intentos permitidos. Contacta con el Administrador para que
+                  desbloquee tu cuenta, o puedes cambiar tu contraseña.
+                </p>
+                <button type="button" onClick={restablecerContrasena} className="btn btn-secondary btn-full">
+                  Cambiar contraseña
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleLogin({ trasCambioDeContrasena: true })}
+                  className="link-button auth-reset"
+                  disabled={enviando}
+                >
+                  {enviando ? 'Comprobando…' : 'Ya la cambié: entrar con la nueva'}
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={restablecerContrasena} className="link-button auth-reset">
+                ¿Olvidaste tu contraseña?
+              </button>
+            )}
+            <button
+              ref={botonEntrarRef}
+              type="button"
+              onClick={() => handleLogin()}
+              className="btn btn-primary btn-full"
+              disabled={bloqueado || enviando}
+            >
+              {bloqueado ? 'Cuenta bloqueada' : enviando ? 'Entrando…' : 'Iniciar sesión'}
             </button>
           </>
         )}

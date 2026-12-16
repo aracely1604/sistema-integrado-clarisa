@@ -15,7 +15,7 @@ import {
   verificarDuplicadosEmpleado,
 } from '../controllers/EmpleadoControl';
 import { obtenerHorarioLocal } from '../controllers/LocalControl'; // TODO: ajustar la ruta según donde guardes LocalControl.jsx
-import { useAuth, estaRealmenteEnLinea  } from '../controllers/AuthContext';
+import { useAuth, estaRealmenteEnLinea } from '../controllers/AuthContext';
 import {
   ROLES, TURNOS, LOCALES_LIST, LOCAL_LABELS, LOCAL_COLORS,
   formatearRut, rutValido, localesAsignados, construirLocalAsignado, rolUsaUnSoloLocal, rolTieneTurno,
@@ -25,6 +25,7 @@ import {
   registrarCambiosDeCuenta, registrarAltaDeCuenta, suscribirHistorialCambios,
 } from '../controllers/HistorialCambiosControl';
 import { ETIQUETAS_TIPO_CAMBIO } from '../models/HistorialCambiosModel';
+import { normalizarCorreo, quitarBloqueo, suscribirBloqueo } from '../controllers/BloqueoLoginControl';
 import AyudaTooltip from '../components/AyudaTooltip';
 import TourGuiado from '../components/TourGuiado';
 import '../css/PersonalScreen.css';
@@ -100,11 +101,6 @@ function formatFechaHora(iso) {
     + ' ' + d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Santiago' });
 }
 
-function estaEnLinea(ultimaConexion) {
-  if (!ultimaConexion) return false;
-  return (Date.now() - new Date(ultimaConexion).getTime()) < 15 * 60 * 1000;
-}
-
 function usuarioActivo(usuario) {
   return usuario?.activo !== false;
 }
@@ -167,6 +163,22 @@ function Badge({ label, level }) {
   );
 }
 
+// Distintivos de la cuenta en la lista: desactivada por el Administrador o bloqueada por intentos fallidos.
+function EtiquetasCuenta({ emp, bloqueada }) {
+  return (
+    <>
+      {bloqueada && (
+        <span className="ps-badge" title="Superó los intentos permitidos para iniciar sesión"
+          style={{ backgroundColor: 'var(--color-peligro-fondo)', color: 'var(--color-peligro-texto)', alignItems: 'center', gap: 4 }}>
+          <FiLock size={10} />
+          <span className="ps-badge-text">Bloqueada</span>
+        </span>
+      )}
+      {!usuarioActivo(emp) && <Badge label="Desactivada" level="low" />}
+    </>
+  );
+}
+
 // ─── Spinner (equivalente a ActivityIndicator) ───────────────────────────────
 function Spinner({ size = 20, color = '#2C3E50' }) {
   return (
@@ -200,10 +212,35 @@ function useWindowWidth() {
   return width;
 }
 
+// ─── Hook: correos bloqueados por intentos fallidos (solo Administrador) ─────
+function useCorreosBloqueados(usuarios, habilitado) {
+  const [bloqueados, setBloqueados] = useState(() => new Set());
+  // Texto estable: la lista de usuarios cambia seguido por la presencia, los correos no.
+  const correos = habilitado
+    ? [...new Set(usuarios.map((u) => normalizarCorreo(u.email)).filter(Boolean))].sort().join(' ')
+    : '';
+
+  useEffect(() => {
+    setBloqueados(new Set());
+    if (!correos) return undefined;
+    const cancelar = correos.split(' ').map((correo) => suscribirBloqueo(correo, ({ bloqueado }) => {
+      setBloqueados((previos) => {
+        if (previos.has(correo) === bloqueado) return previos;
+        const nuevos = new Set(previos);
+        if (bloqueado) nuevos.add(correo); else nuevos.delete(correo);
+        return nuevos;
+      });
+    }));
+    return () => cancelar.forEach((fn) => fn());
+  }, [correos]);
+
+  return bloqueados;
+}
+
 // ─── Componente Historial en tiempo real ─────────────────────────────────────
 // Lee desde el nodo externo historialPersonal (filtrado por empleadoId),
 // ya no desde usuarios/{empleadoId}/historial.
-function HistorialTab({ empleadoId, colors }) {
+function HistorialTab({ empleadoId, enLinea, ultimaConexion, colors }) {
   const [historial, setHistorial] = useState([]);
   const [cargando,  setCargando]  = useState(true);
 
@@ -251,7 +288,9 @@ function HistorialTab({ empleadoId, colors }) {
             <div key={h.id} className="ps-info-row" style={{ borderBottom: i < arr.length - 1 ? `0.5px solid ${colors.border}` : 'none' }}>
               <span style={{ flex: 1, fontSize: 12, color: 'var(--color-exito-texto)', fontWeight: 600 }}>{h.entrada}</span>
               <span style={{ flex: 1, fontSize: 12, color: h.salida ? colors.textPrimary : 'var(--color-aviso)' }}>
-                {h.salida ?? '⏳ En turno'}
+                {h.salida ?? (i === 0 && enLinea
+                  ? '⏳ En turno'
+                  : `Sin cerrar sesión${i === 0 && ultimaConexion ? ` · última actividad ${formatFechaHora(ultimaConexion)}` : ''}`)}
               </span>
               <div style={{ flex: 1 }}>
                 <Badge
@@ -336,6 +375,85 @@ function HistorialCambiosTab({ empleadoId, colors }) {
 }
 
 // ─── Modal: Detalle / Editar empleado ────────────────────────────────────────
+// Aviso de cuenta bloqueada por intentos fallidos, con el botón para desbloquearla (solo Administrador).
+function AvisoCuentaBloqueada({ correo }) {
+  const [bloqueada, setBloqueada] = useState(false);
+  const [procesando, setProcesando] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setBloqueada(false);
+    setError('');
+    return suscribirBloqueo(correo, (estado) => setBloqueada(estado.bloqueado));
+  }, [correo]);
+
+  if (!bloqueada) return null;
+
+  async function desbloquear() {
+    setProcesando(true);
+    setError('');
+    try {
+      await quitarBloqueo(correo);
+      setBloqueada(false);
+    } catch (err) {
+      console.error('No se pudo desbloquear la cuenta:', err);
+      setError('No se pudo desbloquear la cuenta. Intenta de nuevo.');
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  return (
+    <div role="alert" className="ps-row" style={{
+      gap: 12, flexWrap: 'wrap', marginBottom: 14, padding: 12, borderRadius: 10,
+      backgroundColor: 'var(--color-peligro-fondo)', color: 'var(--color-peligro-texto)',
+    }}>
+      <FiLock size={18} />
+      <div style={{ flex: 1, minWidth: 180 }}>
+        <p style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>Cuenta bloqueada</p>
+        <p style={{ margin: 0, fontSize: 12 }}>Superó los intentos permitidos para iniciar sesión.</p>
+        {error && <p style={{ margin: '4px 0 0', fontSize: 12, fontWeight: 600 }}>{error}</p>}
+      </div>
+      <button type="button" className="ps-toggle-btn" onClick={desbloquear} disabled={procesando}
+        style={{ borderColor: 'var(--color-peligro)', backgroundColor: 'var(--color-peligro)' }}>
+        <span className="ps-toggle-btn-text" style={{ color: '#FFFFFF', fontWeight: 600 }}>
+          {procesando ? 'Desbloqueando…' : 'Desbloquear cuenta'}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+// Aviso de cuenta desactivada, con el botón para volver a activarla (solo Administrador).
+function AvisoCuentaDesactivada({ onActivar }) {
+  const [procesando, setProcesando] = useState(false);
+
+  async function activar() {
+    setProcesando(true);
+    await onActivar();
+    setProcesando(false);
+  }
+
+  return (
+    <div role="status" className="ps-row" style={{
+      gap: 12, flexWrap: 'wrap', marginBottom: 14, padding: 12, borderRadius: 10,
+      backgroundColor: 'var(--color-aviso-fondo)', color: 'var(--color-aviso-texto)',
+    }}>
+      <FiAlertTriangle size={18} />
+      <div style={{ flex: 1, minWidth: 180 }}>
+        <p style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>Cuenta desactivada</p>
+        <p style={{ margin: 0, fontSize: 12 }}>Esta persona no puede iniciar sesión.</p>
+      </div>
+      <button type="button" className="ps-toggle-btn" onClick={activar} disabled={procesando}
+        style={{ borderColor: 'var(--color-exito)', backgroundColor: 'var(--color-exito)' }}>
+        <span className="ps-toggle-btn-text" style={{ color: '#FFFFFF', fontWeight: 600 }}>
+          {procesando ? 'Activando…' : 'Activar cuenta'}
+        </span>
+      </button>
+    </div>
+  );
+}
+
 function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, esNuevo, esAdmin, verificarDuplicados, horariosLocales }) {
   const { colors } = useTheme();
   const { usuario: usuarioSesion } = useAuth();
@@ -524,6 +642,14 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
         </div>
 
         <div className="ps-scroll" style={{ flex: 1, minHeight: 0 }}>
+
+          {esAdmin && !esNuevo && <AvisoCuentaBloqueada correo={empleado.email} />}
+          {esAdmin && !esNuevo && !usuarioActivo(empleado) && (
+            <AvisoCuentaDesactivada onActivar={async () => {
+              // El formulario también se actualiza, para que "Guardar cambios" no la vuelva a desactivar.
+              if (await onDesactivar(empleado.id)) set('activo', true);
+            }} />
+          )}
 
           {/* ── TAB DATOS ── */}
           {tab === 'datos' && (
@@ -941,7 +1067,7 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
                 ))}
               </div>}
               {!esAdmin || subHistorial === 'sesiones'
-                ? <HistorialTab empleadoId={empleado.id} colors={colors} />
+                ? <HistorialTab empleadoId={empleado.id} enLinea={estaRealmenteEnLinea(empleado)} ultimaConexion={empleado.ultimaConexion} colors={colors} />
                 : <HistorialCambiosTab empleadoId={empleado.id} colors={colors} />}
             </div>
           )}
@@ -981,11 +1107,11 @@ function ModalEmpleado({ empleado, visible, onClose, onGuardar, onDesactivar, es
 }
 
 // ─── Tarjeta de empleado (card view) ─────────────────────────────────────────
-function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
+function EmpleadoCard({ emp, bloqueada, onPress, colors, horariosLocales }) {
   const rol    = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: 'var(--color-texto-secundario)' }), label: etiquetaRol(emp.rol) };
   const turno  = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
   const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
-  const enLinea = !!emp.sesionActiva;
+  const enLinea = estaRealmenteEnLinea(emp);
   const locales  = localesDeEmpleado(emp);
   const localCol = locales[0] ? LOCAL_COLORS[locales[0]] : null;
 
@@ -1010,8 +1136,8 @@ function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
       {/* Info */}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="ps-row" style={{ gap: 6, marginBottom: 3 }}>
-          <p className="ps-emp-nombre" style={{ color: colors.textPrimary }}>{nombreCompleto(emp)}</p>
-          {!emp.activo && <Badge label="Inactivo" level="neutral" />}
+          <p className="ps-emp-nombre" style={{ color: colors.textPrimary, flex: '0 1 auto' }}>{nombreCompleto(emp)}</p>
+          <EtiquetasCuenta emp={emp} bloqueada={bloqueada} />
         </div>
         <p className="ps-emp-rut" style={{ color: colors.textSecondary, margin: 0 }}>{emp.rut}</p>
         <div className="ps-row" style={{ gap: 5, marginTop: 5, flexWrap: 'wrap' }}>
@@ -1064,13 +1190,13 @@ function EmpleadoCard({ emp, onPress, colors, horariosLocales }) {
 }
 
 // ─── Fila de tabla (table view) ───────────────────────────────────────────────
-function EmpleadoFila({ emp, onPress, colors: colorsProp, isLast, horariosLocales }) {
+function EmpleadoFila({ emp, bloqueada, onPress, colors: colorsProp, isLast, horariosLocales }) {
   const { colors: colorsTheme } = useTheme();
   const colors  = colorsProp ?? colorsTheme;
   const rol     = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: 'var(--color-texto-secundario)' }), label: etiquetaRol(emp.rol) };
   const turno   = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
   const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
-  const enLinea = !!emp.sesionActiva;
+  const enLinea = estaRealmenteEnLinea(emp);
   const locales  = localesDeEmpleado(emp);
   const localCol = locales[0] ? LOCAL_COLORS[locales[0]] : null;
 
@@ -1149,18 +1275,20 @@ function EmpleadoFila({ emp, onPress, colors: colorsProp, isLast, horariosLocale
           <span style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: enLinea ? 'var(--color-exito)' : '#BDC3C7', marginTop: 1 }} />
           <span style={{ fontSize: 10, color: colors.textSecondary }}>{formatFechaHora(emp.ultimaConexion)}</span>
         </div>
-        {!emp.activo && <Badge label="Inactivo" level="neutral" />}
+        <div className="ps-row" style={{ gap: 4, marginTop: 3 }}>
+          <EtiquetasCuenta emp={emp} bloqueada={bloqueada} />
+        </div>
       </div>
     </button>
   );
 }
 
 // ─── Fila compacta para tabla mobile ─────────────────────────────────────────
-function EmpleadoFilaMobile({ emp, onPress, colors, isLast, horariosLocales }) {
+function EmpleadoFilaMobile({ emp, bloqueada, onPress, colors, isLast, horariosLocales }) {
   const rol    = { ...(ROLES[normalizarRol(emp.rol)] ?? { bg: '#F0F3F4', text: 'var(--color-texto-secundario)' }), label: etiquetaRol(emp.rol) };
   const turno  = emp.turno ? (TURNOS[emp.turno] ?? { label: emp.turno }) : null; // administrador no tiene turno
   const rangoTurno = obtenerRangoTurno(horariosLocales, emp.localAsignado, emp.turno, emp.rol);
-  const enLinea = !!emp.sesionActiva;
+  const enLinea = estaRealmenteEnLinea(emp);
 
   return (
     <button
@@ -1184,6 +1312,9 @@ function EmpleadoFilaMobile({ emp, onPress, colors, isLast, horariosLocales }) {
         <div style={{ minWidth: 0, flex: 1 }}>
           <p style={{ fontSize: 12, fontWeight: 600, color: colors.textPrimary, margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nombreCompleto(emp)}</p>
           <p style={{ fontSize: 10, color: colors.textSecondary, margin: 0 }}>{emp.rut}</p>
+          <div className="ps-row" style={{ gap: 4, flexWrap: 'wrap' }}>
+            <EtiquetasCuenta emp={emp} bloqueada={bloqueada} />
+          </div>
         </div>
       </div>
 
@@ -1215,9 +1346,9 @@ function EmpleadoFilaMobile({ emp, onPress, colors, isLast, horariosLocales }) {
 // ─── Métricas KPI ─────────────────────────────────────────────────────────────
 function MetricasPersonal({ usuarios, colors, esAdmin }) {
   const usuariosActivos = usuarios.filter(usuarioActivo);
-  const total      = usuariosActivos.length;
+  const total      = esAdmin ? usuarios.length : usuariosActivos.length;
   const activos    = usuariosActivos.length;
-  const enLinea    = usuariosActivos.filter(e => estaEnLinea(e.ultimaConexion)).length;
+  const enLinea    = usuariosActivos.filter(estaRealmenteEnLinea).length;
   const cajeros    = usuariosActivos.filter(e => normalizarRol(e.rol) === 'cajero').length;
   const repartidores = usuariosActivos.filter(e => normalizarRol(e.rol) === 'delivery').length;
   const supervisores = usuariosActivos.filter(e => normalizarRol(e.rol) === 'supervisor').length;
@@ -1243,14 +1374,29 @@ function MetricasPersonal({ usuarios, colors, esAdmin }) {
   );
 }
 
-// Tour de la ventana "Usuarios activos" (HU-50). Los pasos cuyo elemento no exista en la
+// Tour de la ventana "Usuarios" (HU-50). Los pasos cuyo elemento no exista en la
 // versión de escritorio o móvil activa se omiten automáticamente.
 const PASOS_TOUR_USUARIOS = [
   { target: '[data-tour="usr-kpis"]', content: 'Resumen de tu equipo: total de usuarios, activos, en línea ahora, cajeros, repartidores y supervisores.' },
   { target: '[data-tour="usr-vista"]', content: 'Cambia entre la vista de tabla y la vista de tarjetas.' },
-  { target: '[data-tour="usr-filtros"]', content: 'Busca a una persona por nombre o RUT y filtra la lista por rol (Cajero, Cocinero, Delivery, Supervisor) y por local.' },
+  { target: '[data-tour="usr-filtros"]', content: 'Busca a una persona por nombre o RUT y filtra la lista por rol (Cajero, Cocinero, Delivery, Supervisor) y por local. El Administrador también puede filtrar las cuentas activas, desactivadas y bloqueadas.' },
   { target: '[data-tour="usr-lista"]', content: 'Lista de tu equipo con el rol y el turno de cada persona. Presiona a un empleado para abrir su ficha: datos, locales asignados, actividad y cambios rápidos.' },
 ];
+
+// Estado de la cuenta. Solo el Administrador ve las desactivadas y las bloqueadas, porque es quien puede cambiarlas.
+const ESTADOS_CUENTA = [
+  { id: null,          label: 'Todos los estados' },
+  { id: 'activa',      label: 'Activas' },
+  { id: 'desactivada', label: 'Desactivadas' },
+  { id: 'bloqueada',   label: 'Bloqueadas' },
+];
+
+function cumpleEstado(emp, estado, bloqueados, esAdmin) {
+  if (!esAdmin || estado === 'activa') return usuarioActivo(emp);
+  if (estado === 'desactivada') return !usuarioActivo(emp);
+  if (estado === 'bloqueada')   return bloqueados.has(normalizarCorreo(emp.email));
+  return true;
+}
 
 // ─── Barra de filtros ─────────────────────────────────────────────────────────
 function FiltroBar({ filtros, setFiltros, colors, esAdmin }) {
@@ -1296,6 +1442,18 @@ function FiltroBar({ filtros, setFiltros, colors, esAdmin }) {
         </button>
       ))}
 
+      {/* Estado de la cuenta */}
+      {esAdmin && ESTADOS_CUENTA.map(s => (
+        <button key={String(s.id)} type="button" onClick={() => setFiltros(p => ({ ...p, estado: s.id }))}
+          className="ps-filter-chip"
+          style={{
+            borderColor: filtros.estado === s.id ? 'var(--color-texto-titulo)' : colors.border,
+            backgroundColor: filtros.estado === s.id ? 'var(--color-texto-titulo)' : 'transparent',
+          }}>
+          <span className="ps-filter-chip-text" style={{ color: filtros.estado === s.id ? '#FFFFFF' : colors.textSecondary }}>{s.label}</span>
+        </button>
+      ))}
+
     </div>
   );
 }
@@ -1303,10 +1461,10 @@ function FiltroBar({ filtros, setFiltros, colors, esAdmin }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // LAYOUT DESKTOP
 // ─────────────────────────────────────────────────────────────────────────────
-function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, verificarDuplicados, horariosLocales }) {
+function DesktopLayout({ usuarios, bloqueados, onGuardar, onDesactivar, onClose, esAdmin, verificarDuplicados, horariosLocales }) {
   const { colors } = useTheme();
   const [vista,    setVista]    = useState('tabla'); // 'tabla' | 'cards'
-  const [filtros,  setFiltros]  = useState({ busqueda: '', rol: null, local: null });
+  const [filtros,  setFiltros]  = useState({ busqueda: '', rol: null, local: null, estado: null });
   const [modalEmpId, setModalEmpId] = useState(null);
   const modalEmp = modalEmpId === 'nuevo' ? null : usuarios.find(e => e.id === modalEmpId) ?? null;
 
@@ -1316,7 +1474,7 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
     // Solo el administrador puede ver empleados con rol "supervisor".
     // Un "supervisor" que mira la lista no ve a otros supervisores.
     if (!esAdmin && normalizarRol(e.rol) === 'supervisor') return false;
-    if (!usuarioActivo(e)) return false;
+    if (!cumpleEstado(e, filtros.estado, bloqueados, esAdmin)) return false;
     if (filtros.rol   && normalizarRol(e.rol) !== filtros.rol)   return false;
     if (filtros.local && !localesAsignados(e.localAsignado).includes(filtros.local)) return false;
     if (filtros.busqueda) {
@@ -1324,7 +1482,7 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
       if (!nombreCompleto(e).toLowerCase().includes(q) && !e.rut.includes(q)) return false;
     }
     return true;
-  }), [usuarios, filtros, esAdmin]);
+  }), [usuarios, filtros, esAdmin, bloqueados]);
 
   return (
     <div className="psd-screen" style={{ backgroundColor: colors.bg }}>
@@ -1337,9 +1495,9 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
           <div className="ps-row" style={{ gap: 8 }}>
             <FaUsers size={18} color={colors.textPrimary} />
             <div>
-              <p className="psd-topbar-title" style={{ color: colors.textPrimary }}>Usuarios activos</p>
+              <p className="psd-topbar-title" style={{ color: colors.textPrimary }}>Usuarios</p>
               <p className="psd-topbar-sub" style={{ color: colors.textSecondary }}>
-                {usuarios.filter(usuarioActivo).length} usuarios disponibles · {usuarios.filter(e => usuarioActivo(e) && estaEnLinea(e.ultimaConexion)).length} en línea ahora
+                {usuarios.filter(usuarioActivo).length} usuarios activos · {usuarios.filter(e => usuarioActivo(e) && estaRealmenteEnLinea(e)).length} en línea ahora
               </p>
             </div>
           </div>
@@ -1360,7 +1518,7 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
 
           {/* Filtros + toggle vista */}
           <div className="ps-row" style={{ justifyContent: 'space-between', marginTop: 16, marginBottom: 4 }}>
-            <p className="ps-section-label" style={{ color: colors.textSecondary, margin: 0 }}>USUARIOS ACTIVOS · {empFiltrados.length}</p>
+            <p className="ps-section-label" style={{ color: colors.textSecondary, margin: 0 }}>USUARIOS · {empFiltrados.length}</p>
             <div data-tour="usr-vista" className="ps-row" style={{ gap: 4 }}>
               {[{ id: 'tabla', Icon: FiList }, { id: 'cards', Icon: FiGrid }].map(v => (
                 <button key={v.id} type="button" onClick={() => setVista(v.id)}
@@ -1386,10 +1544,10 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
               {empFiltrados.length === 0 ? (
                 <div className="ps-empty-box" style={{ border: 'none', margin: 16 }}>
                   <FiUser size={22} color="#BDC3C7" style={{ marginBottom: 6 }} />
-                  <p className="ps-empty-text" style={{ color: colors.textSecondary }}>No hay usuarios activos con esos filtros</p>
+                  <p className="ps-empty-text" style={{ color: colors.textSecondary }}>No hay usuarios con esos filtros</p>
                 </div>
               ) : empFiltrados.map((emp, i) => (
-                <EmpleadoFila key={emp.id} emp={emp} colors={colors} horariosLocales={horariosLocales}
+                <EmpleadoFila key={emp.id} emp={emp} bloqueada={bloqueados.has(normalizarCorreo(emp.email))} colors={colors} horariosLocales={horariosLocales}
                   onPress={e => setModalEmpId(e.id)} isLast={i === empFiltrados.length - 1} />
               ))}
             </div>
@@ -1401,10 +1559,10 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
               {empFiltrados.length === 0 ? (
                 <div className="ps-empty-box" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
                   <FiUser size={22} color="#BDC3C7" style={{ marginBottom: 6 }} />
-                  <p className="ps-empty-text" style={{ color: colors.textSecondary }}>No hay usuarios activos con esos filtros</p>
+                  <p className="ps-empty-text" style={{ color: colors.textSecondary }}>No hay usuarios con esos filtros</p>
                 </div>
               ) : empFiltrados.map(emp => (
-                <EmpleadoCard key={emp.id} emp={emp} colors={colors} horariosLocales={horariosLocales} onPress={e => setModalEmpId(e.id)} />
+                <EmpleadoCard key={emp.id} emp={emp} bloqueada={bloqueados.has(normalizarCorreo(emp.email))} colors={colors} horariosLocales={horariosLocales} onPress={e => setModalEmpId(e.id)} />
               ))}
             </div>
           )}
@@ -1433,9 +1591,9 @@ function DesktopLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ve
 // ─────────────────────────────────────────────────────────────────────────────
 // LAYOUT MOBILE
 // ─────────────────────────────────────────────────────────────────────────────
-function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, verificarDuplicados, horariosLocales }) {
+function MobileLayout({ usuarios, bloqueados, onGuardar, onDesactivar, onClose, esAdmin, verificarDuplicados, horariosLocales }) {
   const { colors } = useTheme();
-  const [filtros,  setFiltros]  = useState({ busqueda: '', rol: null, local: null });
+  const [filtros,  setFiltros]  = useState({ busqueda: '', rol: null, local: null, estado: null });
   const [modalEmpId, setModalEmpId] = useState(null);
   const modalEmp = modalEmpId === 'nuevo' ? null : usuarios.find(e => e.id === modalEmpId) ?? null;
   const [vista,    setVista]    = useState('cards'); // 'cards' | 'tabla'
@@ -1446,7 +1604,7 @@ function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ver
     // Solo el administrador puede ver empleados con rol "supervisor".
     // Un "supervisor" que mira la lista no ve a otros supervisores.
     if (!esAdmin && normalizarRol(e.rol) === 'supervisor') return false;
-    if (!usuarioActivo(e)) return false;
+    if (!cumpleEstado(e, filtros.estado, bloqueados, esAdmin)) return false;
     if (filtros.rol   && normalizarRol(e.rol) !== filtros.rol)   return false;
     if (filtros.local && !localesAsignados(e.localAsignado).includes(filtros.local)) return false;
     if (filtros.busqueda) {
@@ -1454,7 +1612,7 @@ function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ver
       if (!nombreCompleto(e).toLowerCase().includes(q) && !e.rut.includes(q)) return false;
     }
     return true;
-  }), [usuarios, filtros, esAdmin]);
+  }), [usuarios, filtros, esAdmin, bloqueados]);
 
   return (
     <div className="ps-screen" style={{ backgroundColor: colors.bg }}>
@@ -1464,9 +1622,9 @@ function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ver
         <div className="ps-row" style={{ gap: 8 }}>
           <FaUsers size={16} color={colors.textPrimary} />
           <div>
-            <p className="ps-header-title" style={{ color: colors.textPrimary, margin: 0 }}>Usuarios activos</p>
+            <p className="ps-header-title" style={{ color: colors.textPrimary, margin: 0 }}>Usuarios</p>
             <p className="ps-header-sub" style={{ color: colors.textSecondary, margin: 0 }}>
-              {usuarios.filter(usuarioActivo).length} usuarios · {usuarios.filter(e => usuarioActivo(e) && estaEnLinea(e.ultimaConexion)).length} en línea
+              {usuarios.filter(usuarioActivo).length} activos · {usuarios.filter(e => usuarioActivo(e) && estaRealmenteEnLinea(e)).length} en línea
             </p>
           </div>
         </div>
@@ -1490,7 +1648,7 @@ function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ver
         {/* Section label + vista toggle */}
         <div className="ps-row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
           <p className="ps-section-label" style={{ color: colors.textSecondary, margin: 0 }}>
-            USUARIOS ACTIVOS · {empFiltrados.length}
+            USUARIOS · {empFiltrados.length}
           </p>
           <div data-tour="usr-vista" className="ps-row" style={{ gap: 4 }}>
             {[{ id: 'cards', Icon: FiGrid }, { id: 'tabla', Icon: FiList }].map(v => (
@@ -1508,10 +1666,10 @@ function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ver
           empFiltrados.length === 0 ? (
             <div className="ps-empty-box" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
               <FiUser size={22} color="#BDC3C7" style={{ marginBottom: 6 }} />
-              <p className="ps-empty-text" style={{ color: colors.textSecondary }}>No hay usuarios activos con esos filtros</p>
+              <p className="ps-empty-text" style={{ color: colors.textSecondary }}>No hay usuarios con esos filtros</p>
             </div>
           ) : empFiltrados.map(emp => (
-            <EmpleadoCard key={emp.id} emp={emp} colors={colors} horariosLocales={horariosLocales} onPress={e => setModalEmpId(e.id)} />
+            <EmpleadoCard key={emp.id} emp={emp} bloqueada={bloqueados.has(normalizarCorreo(emp.email))} colors={colors} horariosLocales={horariosLocales} onPress={e => setModalEmpId(e.id)} />
           ))
         )}
 
@@ -1526,10 +1684,10 @@ function MobileLayout({ usuarios, onGuardar, onDesactivar, onClose, esAdmin, ver
             {empFiltrados.length === 0 ? (
               <div className="ps-empty-box" style={{ border: 'none', margin: 16 }}>
                 <FiUser size={22} color="#BDC3C7" style={{ marginBottom: 6 }} />
-                <p className="ps-empty-text" style={{ color: colors.textSecondary }}>No hay usuarios activos con esos filtros</p>
+                <p className="ps-empty-text" style={{ color: colors.textSecondary }}>No hay usuarios con esos filtros</p>
               </div>
             ) : empFiltrados.map((emp, i) => (
-              <EmpleadoFilaMobile key={emp.id} emp={emp} colors={colors} horariosLocales={horariosLocales}
+              <EmpleadoFilaMobile key={emp.id} emp={emp} bloqueada={bloqueados.has(normalizarCorreo(emp.email))} colors={colors} horariosLocales={horariosLocales}
                 onPress={e => setModalEmpId(e.id)} isLast={i === empFiltrados.length - 1} />
             ))}
           </div>
@@ -1568,6 +1726,17 @@ export default function PersonalModal({ visible, onClose }) {
 
   const { usuario } = useAuth();
   const esAdmin = esAdministrador(usuario?.rol);
+
+  const bloqueados = useCorreosBloqueados(usuarios, visible && esAdmin);
+
+  // "En línea" depende de la hora: si alguien cierra el navegador no llega ningún cambio desde
+  // Firebase, así que la pantalla se vuelve a calcular cada 30 s.
+  const [, recalcularPresencia] = useState(0);
+  useEffect(() => {
+    if (!visible) return undefined;
+    const intervalo = setInterval(() => recalcularPresencia((n) => n + 1), 30 * 1000);
+    return () => clearInterval(intervalo);
+  }, [visible]);
 
   // Suscripción en tiempo real al usuarios
   useEffect(() => {
@@ -1647,7 +1816,7 @@ export default function PersonalModal({ visible, onClose }) {
   const handleDesactivar = useCallback(async (id) => {
     try {
       const emp = usuarios.find(e => e.id === id);
-      if (!emp) return;
+      if (!emp) return false;
       await toggleActivoEmpleado(id, !emp.activo);
       try {
         await registrarCambiosDeCuenta({
@@ -1656,9 +1825,11 @@ export default function PersonalModal({ visible, onClose }) {
       } catch (errHistorial) {
         console.error('No se pudo registrar el historial de cambios:', errHistorial);
       }
+      return true;
     } catch (err) {
       console.error('Error al cambiar estado:', err);
       setError('No se pudo cambiar el estado. Intenta de nuevo.');
+      return false;
     }
   }, [usuarios, usuario]);
 
@@ -1694,8 +1865,8 @@ export default function PersonalModal({ visible, onClose }) {
             </button>
           </div>
         ) : isDesktop
-          ? <DesktopLayout usuarios={usuarios} onGuardar={handleGuardar} onDesactivar={handleDesactivar} onClose={onClose} esAdmin={esAdmin} verificarDuplicados={verificarDuplicados} horariosLocales={horariosLocales} />
-          : <MobileLayout  usuarios={usuarios} onGuardar={handleGuardar} onDesactivar={handleDesactivar} onClose={onClose} esAdmin={esAdmin} verificarDuplicados={verificarDuplicados} horariosLocales={horariosLocales} />
+          ? <DesktopLayout usuarios={usuarios} bloqueados={bloqueados} onGuardar={handleGuardar} onDesactivar={handleDesactivar} onClose={onClose} esAdmin={esAdmin} verificarDuplicados={verificarDuplicados} horariosLocales={horariosLocales} />
+          : <MobileLayout  usuarios={usuarios} bloqueados={bloqueados} onGuardar={handleGuardar} onDesactivar={handleDesactivar} onClose={onClose} esAdmin={esAdmin} verificarDuplicados={verificarDuplicados} horariosLocales={horariosLocales} />
         }
       </div>
     </div>

@@ -150,11 +150,11 @@ export async function logoutEmpleado(perfilId) {
 }
 
 // ─── Presencia ───
-export async function actualizarPresencia() {
-  const uid = auth.currentUser?.uid;
-  if (!uid) return;
+// perfilId es el documento de la persona en `usuarios`; en cuentas antiguas no coincide con el uid.
+export async function actualizarPresencia(perfilId) {
+  if (!auth.currentUser) return;
   try {
-    await updateDoc(doc(db, NODO, uid), {
+    await updateDoc(doc(db, NODO, perfilId || auth.currentUser.uid), {
       ultimaConexion: new Date().toISOString(),
     });
   } catch (_) {

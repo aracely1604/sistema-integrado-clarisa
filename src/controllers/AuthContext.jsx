@@ -86,7 +86,9 @@ export function minutosHastaFinTurno(turno, horarioLocal) {
 }
 
 // ─── Presencia ───
-const UMBRAL_PRESENCIA_MS = 90 * 1000;
+// Con la app abierta, ultimaConexion se renueva cada 30 s (hasta 60 s si la pestaña está en segundo plano).
+// Si deja de renovarse, la sesión se considera desconectada aunque nadie haya pulsado "Salir".
+const UMBRAL_PRESENCIA_MS = 2 * 60 * 1000;
 
 export function estaRealmenteEnLinea(usuario) {
   if (!usuario?.sesionActiva || !usuario?.ultimaConexion) return false;
@@ -180,7 +182,7 @@ export function AuthProvider({ children }) {
           }
         }
 
-        actualizarPresencia();
+        actualizarPresencia(usuarioRef.id);
 
         unsubDB = onSnapshot(usuarioRef, async (snapRT) => {
           if (snapRT.exists()) {
@@ -249,10 +251,11 @@ export function AuthProvider({ children }) {
   // ─── Presencia periódica ───
   useEffect(() => {
     if (!usuario) return;
-    actualizarPresencia();
-    const intervalo = setInterval(actualizarPresencia, 30 * 1000);
+    const avisarPresencia = () => actualizarPresencia(usuario.perfilId);
+    avisarPresencia();
+    const intervalo = setInterval(avisarPresencia, 30 * 1000);
     return () => clearInterval(intervalo);
-  }, [usuario?.uid]);
+  }, [usuario?.uid, usuario?.perfilId]);
 
   // ─── Cierre automático al fin de turno ───
   useEffect(() => {
