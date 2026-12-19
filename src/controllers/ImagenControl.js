@@ -6,6 +6,9 @@ export const TIPOS_IMAGEN_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp']
 export const TAMANO_MAX_MB = 5;
 const LADO_MAX_PX = 512;
 const CALIDAD_WEBP = 0.76;
+const CALIDAD_JPEG = 0.8;
+// Cada foto se guarda con un nombre único (si cambia, cambia la URL): el navegador puede conservarla
+const CACHE_UN_ANIO = 'public, max-age=31536000, immutable';
 
 // ─── Validación ───
 export function validarImagen(file) {
@@ -29,6 +32,8 @@ export function exigirImagenValida(file) {
 }
 
 // ─── Redimensionado en el navegador ───
+const aBlob = (canvas, tipo, calidad) => new Promise((resolve) => canvas.toBlob(resolve, tipo, calidad));
+
 async function optimizarImagen(file) {
   try {
     const bitmap = await createImageBitmap(file);
@@ -36,11 +41,20 @@ async function optimizarImagen(file) {
     const canvas = document.createElement('canvas');
     canvas.width  = Math.round(bitmap.width * escala);
     canvas.height = Math.round(bitmap.height * escala);
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close?.();
 
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', CALIDAD_WEBP));
-    return blob && blob.type === 'image/webp' ? blob : file;
+    let blob = await aBlob(canvas, 'image/webp', CALIDAD_WEBP);
+    if (blob?.type !== 'image/webp') {
+      // Safari no genera WebP: se usa JPEG (fondo blanco) en vez de subir la foto original, que pesa varios MB
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      blob = await aBlob(canvas, 'image/jpeg', CALIDAD_JPEG);
+      if (blob?.type !== 'image/jpeg') return file;
+    }
+    return blob.size < file.size ? blob : file;
   } catch {
     return file;
   }
@@ -57,7 +71,7 @@ export async function subirImagen(carpeta, idDoc, file, onProgress) {
   const archivoRef = ref(storage, imagenPath);
 
   try {
-    const subida = uploadBytesResumable(archivoRef, blob, { contentType: blob.type });
+    const subida = uploadBytesResumable(archivoRef, blob, { contentType: blob.type, cacheControl: CACHE_UN_ANIO });
     await new Promise((resolve, reject) => {
       subida.on('state_changed', (snapshot) => {
         if (snapshot.totalBytes > 0) {

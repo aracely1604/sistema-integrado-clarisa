@@ -132,6 +132,7 @@ export function useInventarioAlertas(local) {
     return {
       id: p.id,
       nombre: p.nombre,
+      imagenUrl: p.imagenUrl,
       local,
       qty: convertirBaseAIngreso(p.stockActual, unidadBase),
       min,
@@ -172,6 +173,7 @@ export function useInventarioAlertas(local) {
       lista.push({
         id: idProducto,
         nombre: producto.nombre,
+        imagenUrl: producto.imagenUrl,
         local,
         vence: dias,
         unit: dias === 1 ? 'día' : 'días',
@@ -199,6 +201,7 @@ export function useInventarioAlertas(local) {
       return {
         id: p.id,
         nombre: p.nombre,
+        imagenUrl: p.imagenUrl,
         local,
         precioVenta: Number(p.precioVenta) || 0,
         oferta: Number(p.oferta) || 0,
@@ -244,6 +247,7 @@ export function useInventarioAlertas(local) {
         return {
           id: mov.id,
           nombre: producto?.nombre ?? 'Producto',
+          imagenUrl: producto?.imagenUrl ?? '',
           cantidad: convertirBaseAIngreso(mov.cantidad, unidadBase),
           unit: etiquetaUnidadIngreso(unidadBase),
           local,

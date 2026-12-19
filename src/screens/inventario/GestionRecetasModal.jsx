@@ -3,6 +3,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../controllers/AuthContext';
 import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import useScrollInfinito, { RETARDO_CARGA_MS } from '../../components/useScrollInfinito';
+import usePrecargaImagenes from '../../components/usePrecargaImagenes';
 import MarcaCargaMas from '../../components/MarcaCargaMas';
 import ImagenConFallback, { FOTO_CUBRE, CONTENEDOR_FOTO } from '../../components/ImagenConFallback';
 import AvisoCentral, { useAviso } from '../../components/AvisoCentral';
@@ -258,6 +259,7 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
     recetasFiltradas.length, 12, [busqueda, vista], RETARDO_CARGA_MS,
   );
   const recetasVisibles = recetasFiltradas.slice(0, cantidadVisible);
+  usePrecargaImagenes(recetasFiltradas.map(({ receta }) => receta.imagenUrl), cantidadVisible);
   const marcaCargaMas = hayMas && <MarcaCargaMas sentinelRef={sentinelRef} texto="Cargando más productos elaborados…" />;
 
   // ─── Variables CSS de tema ───

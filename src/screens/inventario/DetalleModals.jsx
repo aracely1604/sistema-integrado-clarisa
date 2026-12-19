@@ -113,9 +113,7 @@ function SelectorImagen({ archivo, urlActual = '', onChange, error = '', disable
             color: 'var(--c-textSecondary, var(--color-texto-secundario))',
           }}
         >
-          {src
-            ? <img src={src} alt="Vista previa" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            : <FiImage size={24} />}
+          <ImagenConFallback url={src} alt="Vista previa" fallback={<FiImage size={24} />} style={FOTO_CUBRE} />
         </div>
 
         <div style={{ flex: 1, minWidth: 0 }}>

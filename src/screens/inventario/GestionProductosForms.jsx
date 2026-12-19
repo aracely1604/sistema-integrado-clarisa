@@ -1,4 +1,6 @@
 import AvisoCentral from '../../components/AvisoCentral';
+import ImagenConFallback, { FOTO_CUBRE } from '../../components/ImagenConFallback';
+import { FiPackage } from 'react-icons/fi';
 import { useState, useEffect } from 'react';
 import {
   formatStock, formatPrecio, etiquetaUnidadIngreso,
@@ -245,6 +247,12 @@ export function DetalleContenido({ producto, onActualizar, onTransferir, onToggl
 
   return (
     <>
+      {producto.imagenUrl && (
+        <div className="gp-detail-foto">
+          <ImagenConFallback url={producto.imagenUrl} alt={producto.nombre} fallback={<FiPackage size={28} />} style={FOTO_CUBRE} />
+        </div>
+      )}
+
       {/* ─── Stats ─── */}
       <div className="gp-stats-grid">
         <div className="gp-stat-card">

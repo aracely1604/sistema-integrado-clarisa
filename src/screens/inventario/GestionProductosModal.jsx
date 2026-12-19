@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useCategorias } from '../../controllers/useCategorias';
 import useScrollInfinito, { RETARDO_CARGA_MS } from '../../components/useScrollInfinito';
 import MarcaCargaMas from '../../components/MarcaCargaMas';
+import ImagenConFallback, { FOTO_CUBRE, CONTENEDOR_FOTO } from '../../components/ImagenConFallback';
+import usePrecargaImagenes from '../../components/usePrecargaImagenes';
 import BarcodeScanner from '../../components/BarcodeScanner';
 import { normalizarCodigo } from './codigoBarraUtils';
 import { useTheme } from '../../context/ThemeContext';
@@ -32,6 +34,7 @@ import { nombreProveedor } from '../../models/ProveedorModel';
 import { diasHastaVencimiento, formatFechaVencimiento } from './VencimientoUtils';
 import { DIAS_VENCIMIENTO_MAX } from './inventarioHelpers';
 import { LOCAL_LABELS, LOCALES_LIST } from './inventarioData';
+import { FiPackage } from 'react-icons/fi';
 import '../../css/GestionProductos.css';
 
 // ─── Constantes y utilidades ───
@@ -61,7 +64,9 @@ function TarjetaProducto({ item, onClick, selected = false }) {
 
   return (
     <button className={`gp-card${!item.activo ? ' inactivo' : ''}${selected ? ' selected' : ''}`} onClick={onClick}>
-      <div className="gp-card-icon">{item.unidad === 'uds' ? ' ' : ' '}</div>
+      <div className="gp-card-icon" style={item.imagenUrl ? CONTENEDOR_FOTO : undefined}>
+        <ImagenConFallback url={item.imagenUrl} alt={item.nombre} fallback={<FiPackage size={17} />} style={FOTO_CUBRE} />
+      </div>
       <div className="gp-card-info">
         <div className="gp-card-nombre">{item.nombre}</div>
         <div className="gp-card-codigo">{item.codigo}</div>
@@ -87,11 +92,12 @@ function TarjetaProductoGrid({ item, onClick, selected = false }) {
     <button className={`gp-grid-card${!item.activo ? ' inactivo' : ''}${selected ? ' selected' : ''}`} onClick={onClick}>
       <div className="gp-grid-img-wrap">
         {item.ofertaActiva && <span className="gp-offer-tag gp-offer-tag-grid">OFERTA</span>}
-        {item.imagen ? (
-          <img src={item.imagen} alt={item.nombre} loading="lazy" />
-        ) : (
-          <span className="gp-grid-img-fallback">{item.unidad === 'uds' ? ' ' : ' '}</span>
-        )}
+        <ImagenConFallback
+          url={item.imagenUrl}
+          alt={item.nombre}
+          fallback={<span className="gp-grid-img-fallback"><FiPackage size={26} /></span>}
+          style={FOTO_CUBRE}
+        />
       </div>
       <span className="gp-grid-name">{item.nombre}</span>
     </button>
@@ -222,7 +228,7 @@ export default function GestionProductosModal({
       ...contenidoEfectivo(global, lp),
       idsProveedores: lp.idsProveedores,
       ultima: lp.actualizadoEn ? new Date(lp.actualizadoEn).toLocaleDateString('es-CL') : '—',
-      imagen: null,
+      imagenUrl: global?.imagenUrl ?? '',
     };
   }), [productosLocalRaw, globalesPorId, ultimoProveedorPorProducto]);
 
@@ -314,6 +320,7 @@ export default function GestionProductosModal({
     productosFiltrados.length, 12, [busqueda, filtroCategoria, filtroProveedor, filtroEstado, vista], RETARDO_CARGA_MS,
   );
   const productosVisibles = productosFiltrados.slice(0, cantidadVisible);
+  usePrecargaImagenes(productosFiltrados.map((p) => p.imagenUrl), cantidadVisible);
   const marcaCargaMas = hayMas && <MarcaCargaMas sentinelRef={sentinelRef} texto="Cargando más productos…" />;
 
   // ─── Acciones ───
