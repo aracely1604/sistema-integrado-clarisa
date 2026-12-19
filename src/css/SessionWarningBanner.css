@@ -1,65 +1,86 @@
-/* ─── Banner de sesión ───────────────────────────────────────────────────── */
-.swb-banner {
+/* ─── Aviso de turno ─────────────────────────────────────────────────────── */
+/* Sobre todas las ventanas (la más alta usa 10000) y bajo AvisoCentral (10050). */
+.swb-banner,
+.swb-chip {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 50%;
+  z-index: 10040;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25);
+  font-family: inherit;
+}
+
+.swb-banner { width: min(440px, calc(100vw - 20px)); padding: 12px 14px; border-radius: 12px; }
+
+.swb-chip {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-bottom: 1px solid transparent;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 /* ─── Variantes ──────────────────────────────────────────────────────────── */
 .swb-normal {
   background-color: var(--color-aviso-fondo);
-  border-bottom-color: var(--color-aviso-borde);
+  border-color: var(--color-aviso-borde);
   color: var(--color-aviso-texto);
 }
 
 .swb-urgente {
   background-color: var(--color-peligro-fondo);
-  border-bottom-color: var(--color-peligro-borde);
+  border-color: var(--color-peligro-borde);
   color: var(--color-peligro-texto);
 }
 
 /* ─── Contenido ──────────────────────────────────────────────────────────── */
-.swb-icon {
-  flex-shrink: 0;
-  color: inherit;
-}
+.swb-cabecera { display: flex; align-items: flex-start; gap: 10px; }
+.swb-icon { flex-shrink: 0; margin-top: 1px; color: inherit; }
+.swb-textwrap { flex: 1; min-width: 0; }
+.swb-titulo { margin: 0; font-size: 14px; font-weight: 700; line-height: 20px; color: inherit; }
+.swb-mensaje { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: inherit; }
+.swb-error { font-weight: 700; }
 
-.swb-textwrap {
-  flex: 1;
-  min-width: 0;
-}
+/* ─── Botones ────────────────────────────────────────────────────────────── */
+.swb-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
-.swb-titulo {
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 16px;
-  margin: 0;
-  color: inherit;
-}
-
-.swb-mensaje {
-  font-size: 11px;
-  margin: 1px 0 0 0;
-  line-height: 15px;
-  color: inherit;
-}
-
-/* ─── Botón ──────────────────────────────────────────────────────────────── */
 .swb-btn {
-  padding: 6px 10px;
-  border-radius: 7px;
+  flex: 1 1 130px;
+  min-height: 40px;
+  padding: 8px 12px;
   border: 1px solid currentColor;
+  border-radius: 8px;
   background: transparent;
   color: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  flex-shrink: 0;
   font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.swb-btn:hover {
-  opacity: 0.8;
+.swb-btn-principal { border-color: var(--color-boton); background: var(--color-boton); color: var(--color-boton-texto); }
+
+.swb-minimizar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px 0 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
+
+.swb-btn:hover, .swb-minimizar:hover { opacity: 0.8; }
+.swb-btn:disabled { opacity: 0.6; cursor: wait; }

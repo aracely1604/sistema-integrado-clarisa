@@ -1,0 +1,41 @@
+.ste-panel {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-aviso-borde);
+  border-radius: 14px;
+  background: var(--color-aviso-fondo);
+  color: var(--color-aviso-texto);
+}
+
+.ste-titulo { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; }
+.ste-error { margin: 8px 0 0; font-size: 12px; color: var(--color-peligro-texto); }
+
+.ste-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-aviso-borde);
+}
+
+.ste-datos { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; }
+.ste-datos strong { font-size: 14px; overflow-wrap: anywhere; }
+.ste-acciones { display: flex; gap: 8px; }
+
+.ste-btn {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ste-btn-aceptar { border-color: var(--color-boton); background: var(--color-boton); color: var(--color-boton-texto); }
+.ste-btn:disabled { opacity: 0.6; cursor: wait; }

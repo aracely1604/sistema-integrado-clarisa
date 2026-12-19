@@ -14,9 +14,7 @@ export const getIgnorarCambioAuth = () => _ignorarCambioAuth;
 const ZONA_HORARIA = 'America/Santiago';
 
 // ─── Fecha y hora ───
-function obtenerFechaHoraCL() {
-  const ahora = new Date();
-
+function obtenerFechaHoraCL(ahora = new Date()) {
   const fecha = ahora.toLocaleDateString('en-CA', { timeZone: ZONA_HORARIA });
 
   const hora = ahora.toLocaleTimeString('es-CL', {
@@ -123,27 +121,63 @@ export async function loginEmpleado(email, password) {
   return { uid, ...datos };
 }
 
+// ─── Sesión actual ───
+// La fija AuthContext. `ultimaConexion` es la última señal de la sesión anterior, leída antes de
+// que esta sesión empiece a renovarla. `turno` es el resultado de estadoTurno.
+let sesionActual = { id: null, ultimaConexion: null, turno: null };
+
+export function fijarSesionActual(id, ultimaConexion = null) {
+  sesionActual = { id, ultimaConexion, turno: null };
+}
+
+export function fijarTurnoActual(turno) {
+  sesionActual.turno = turno;
+}
+
+export function ultimaConexionPrevia(id) {
+  return sesionActual.id === id ? sesionActual.ultimaConexion : null;
+}
+
 // ─── Cierre de sesión ───
-export async function logoutEmpleado(perfilId) {
-  const uid = perfilId || auth.currentUser?.uid;
+// Registra la salida (hora y motivo) en historialPersonal y marca sesionActiva: false.
+async function registrarSalidaDeSesion(id, { motivo, fecha, turno }) {
+  const pendientes = await getDocs(query(
+    collection(db, NODO_HISTORIAL), where('empleadoId', '==', id), where('salida', '==', null),
+  ));
+  const salida = obtenerFechaHoraCL(fecha);
+  const usoTiempoExtra = turno?.extra > 0 && fecha.getTime() > turno.finNormal;
 
-  if (uid) {
-    const qHistorial = query(collection(db, NODO_HISTORIAL), where('empleadoId', '==', uid));
-    const histSnap = await getDocs(qHistorial);
-    let keyPendiente = null;
-    histSnap.forEach(docSnap => {
-      const val = docSnap.data();
-      if (!val.salida) keyPendiente = docSnap.id;
-    });
-    if (keyPendiente) {
-      await updateDoc(doc(db, NODO_HISTORIAL, keyPendiente), {
-        salida: obtenerFechaHoraCL(),
+  await Promise.all([
+    ...pendientes.docs.map((registro) => {
+      const entrada = registro.data().entrada ?? '';
+      return updateDoc(registro.ref, {
+        salida: salida >= entrada ? salida : entrada,
+        motivoSalida: motivo,
+        cierreAutomatico: motivo !== 'manual',
+        ...(usoTiempoExtra ? {
+          minutosExtra: turno.extra,
+          extraAprobadoPor: turno.solicitud?.respondidoPor ?? null,
+        } : {}),
       });
-    }
+    }),
+    updateDoc(doc(db, NODO, id), { sesionActiva: false }),
+  ]);
+}
 
-    await updateDoc(doc(db, NODO, uid), {
-      sesionActiva: false,
-    });
+// motivo: clave de MOTIVOS_SALIDA. fecha: hora de salida (por defecto, ahora).
+export async function logoutEmpleado(perfilId, { motivo = 'manual', fecha = null, turno = sesionActual.turno } = {}) {
+  if (!auth.currentUser) return;
+  const id = perfilId || sesionActual.id || auth.currentUser.uid;
+  const fechaSalida = fecha && !Number.isNaN(new Date(fecha).getTime()) ? new Date(fecha) : new Date();
+
+  try {
+    // Sin conexión las escrituras quedan en espera: no se retiene a la persona más de 5 s.
+    await Promise.race([
+      registrarSalidaDeSesion(id, { motivo, fecha: fechaSalida, turno }),
+      new Promise((resolver) => setTimeout(resolver, 5 * 1000)),
+    ]);
+  } catch (error) {
+    console.error('No se pudo registrar la salida:', error);
   }
 
   await signOut(auth);

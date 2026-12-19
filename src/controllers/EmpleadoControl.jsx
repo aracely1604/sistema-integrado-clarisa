@@ -223,7 +223,7 @@ export async function cerrarRegistrosPendientes(firebaseKey, ultimaConexion = nu
     const salida = ultimaPresencia && ultimaPresencia >= entrada
       ? ultimaPresencia
       : (entrada || obtenerFechaHoraCL());
-    return updateDoc(docSnap.ref, { salida, cierreAutomatico: true });
+    return updateDoc(docSnap.ref, { salida, cierreAutomatico: true, motivoSalida: 'sin_conexion' });
   }));
 }
 

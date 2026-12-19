@@ -27,6 +27,8 @@ import {
 import { ETIQUETAS_TIPO_CAMBIO } from '../models/HistorialCambiosModel';
 import { normalizarCorreo, quitarBloqueo, suscribirBloqueo } from '../controllers/BloqueoLoginControl';
 import AyudaTooltip from '../components/AyudaTooltip';
+import SolicitudesTiempoExtra from '../components/SolicitudesTiempoExtra';
+import { describirSalida } from '../models/TurnoSesionModel';
 import TourGuiado from '../components/TourGuiado';
 import '../css/PersonalScreen.css';
 
@@ -291,6 +293,9 @@ function HistorialTab({ empleadoId, enLinea, ultimaConexion, colors }) {
                 {h.salida ?? (i === 0 && enLinea
                   ? '⏳ En turno'
                   : `Sin cerrar sesión${i === 0 && ultimaConexion ? ` · última actividad ${formatFechaHora(ultimaConexion)}` : ''}`)}
+                {describirSalida(h) && (
+                  <small style={{ display: 'block', marginTop: 2, color: colors.textSecondary }}>{describirSalida(h)}</small>
+                )}
               </span>
               <div style={{ flex: 1 }}>
                 <Badge
@@ -1514,6 +1519,7 @@ function DesktopLayout({ usuarios, bloqueados, onGuardar, onDesactivar, onClose,
         <div className="ps-scroll" style={{ flex: 1, padding: 16, paddingBottom: 40 }}>
 
           {/* KPIs */}
+          <SolicitudesTiempoExtra usuarios={usuarios} />
           <MetricasPersonal usuarios={usuarios} colors={colors} esAdmin={esAdmin} />
 
           {/* Filtros + toggle vista */}
@@ -1639,6 +1645,7 @@ function MobileLayout({ usuarios, bloqueados, onGuardar, onDesactivar, onClose, 
       <div className="ps-scroll" style={{ flex: 1, padding: 12, paddingBottom: 40 }}>
 
         {/* KPIs */}
+        <SolicitudesTiempoExtra usuarios={usuarios} />
         <MetricasPersonal usuarios={usuarios} colors={colors} esAdmin={esAdmin} />
 
         <div style={{ marginTop: 14, marginBottom: 6 }}>

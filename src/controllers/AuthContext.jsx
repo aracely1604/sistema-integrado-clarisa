@@ -1,45 +1,21 @@
 import { createContext, useContext, useEffect, useState, useRef } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
-import { collection, doc, getDoc, onSnapshot, query, where, limit, getDocs, updateDoc } from 'firebase/firestore';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { collection, doc, getDoc, onSnapshot, query, where, limit, getDocs, updateDoc, waitForPendingWrites } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { logoutEmpleado, actualizarPresencia } from './AuthControl';
-import { obtenerHorarioLocal, LOCAL_POR_DEFECTO } from '../controllers/LocalControl';
-import { normalizarRol, localesDeUsuario, localHorarioDeUsuario, rolTieneTurno } from '../models/authModel';
+import { logoutEmpleado, actualizarPresencia, fijarSesionActual, fijarTurnoActual } from './AuthControl';
+import { obtenerHorarioDeUsuario } from './TurnoControl';
+import { normalizarRol, localesDeUsuario, rolTieneTurno } from '../models/authModel';
+import { estadoTurno, mensajeFinDeTurno, mensajeFueraDeTurno, tieneRestriccionDeTurno } from '../models/TurnoSesionModel';
 
 // ─── Constantes ───
 const AuthContext = createContext(null);
 const NODO = 'usuarios';
-
-// ─── Utilidades de turno ───
-function tipoTurnoKey(turno) {
-  return turno === 'noche' ? 'turnoNoche' : 'turnoDia';
-}
-
-function estaDentroDelTurno(turno, horarioLocal) {
-  if (!horarioLocal) return true;
-
-  const turnoModel = horarioLocal.getTurno(tipoTurnoKey(turno));
-  if (!turnoModel) return true;
-
-  const ahora = new Date();
-  const partes = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ahora);
-  const minutosActuales = Number(partes.find((parte) => parte.type === 'hour')?.value || 0) * 60 + Number(partes.find((parte) => parte.type === 'minute')?.value || 0);
-  const inicio = turnoModel.inicioEnMinutos();
-  const fin = turnoModel.finEnMinutos();
-
-  if (turnoModel.cruzaMedianoche()) {
-    return minutosActuales >= inicio || minutosActuales < fin;
-  }
-  return minutosActuales >= inicio && minutosActuales < fin;
-}
+const AVISO_DESHABILITADA = 'Tu cuenta se encuentra deshabilitada. Contacta con el Administrador.';
+const AVISO_DESCONEXION = 'Tu sesión se cerró porque el equipo perdió la conexión. Vuelve a iniciar sesión.';
 
 // ─── Roles ───
 function esAdministrador(datos) {
   return ['admin', 'supervisor'].includes(normalizarRol(datos?.rol));
-}
-
-function estaExentoDeRestriccionTurno(datos) {
-  return esAdministrador(datos) || normalizarRol(datos?.rol) === 'cocinero';
 }
 
 // ─── Locales asignados ───
@@ -62,38 +38,39 @@ export function localesAsignados(localAsignado) {
     .filter(Boolean);
 }
 
-// ─── Tiempo restante de turno ───
-export function minutosHastaFinTurno(turno, horarioLocal) {
-  if (!horarioLocal) return null;
-
-  const turnoModel = horarioLocal.getTurno(tipoTurnoKey(turno));
-  if (!turnoModel) return null;
-
-  const inicio    = turnoModel.inicioEnMinutos();
-  const fin       = turnoModel.finEnMinutos();
-  const ahora     = new Date();
-  const partes = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ahora);
-  const minActual = Number(partes.find((parte) => parte.type === 'hour')?.value || 0) * 60 + Number(partes.find((parte) => parte.type === 'minute')?.value || 0);
-
-  if (turnoModel.cruzaMedianoche()) {
-    if (minActual >= inicio) {
-      return (24 * 60 - minActual) + fin;
-    }
-    return minActual < fin ? fin - minActual : 0;
-  }
-
-  return minActual < fin ? fin - minActual : 0;
-}
-
 // ─── Presencia ───
-// Con la app abierta, ultimaConexion se renueva cada 30 s (hasta 60 s si la pestaña está en segundo plano).
+// Con la app abierta, ultimaConexion se renueva cada 2 min (hasta 3 min si la pestaña está en segundo plano).
+// Cada señal es una escritura en Firestore. Debe ser bastante menor que MINUTOS_SIN_SENAL (functions/cerrarSesiones.js).
 // Si deja de renovarse, la sesión se considera desconectada aunque nadie haya pulsado "Salir".
-const UMBRAL_PRESENCIA_MS = 2 * 60 * 1000;
+const INTERVALO_PRESENCIA_MS = 2 * 60 * 1000;
+const UMBRAL_PRESENCIA_MS = 4 * 60 * 1000;
 
 export function estaRealmenteEnLinea(usuario) {
   if (!usuario?.sesionActiva || !usuario?.ultimaConexion) return false;
   const ultima = new Date(usuario.ultimaConexion).getTime();
   return Date.now() - ultima < UMBRAL_PRESENCIA_MS;
+}
+
+// ─── Cierre por desconexión ───
+// La función programada (carpeta functions) cierra en el servidor las sesiones sin señal y guarda
+// sesionCerradaEn. Este equipo debe salir solo si inició sesión antes de ese cierre; un ingreso
+// posterior es válido. authTime es la hora de ingreso de este equipo según el servidor.
+async function fueCerradaPorDesconexion(firebaseUser, datos) {
+  if (!datos?.sesionCerradaEn) return false;
+  try {
+    const { authTime } = await firebaseUser.getIdTokenResult();
+    return new Date(authTime).getTime() < new Date(datos.sesionCerradaEn).getTime();
+  } catch {
+    return false; // sin conexión no se puede comprobar; se revisa con el próximo cambio
+  }
+}
+
+// Espera (máximo 10 s) a que se suba lo que quedó guardado sin internet antes de salir.
+async function esperarEscriturasPendientes() {
+  await Promise.race([
+    waitForPendingWrites(db).catch(() => {}),
+    new Promise((resolver) => setTimeout(resolver, 10 * 1000)),
+  ]);
 }
 
 // ─── Proveedor de autenticación ───
@@ -103,17 +80,46 @@ export function AuthProvider({ children }) {
   const [usuario,     setUsuario]     = useState(null);
   const [cargando,    setCargando]    = useState(true);
   const [localActivo, setLocalActivo] = useState('comidaRapida');
+  const [avisoSesion, setAvisoSesion] = useState(null); // motivo de un cierre que no pidió la persona
 
   const cierreAutoRef  = useRef(null);
-  const advertenciaRef = useRef(null);
-  const cierreDeshabilitadoRef = useRef(false);
+  const saliendoRef = useRef(false);
+  const cierreDesconexionRef = useRef(false);
 
   // ─── Temporizadores ───
   function limpiarTimers() {
-    if (cierreAutoRef.current)  clearTimeout(cierreAutoRef.current);
-    if (advertenciaRef.current) clearTimeout(advertenciaRef.current);
-    cierreAutoRef.current  = null;
-    advertenciaRef.current = null;
+    if (cierreAutoRef.current) clearTimeout(cierreAutoRef.current);
+    cierreAutoRef.current = null;
+  }
+
+  // ─── Salida de una sesión ya cerrada por el servidor ───
+  // No usa logoutEmpleado: la salida ya quedó registrada y podría cerrar la sesión de otro equipo.
+  async function salirPorDesconexion(firebaseUser) {
+    if (cierreDesconexionRef.current || auth.currentUser !== firebaseUser) return;
+    cierreDesconexionRef.current = true;
+    await esperarEscriturasPendientes();
+    if (auth.currentUser !== firebaseUser) return;
+    localStorage.removeItem('sesion');
+    await signOut(auth);
+    setAvisoSesion(AVISO_DESCONEXION);
+  }
+
+  // ─── Salida decidida por el sistema ───
+  async function salirConAviso(perfilId, aviso, opciones) {
+    if (saliendoRef.current) return;
+    saliendoRef.current = true;
+    localStorage.removeItem('sesion');
+    await logoutEmpleado(perfilId, opciones);
+    setAvisoSesion(aviso);
+  }
+
+  // Si el equipo estuvo suspendido, la salida se anota a la hora en que terminó el turno.
+  function salirPorFinDeTurno(perfilId, turno) {
+    return salirConAviso(perfilId, mensajeFinDeTurno(turno), {
+      motivo: turno.extra ? 'tiempo_extra' : 'fin_turno',
+      fecha: Math.min(Date.now(), turno.fin),
+      turno,
+    });
   }
 
   // ─── Auth listener ───
@@ -123,9 +129,11 @@ export function AuthProvider({ children }) {
     const unsubAuth = onAuthStateChanged(auth, async (firebaseUser) => {
       if (unsubDB) { unsubDB(); unsubDB = null; }
       limpiarTimers();
+      cierreDesconexionRef.current = false;
+      saliendoRef.current = false;
 
       if (!firebaseUser) {
-        cierreDeshabilitadoRef.current = false;
+        fijarSesionActual(null);
         setUsuario(null);
         setCargando(false);
         return;
@@ -151,6 +159,10 @@ export function AuthProvider({ children }) {
 
       if (snap.exists()) {
         let datos = snap.data();
+        if (await fueCerradaPorDesconexion(firebaseUser, datos)) {
+          await salirPorDesconexion(firebaseUser);
+          return;
+        }
         const nombreCompleto = [datos.nombre, datos.apellido].filter(Boolean).join(' ').trim();
         const correoUsuario = String(firebaseUser.email || datos.email || (String(datos.user || '').includes('@') ? datos.user : '')).trim().toLowerCase();
         const datosIdentidad = {
@@ -165,21 +177,22 @@ export function AuthProvider({ children }) {
             console.warn('No se pudo normalizar el perfil de usuario en Firebase:', error);
           }
         }
+        fijarSesionActual(usuarioRef.id, datos.ultimaConexion ?? null);
+
+        // Si quedó abierta una sesión anterior, su salida es la última señal que dio, no la hora actual.
         if (datos.activo === false) {
-          cierreDeshabilitadoRef.current = true;
-          await logoutEmpleado(usuarioRef.id);
+          await salirConAviso(usuarioRef.id, AVISO_DESHABILITADA, {
+            motivo: 'cuenta_desactivada', fecha: datos.ultimaConexion,
+          });
           return;
         }
 
-        const restriccionHorario = datos.restriccionHorario ?? rolTieneTurno(datos.rol);
-        const turno = datos.turno || (restriccionHorario ? 'dia' : null);
-        if (restriccionHorario && !estaExentoDeRestriccionTurno(datos)) {
-          const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
-          const horario = await obtenerHorarioLocal(nombreLocal);
-          if (!estaDentroDelTurno(turno, horario)) {
-            await logoutEmpleado(usuarioRef.id);
-            return;
-          }
+        const turnoInicial = estadoTurno(datos, await obtenerHorarioDeUsuario(datos));
+        if (turnoInicial && !turnoInicial.dentro) {
+          await salirConAviso(usuarioRef.id, mensajeFueraDeTurno(turnoInicial), {
+            motivo: 'sin_conexion', fecha: datos.ultimaConexion,
+          });
+          return;
         }
 
         actualizarPresencia(usuarioRef.id);
@@ -187,24 +200,25 @@ export function AuthProvider({ children }) {
         unsubDB = onSnapshot(usuarioRef, async (snapRT) => {
           if (snapRT.exists()) {
             const datos = snapRT.data();
-            if (datos.activo === false && !cierreDeshabilitadoRef.current) {
-              cierreDeshabilitadoRef.current = true;
-              await logoutEmpleado(usuarioRef.id);
+            if (await fueCerradaPorDesconexion(firebaseUser, datos)) {
+              await salirPorDesconexion(firebaseUser);
+              return;
+            }
+            if (auth.currentUser !== firebaseUser) return; // salió mientras se comprobaba
+            if (datos.activo === false) {
+              await salirConAviso(usuarioRef.id, AVISO_DESHABILITADA, { motivo: 'cuenta_desactivada' });
               return;
             }
             const esAdmin = esAdministrador(datos);
             const restriccionHorario = datos.restriccionHorario ?? rolTieneTurno(datos.rol);
             const turno = datos.turno || (restriccionHorario ? 'dia' : null);
 
-            let horarioLocal = null;
-
-            if (restriccionHorario && !estaExentoDeRestriccionTurno(datos)) {
-              const nombreLocal = localesDeUsuario(datos)[0] ?? LOCAL_POR_DEFECTO;
-              horarioLocal = await obtenerHorarioLocal(nombreLocal);
-              if (!estaDentroDelTurno(turno, horarioLocal)) {
-                await logoutEmpleado(usuarioRef.id);
-                return;
-              }
+            const horarioLocal = await obtenerHorarioDeUsuario(datos);
+            if (auth.currentUser !== firebaseUser) return;
+            const turnoActual = estadoTurno(datos, horarioLocal);
+            if (turnoActual && !turnoActual.dentro) {
+              await salirPorFinDeTurno(usuarioRef.id, turnoActual);
+              return;
             }
 
             const nuevoUsuario = {
@@ -253,40 +267,28 @@ export function AuthProvider({ children }) {
     if (!usuario) return;
     const avisarPresencia = () => actualizarPresencia(usuario.perfilId);
     avisarPresencia();
-    const intervalo = setInterval(avisarPresencia, 30 * 1000);
+    const intervalo = setInterval(avisarPresencia, INTERVALO_PRESENCIA_MS);
     return () => clearInterval(intervalo);
   }, [usuario?.uid, usuario?.perfilId]);
 
   // ─── Cierre automático al fin de turno ───
+  // Se vuelve a programar con cada cambio del usuario; así respeta el tiempo extra aprobado.
   useEffect(() => {
     limpiarTimers();
+    const turno = tieneRestriccionDeTurno(usuario) ? estadoTurno(usuario, usuario.horarioLocal) : null;
+    fijarTurnoActual(turno);
+    if (!turno) return undefined;
 
-    if (!usuario || estaExentoDeRestriccionTurno(usuario) || !usuario.restriccionHorario || !usuario.turno) return;
-
-
-    const minsRestantes = minutosHastaFinTurno(usuario.turno, usuario.horarioLocal);
-    if (!minsRestantes) {
-      logoutEmpleado(usuario.perfilId).catch(() => {});
-      return;
-    }
-
-    const msRestantes    = Math.max(0, minsRestantes * 60 * 1000 - new Date().getSeconds() * 1000 - new Date().getMilliseconds());
-    const MS_ADVERTENCIA = 15 * 60 * 1000;
-
-    if (msRestantes > MS_ADVERTENCIA) {
-      advertenciaRef.current = setTimeout(() => {}, msRestantes - MS_ADVERTENCIA);
-    }
-
-    cierreAutoRef.current = setTimeout(async () => {
-      await logoutEmpleado(usuario.perfilId).catch(() => {});
-    }, msRestantes);
-
+    cierreAutoRef.current = setTimeout(
+      () => salirPorFinDeTurno(usuario.perfilId, turno),
+      Math.max(0, turno.fin - Date.now()),
+    );
     return () => limpiarTimers();
-  }, [usuario?.uid, usuario?.rol, usuario?.restriccionHorario, usuario?.turno, usuario?.esAdmin, usuario?.horarioLocal]);
+  }, [usuario]);
 
   // ─── Valor del contexto ───
   return (
-    <AuthContext.Provider value={{ usuario, cargando, localActivo, setLocalActivo }}>
+    <AuthContext.Provider value={{ usuario, cargando, localActivo, setLocalActivo, avisoSesion, setAvisoSesion }}>
       {children}
     </AuthContext.Provider>
   );

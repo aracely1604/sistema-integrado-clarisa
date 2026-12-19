@@ -7,6 +7,9 @@ import {
 } from '../models/authModel';
 import { auth, db } from '../firebase';
 import { iniciarRegistroSesion } from '../controllers/EmpleadoControl';
+import { logoutEmpleado, ultimaConexionPrevia } from '../controllers/AuthControl';
+import { obtenerHorarioDeUsuario } from '../controllers/TurnoControl';
+import { estadoTurno, mensajeFueraDeTurno } from '../models/TurnoSesionModel';
 import {
   MAX_INTENTOS, contrasenaCambiadaTrasBloqueo, correoValido, esErrorDeCredenciales, normalizarCorreo,
   obtenerBloqueo, quitarBloqueo, registrarIntentoFallido, suscribirBloqueo,
@@ -88,7 +91,7 @@ function Login({ navigate, notify }) {
     const clave = usuario.perfilId || usuario.uid;
     if (!clave) return;
     try {
-      await iniciarRegistroSesion(clave, usuario.turno ?? 'dia', usuario.ultimaConexion ?? null);
+      await iniciarRegistroSesion(clave, usuario.turno ?? 'dia', ultimaConexionPrevia(clave) ?? usuario.ultimaConexion ?? null);
     } catch (error) {
       console.error('No se pudo registrar el inicio de sesión:', error);
     }
@@ -99,6 +102,18 @@ function Login({ navigate, notify }) {
     if (usuario.activo === false) {
       notify('Tu cuenta se encuentra deshabilitada.', 'error');
       signOut(auth).catch(() => {});
+      return;
+    }
+
+    // Fuera de turno no se registra la entrada. Si quedó abierta una sesión anterior, su salida se
+    // anota con la última señal que dio, no con la hora de este intento.
+    const turno = estadoTurno(usuario, await obtenerHorarioDeUsuario(usuario));
+    if (turno && !turno.dentro) {
+      const clave = usuario.perfilId || usuario.uid;
+      notify(mensajeFueraDeTurno(turno), 'aviso');
+      await logoutEmpleado(clave, {
+        motivo: 'sin_conexion', fecha: ultimaConexionPrevia(clave) ?? usuario.ultimaConexion,
+      });
       return;
     }
 
@@ -207,6 +222,7 @@ function Login({ navigate, notify }) {
       return;
     }
 
+    let autenticado = false;
     enviandoRef.current = true;
     setEnviando(true);
     try {
@@ -228,6 +244,7 @@ function Login({ navigate, notify }) {
       // the approved role and does not keep the earlier role-less profile.
       if (auth.currentUser) await signOut(auth);
       const credenciales = await signInWithEmailAndPassword(auth, email, p);
+      autenticado = true;
       setCorreoBloqueado('');
       if (estado.fallidos > 0) {
         quitarBloqueo(email).catch((error) => console.error('No se pudo reiniciar el conteo de intentos:', error));
@@ -272,6 +289,9 @@ function Login({ navigate, notify }) {
       activarEscuchaSolicitud(uid);
       avisar('Tu cuenta existe en Auth, pero aún no fue aprobada por el administrador.', 'info');
     } catch (error) {
+      // La contraseña era correcta y AuthContext cerró la sesión (fuera de turno o cuenta
+      // deshabilitada): el motivo ya se muestra desde ahí.
+      if (autenticado && !auth.currentUser) return;
       console.error(error);
       // Solo cuentan los errores de correo o contraseña; una falla de red no gasta un intento.
       if (!esErrorDeCredenciales(error)) {

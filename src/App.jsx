@@ -29,8 +29,18 @@ import AvisoCentral from './components/AvisoCentral';
 import './styles/App.css';
 
 function AppRoutes({ notify, notifyInventario }) {
-  const { usuario, cargando } = useAuth();
+  const { usuario, cargando, avisoSesion, setAvisoSesion } = useAuth();
   const navigate = useNavigate();
+
+  // El sistema cerró la sesión (fin de turno, fuera de turno, desconexión o cuenta deshabilitada):
+  // se vuelve al login y se explica por qué.
+  useEffect(() => {
+    if (!avisoSesion || usuario) return;
+    setAvisoSesion(null);
+    navigate('/login', { replace: true });
+    notify(avisoSesion, 'aviso');
+  }, [avisoSesion, usuario, setAvisoSesion, navigate, notify]);
+
   const rol = normalizarRol(usuario?.rol);
   const locales = localesDeUsuario(usuario);
   const puedeAbrirLocal = (local) => rol === 'admin'

@@ -1,4 +1,5 @@
 import { signOut } from 'firebase/auth';
+import { logoutEmpleado } from '../controllers/AuthControl';
 import { auth } from '../firebase';
 import { ROLES_TEMA, LOCALES_TEMA } from '../theme/tema';
 
@@ -211,7 +212,9 @@ export const mensajeContrasenaSegura = 'La contraseña debe tener 8 caracteres, 
 
 
 // ─── Sesión ──────────────────────────────────────────────────────────────────
+// Todos los botones de salida pasan por aquí, así la salida siempre queda en el historial.
 export const cerrarSesion = async (navigate) => {
+  await logoutEmpleado();
   await signOut(auth);
   localStorage.removeItem('sesion');
   if (navigate) navigate('/login', { replace: true });

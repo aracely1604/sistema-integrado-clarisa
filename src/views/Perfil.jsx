@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
+import { describirSalida } from '../models/TurnoSesionModel';
 import { actualizarMiPerfil, suscribirHistorialEmpleado } from '../controllers/EmpleadoControl';
 import { suscribirHistorialCambios } from '../controllers/HistorialCambiosControl';
 import { ETIQUETAS_TIPO_CAMBIO } from '../models/HistorialCambiosModel';
@@ -117,7 +118,7 @@ function Perfil({ notify, compact = false }) {
         <details className="profile-history-details" style={{ flex: '1 1 280px' }}>
           <summary>Historial de sesión ({sesiones.length})</summary>
           {sesiones.length ? <>
-            {sesionesVisibles.map((registro) => <article className="profile-history-row" key={registro.id}><strong>Entrada · {registro.entrada}</strong><small>Salida · {registro.salida ?? 'En turno'}</small><span>Turno: {TURNOS[registro.turno]?.label ?? registro.turno ?? '—'}</span></article>)}
+            {sesionesVisibles.map((registro) => <article className="profile-history-row" key={registro.id}><strong>Entrada · {registro.entrada}</strong><small>Salida · {registro.salida ?? 'En turno'}{describirSalida(registro) && ` · ${describirSalida(registro)}`}</small><span>Turno: {TURNOS[registro.turno]?.label ?? registro.turno ?? '—'}</span></article>)}
             {sesiones.length > movimientosPorPagina && <nav className="profile-history-pagination" aria-label="Páginas del historial de sesión">
               <button type="button" onClick={() => setPaginaSesiones(Math.max(0, paginaSesionActual - 1))} disabled={paginaSesionActual === 0} aria-label="Página anterior">←</button>
               <span>{paginaSesionActual + 1} de {paginasSesiones}</span>

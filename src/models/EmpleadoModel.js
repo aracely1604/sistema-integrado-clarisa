@@ -24,6 +24,7 @@ export class EmpleadoModel {
     marcaAuto          = '',
     fotoPerfilUrl      = '',
     fotoPerfilPath     = '',
+    tiempoExtra        = null,
   }) {
     this.id                = id;
     this.nombre            = nombre.trim();
@@ -47,6 +48,7 @@ export class EmpleadoModel {
     this.marcaAuto = rol === 'delivery' ? marcaAuto.trim() : '';
     this.fotoPerfilUrl = fotoPerfilUrl;
     this.fotoPerfilPath = fotoPerfilPath;
+    this.tiempoExtra = tiempoExtra; // solo lectura: lo escribe TurnoControl, por eso no va en toFirebase
 
     this.actualizadoEn     = new Date().toISOString();
   }
@@ -114,6 +116,7 @@ export class EmpleadoModel {
       marcaAuto:         data.marcaAuto           ?? '',
       fotoPerfilUrl:     data.fotoPerfilUrl       ?? '',
       fotoPerfilPath:    data.fotoPerfilPath      ?? '',
+      tiempoExtra:       data.tiempoExtra         ?? null,
     });
   }
 }

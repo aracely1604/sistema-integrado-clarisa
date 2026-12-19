@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { db } from '../firebase';
-import { logoutEmpleado } from '../controllers/AuthControl';
 import { useAuth } from '../controllers/AuthContext';
 import {
   cerrarSesion, obtenerVistaInicial, normalizarRol,
@@ -10,6 +9,7 @@ import {
   localesAsignados, localesDeUsuario, construirLocalAsignado, rolUsaUnSoloLocal, rolTieneTurno,
 } from '../models/authModel';
 import { registrarAltaDeCuenta } from '../controllers/HistorialCambiosControl';
+import { solicitudVigente } from '../models/TurnoSesionModel';
 import { TIPOS_CAMBIO } from '../models/HistorialCambiosModel';
 import PersonalModal, { RolIcon, LocalIcon, TurnoIcon } from '../screens/PersonalScreen';
 import LocalesModal from '../screens/LocalesScreen';
@@ -114,6 +114,21 @@ function Portal({ navigate, notify }) {
 
     return () => cancelarEscucha();
   }, [sesion, gestionaCuentas, notify]);
+
+  // Solicitudes de tiempo extra: se avisan en la tarjeta "Ver usuarios", donde se responden.
+  const [pidenTiempo, setPidenTiempo] = useState([]);
+  const [, revisarVigencia] = useState(0);
+  useEffect(() => {
+    if (!usuario?.uid || !gestionaCuentas) return undefined;
+    const cancelar = onSnapshot(
+      query(collection(db, 'usuarios'), where('tiempoExtra.estado', '==', 'pendiente')),
+      (resultado) => setPidenTiempo(resultado.docs.map((documento) => documento.data().tiempoExtra)),
+      (error) => console.error('No se pudieron escuchar las solicitudes de tiempo extra:', error),
+    );
+    const intervalo = setInterval(() => revisarVigencia((n) => n + 1), 30 * 1000);
+    return () => { cancelar(); clearInterval(intervalo); };
+  }, [usuario?.uid, gestionaCuentas]);
+  const tiempoExtraPendiente = pidenTiempo.filter((solicitud) => solicitudVigente(solicitud)).length;
 
   const marcarNotificacionLeida = async (uid) => {
     try {
@@ -320,16 +335,7 @@ function Portal({ navigate, notify }) {
           </div>
           <button
             className="btn btn-danger"
-            onClick={async () => {
-              // Registra la salida en historialPersonal y marca sesionActiva: false.
-              // Si falla, igual se cierra la sesión.
-              try {
-                await logoutEmpleado(usuario?.perfilId);
-              } catch (error) {
-                console.error('No se pudo registrar la salida:', error);
-              }
-              await cerrarSesion(navigate); // signOut + limpia la sesión local + vuelve al login
-            }}
+            onClick={() => cerrarSesion(navigate)}
           >
             Salir
           </button>
@@ -363,6 +369,11 @@ function Portal({ navigate, notify }) {
             <span className="module-icon">Users</span>
             <strong>Ver usuarios</strong>
             <small>Consulta, edita y administra los usuarios registrados.</small>
+            {tiempoExtraPendiente > 0 && (
+              <small role="status" style={{ marginTop: 8, fontWeight: 700, color: 'var(--color-aviso-texto)' }}>
+                {tiempoExtraPendiente === 1 ? '1 solicitud' : `${tiempoExtraPendiente} solicitudes`} de tiempo extra por responder
+              </small>
+            )}
           </button>
 
           {esAdminPortal && (
