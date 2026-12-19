@@ -4,10 +4,8 @@ import { db } from '../firebase';
 import { useAuth } from '../controllers/AuthContext';
 import { suscribirProductosVenta, suscribirRecetasVenta, registrarVentaConStock, registrarAutoconsumoConStock } from '../controllers/VentaControl.jsx';
 import { estadoReceta, crearLineaReceta, faltantesDeStock, quitarIngredienteDelCarrito, sincronizarRecetasDelCarrito } from '../models/VentaModel';
-import { crearProductoGlobal, obtenerProductoPorCodigoBarra } from '../controllers/ProductoControl';
-import { ajustarStockLocal, actualizarProductoLocal, cambiarEstadoProductoLocal, crearProductoEnLocal, obtenerProductoLocal } from '../controllers/LocalProductoControl';
 import BarcodeScanner from '../components/BarcodeScanner';
-import { CATEGORIAS, UNIDADES_MEDIDA, convertirACantidadBase, unidadBaseDesdeUnidadMedida, etiquetaUnidadIngreso, formatStock } from '../screens/inventario/gestionProductosData';
+import { unidadBaseDesdeUnidadMedida, etiquetaUnidadIngreso, formatStock } from '../screens/inventario/gestionProductosData';
 import TourGuiado from '../components/TourGuiado';
 import ImagenConFallback from '../components/ImagenConFallback';
 import '../styles/views/pointOfSale.css';
@@ -85,13 +83,6 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
   const [alertaInicialMostrada, setAlertaInicialMostrada] = useState(false);
   const [mostrarAutoconsumo, setMostrarAutoconsumo] = useState(false);
   const [mostrarFirma, setMostrarFirma] = useState(false);
-  const [codigoNuevoPendiente, setCodigoNuevoPendiente] = useState('');
-  const [destinoProductoNuevo, setDestinoProductoNuevo] = useState('venta');
-  const [mostrarFormularioProductoNuevo, setMostrarFormularioProductoNuevo] = useState(false);
-  const [guardandoProductoNuevo, setGuardandoProductoNuevo] = useState(false);
-  const [formProductoNuevo, setFormProductoNuevo] = useState({
-    nombre: '', categoria: '', unidadMedida: 'unidad', precioVenta: '', stockInicial: '1',
-  });
   const [autoconsumo, setAutoconsumo] = useState([]);
   const [busquedaAutoconsumo, setBusquedaAutoconsumo] = useState('');
   const [granelId, setGranelId] = useState(null);     // producto a granel abierto en la pestaña flotante
@@ -650,7 +641,7 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
     );
 
     if (!producto) {
-      notify('Producto no encontrado.', 'error');
+      notify('Producto no encontrado. Debe registrarse desde Inventario.', 'error');
       return;
     }
 
@@ -684,76 +675,6 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
     }
 
     agregarProducto(producto);
-  };
-
-  const cancelarAltaProductoNuevo = () => {
-    setCodigoNuevoPendiente('');
-    setMostrarFormularioProductoNuevo(false);
-  };
-
-  const guardarProductoNuevoDesdeVenta = async (event) => {
-    event.preventDefault();
-    if (destinoProductoNuevo === 'venta' && !cajaAbierta) {
-      notify('Debes abrir caja antes de agregar productos.', 'error');
-      cancelarAltaProductoNuevo();
-      return;
-    }
-
-    const stockInicial = Number(formProductoNuevo.stockInicial);
-    const precioVenta = Number(formProductoNuevo.precioVenta);
-    if (!formProductoNuevo.nombre.trim() || !formProductoNuevo.categoria || !precioVenta || stockInicial < 1) {
-      notify('Completa el nombre, la categoría, un precio válido y un stock inicial de al menos 1.', 'error');
-      return;
-    }
-
-    setGuardandoProductoNuevo(true);
-    try {
-      // Si el alta global se completó antes de un error de red, reaprovecha
-      // ese registro al reintentar en vez de crear un duplicado.
-      const productoGlobalExistente = await obtenerProductoPorCodigoBarra(codigoNuevoPendiente);
-      const productoGlobal = productoGlobalExistente || await crearProductoGlobal({
-        nombre: formProductoNuevo.nombre.trim(),
-        categoria: formProductoNuevo.categoria,
-        codigoBarra: codigoNuevoPendiente,
-        unidadMedida: formProductoNuevo.unidadMedida,
-      });
-      const unidadBase = unidadBaseDesdeUnidadMedida(formProductoNuevo.unidadMedida);
-      const cantidadInicialBase = convertirACantidadBase(stockInicial, unidadBase);
-      const productoLocalExistente = await obtenerProductoLocal(localId, productoGlobal.id);
-      if (productoLocalExistente) {
-        await actualizarProductoLocal(localId, productoGlobal.id, { stockMinimo: 0, precioVenta });
-        await cambiarEstadoProductoLocal(localId, productoGlobal.id, true);
-      } else {
-        await crearProductoEnLocal(localId, productoGlobal.id, { stockMinimo: 0, precioVenta });
-      }
-      // Un reintento después de un corte de red no debe duplicar el stock.
-      const stockTotalBase = productoLocalExistente
-        ? (productoLocalExistente.stockActual || cantidadInicialBase)
-        : cantidadInicialBase;
-      await ajustarStockLocal(localId, productoGlobal.id, stockTotalBase);
-
-      const productoVenta = {
-        ...productoGlobal,
-        precio: precioVenta,
-        stockActual: stockTotalBase,
-        stockMinimo: 0,
-      };
-      if (esGranel(productoVenta)) {
-        notify(`${productoGlobal.nombre} se agregó al inventario. Los productos a granel se venden desde "${SECCION_GRANEL}".`, 'info');
-      } else if (destinoProductoNuevo === 'autoconsumo') {
-        agregarAutoconsumo(productoVenta);
-        notify(`${productoGlobal.nombre} se agregó al inventario y al autoconsumo.`, 'success');
-      } else {
-        agregarProducto(productoVenta);
-        notify(`${productoGlobal.nombre} se agregó al inventario y al carrito.`, 'success');
-      }
-      cancelarAltaProductoNuevo();
-    } catch (error) {
-      console.error('No se pudo crear el producto escaneado:', error);
-      notify(error?.message || 'No se pudo agregar el producto al inventario.', 'error');
-    } finally {
-      setGuardandoProductoNuevo(false);
-    }
   };
 
   // Botón "+" de una línea del carrito: reutiliza la validación de stock
@@ -905,51 +826,7 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
     <>
       <TourGuiado steps={crearPasosTourCaja(esComidaRapida)} />
 
-      <BarcodeScanner onScan={manejarCodigoEscaneado} enabled={!codigoNuevoPendiente} />
-      {codigoNuevoPendiente && !mostrarFormularioProductoNuevo && (
-        <div className="modal-backdrop" role="presentation">
-          <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="producto-nuevo-pregunta">
-            <h2 id="producto-nuevo-pregunta">Producto no encontrado</h2>
-            <p>El código <strong>{codigoNuevoPendiente}</strong> no está registrado. ¿Quieres agregar este producto al inventario y al {destinoProductoNuevo === 'autoconsumo' ? 'autoconsumo' : 'carrito'}?</p>
-            <div className="modal-actions">
-              <button type="button" className="btn btn-danger" onClick={cancelarAltaProductoNuevo}>Cancelar</button>
-              <button type="button" className="btn btn-primary" onClick={() => setMostrarFormularioProductoNuevo(true)}>Aceptar</button>
-            </div>
-          </section>
-        </div>
-      )}
-      {codigoNuevoPendiente && mostrarFormularioProductoNuevo && (
-        <div className="modal-backdrop" role="presentation">
-          <form className="modal-card" role="dialog" aria-modal="true" aria-labelledby="producto-nuevo-titulo" onSubmit={guardarProductoNuevoDesdeVenta}>
-            <h2 id="producto-nuevo-titulo">Datos del producto</h2>
-            <p>Código escaneado: <strong>{codigoNuevoPendiente}</strong></p>
-            <label className="cash-opening-field">Nombre
-              <input className="field" required value={formProductoNuevo.nombre} onChange={(e) => setFormProductoNuevo((actual) => ({ ...actual, nombre: e.target.value }))} autoFocus />
-            </label>
-            <label className="cash-opening-field">Categoría
-              <select className="field" required value={formProductoNuevo.categoria} onChange={(e) => setFormProductoNuevo((actual) => ({ ...actual, categoria: e.target.value }))}>
-                <option value="">Selecciona una categoría</option>
-                {CATEGORIAS.map((categoria) => <option key={categoria} value={categoria}>{categoria}</option>)}
-              </select>
-            </label>
-            <label className="cash-opening-field">Unidad de medida
-              <select className="field" value={formProductoNuevo.unidadMedida} onChange={(e) => setFormProductoNuevo((actual) => ({ ...actual, unidadMedida: e.target.value }))}>
-                {UNIDADES_MEDIDA.map((unidad) => <option key={unidad.value} value={unidad.value}>{unidad.label}</option>)}
-              </select>
-            </label>
-            <label className="cash-opening-field">Precio de venta
-              <input className="field" type="number" min="1" step="1" required value={formProductoNuevo.precioVenta} onChange={(e) => setFormProductoNuevo((actual) => ({ ...actual, precioVenta: e.target.value }))} />
-            </label>
-            <label className="cash-opening-field">Stock inicial ({UNIDADES_MEDIDA.find((unidad) => unidad.value === formProductoNuevo.unidadMedida)?.label.toLowerCase()})
-              <input className="field" type="number" min="1" step="any" required value={formProductoNuevo.stockInicial} onChange={(e) => setFormProductoNuevo((actual) => ({ ...actual, stockInicial: e.target.value }))} />
-            </label>
-            <div className="modal-actions">
-              <button type="button" className="btn btn-secondary" onClick={cancelarAltaProductoNuevo} disabled={guardandoProductoNuevo}>Cancelar</button>
-              <button type="submit" className="btn btn-primary" disabled={guardandoProductoNuevo}>{guardandoProductoNuevo ? 'Guardando…' : `Crear y agregar al ${destinoProductoNuevo === 'autoconsumo' ? 'autoconsumo' : 'carrito'}`}</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <BarcodeScanner onScan={manejarCodigoEscaneado} />
       {mostrarAlertaInicio && (
         <div className="modal-backdrop" role="presentation">
           <section className="modal-card cash-opening-modal" role="dialog" aria-modal="true" aria-labelledby="inicio-caja-titulo">

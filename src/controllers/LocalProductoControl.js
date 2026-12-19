@@ -193,15 +193,6 @@ export async function completarCamposOfertaEnLocal(local) {
   return pendientes.length;
 }
 
-// ─── Ajustar stock actual "a mano" (sin historial) ───
-export async function ajustarStockLocal(local, idProducto, nuevoStockActual) {
-  const ref = doc(productosColRef(local), idProducto);
-  await updateDoc(ref, {
-    stockActual:   Number(nuevoStockActual) || 0,
-    actualizadoEn: new Date().toISOString(),
-  });
-}
-
 // ─── Activar / desactivar producto en este local ───
 export async function cambiarEstadoProductoLocal(local, idProducto, activo) {
   const ref = doc(productosColRef(local), idProducto);
