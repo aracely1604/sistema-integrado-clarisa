@@ -267,6 +267,7 @@ export default function RegistroEnLocalesFlujo({ producto, onTerminar }) {
           idProducto: producto.id,
           tipoMovimiento: 'reposicion',
           cantidad: cantidadBase,
+          unidadBase,
           proveedorId: d.reposProveedor,
           fechaVencimiento: venceProducto ? d.reposVence : undefined,
           requiereVencimiento: venceProducto,

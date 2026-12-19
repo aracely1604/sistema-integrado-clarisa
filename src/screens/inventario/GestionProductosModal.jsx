@@ -491,6 +491,7 @@ export default function GestionProductosModal({
         idProducto: productoUpdCodigo.id,
         tipoMovimiento: updTipoMovimiento,
         cantidad: convertirACantidadBase(updCantidad, unidadBase),
+        unidadBase,
         proveedorId: updTipoMovimiento === 'reposicion' ? updProveedorId : undefined,
         fechaVencimiento: updTipoMovimiento === 'reposicion' ? updFechaVencimiento : undefined,
         requiereVencimiento: productoUpdCodigo.vence !== false,

@@ -1,6 +1,7 @@
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { HistorialStockModel } from '../models/HistorialStockModel';
+import { esMargenBajo } from '../models/CostoModel';
 
 // ─── Constantes ───
 const HISTORIAL_STOCK_COLLECTION = 'historialStock';
@@ -135,18 +136,21 @@ function cerrarFila(fila, info) {
   const costoUnitarioBase = unidadesIngresadas > 0 && gastoBruto > 0 ? gastoBruto / unidadesIngresadas : null;
   const costoUnitario = costoUnitarioBase === null ? null : costoUnitarioBase * factor;
   const margenUnitario = costoUnitario !== null && precioVenta > 0 ? precioVenta - costoUnitario : null;
+  const margen = ingresoEstimado > 0 ? (ganancia / ingresoEstimado) * 100 : null;
+  const incompleto = fila.sinCosto > 0;
 
   return {
     ...fila,
     ...info,
 
-    incompleto: fila.sinCosto > 0,
+    incompleto,
     factor,
     precioVenta,
     unidadesIngresadas, unidadesVendibles,
     gastoBruto, gastoNeto,
     ingresoEstimado, ganancia,
-    margen: ingresoEstimado > 0 ? (ganancia / ingresoEstimado) * 100 : null,
+    margen,
+    margenBajo: esMargenBajo({ margen, ganancia, incompleto }),
     costoUnitario, margenUnitario,
   };
 }

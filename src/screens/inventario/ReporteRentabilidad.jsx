@@ -26,6 +26,7 @@ import {
   calcularRentabilidad,
   evolucionRentabilidad,
 } from '../../controllers/RentabilidadControl';
+import { MARGEN_BAJO_PCT } from '../../models/CostoModel';
 import {
   unidadBaseDesdeUnidadMedida,
   etiquetaUnidadIngreso,
@@ -218,6 +219,8 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
     .filter((f) => f.margenUnitario !== null)
     .sort((a, b) => b.margenUnitario - a.margenUnitario)[0];
 
+  const productosMargenBajo = validas.filter((f) => f.margenBajo);
+
   const top = validas.slice(0, 8);
 
   const datosMargen = top
@@ -350,6 +353,13 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
         5: { halign: 'right' },
         6: { halign: 'right' },
         7: { halign: 'center' },
+      },
+      didParseCell: ({ section, column, row, cell }) => {
+        if (section === 'body' && column.index === 7 && filas[row.index]?.margenBajo) {
+          cell.text = [...cell.text, 'Bajo margen'];
+          cell.styles.textColor = [185, 28, 28];
+          cell.styles.fontStyle = 'bold';
+        }
       },
     });
 
@@ -649,6 +659,20 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
 
           </div>
 
+          {productosMargenBajo.length > 0 && (
+            <div className="aviso-margen-bajo" role="status">
+              <strong>
+                {productosMargenBajo.length === 1
+                  ? '1 producto con bajo margen'
+                  : `${productosMargenBajo.length} productos con bajo margen`}
+              </strong>
+              <p>
+                Margen menor al {MARGEN_BAJO_PCT}%: {productosMargenBajo.map((f) => f.nombre).join(', ')}.
+                {' '}Revisa su costo de compra o su precio de venta.
+              </p>
+            </div>
+          )}
+
           {/* ─── Evolución ─── */}
           <div className="grafico-card grafico-evolucion">
             <div className="grafico-header">
@@ -716,7 +740,10 @@ export default function ReporteRentabilidad({ activeLocal, localLabels }) {
                   const unidad = etiquetaUnidad(f.unidadBase);
                   return (
                     <tr key={f.idProducto} className={f.incompleto ? 'fila-incompleta' : ''}>
-                      <td><strong>{f.nombre}</strong></td>
+                      <td>
+                        <strong>{f.nombre}</strong>
+                        {f.margenBajo && <span className="etiqueta-margen-bajo">Bajo margen</span>}
+                      </td>
                       <td>{formatStock(f.unidadesIngresadas, f.unidadBase)}</td>
                       <td>
                         {f.costoUnitario !== null

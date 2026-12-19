@@ -7,6 +7,7 @@ import { db } from '../firebase';
 import { productosColRef, modificacionesProductoColRef } from '../models/LocalModel';
 import { LocalProductoModel } from '../models/LocalProductoModel';
 import { HistorialStockModel, TIPOS_MOVIMIENTO_STOCK } from '../models/HistorialStockModel';
+import { errorCostoReposicion } from '../models/CostoModel';
 import { candidatoDeTransferencia } from './HistorialStockControl';
 import { suscribirCompartido } from './SuscripcionesCompartidas';
 
@@ -508,7 +509,7 @@ export async function transferirProductoEntreLocales(idProducto, localOrigen, lo
 // ─── Reposición / Devolución: un solo local, siempre suman al stock ───
 async function ejecutarMovimientoLocalConHistorial({
   local, idProducto, cantidad, tipoMovimiento, usuario, idProveedor, valorUnitario, fechaVencimiento,
-  requiereVencimiento = true,
+  requiereVencimiento = true, unidadBase,
 }) {
   const ref = doc(productosColRef(local), idProducto);
   const usuarioId = extraerUsuarioId(usuario);
@@ -539,6 +540,18 @@ async function ejecutarMovimientoLocalConHistorial({
       throw errorVencido(
         `No se puede reponer: el producto está vencido (venció el ${formatearFechaDMY(fechaVencida)}) y todavía tiene stock. ${COMO_ELIMINAR_VENCIDO}`,
       );
+    }
+
+    if (tipoMovimiento === 'reposicion') {
+      const { precioVenta, usoReceta, venta } = snap.data();
+      const errorCosto = errorCostoReposicion({
+        valorUnitario, precioVenta, unidadBase, soloIngrediente: usoReceta === true && venta !== true,
+      });
+      if (errorCosto) {
+        const err = new Error(errorCosto);
+        err.errores = { valorUnitario: errorCosto };
+        throw err;
+      }
     }
 
     const stockNuevo = stockAnterior + cantidad;
@@ -657,6 +670,7 @@ export async function registrarMovimientoStock(datos) {
   const {
     local, idProducto, tipoMovimiento, cantidad,
     proveedorId, fechaVencimiento, localDestino, valorUnitario, usuario, requiereVencimiento = true,
+    unidadBase,
   } = datos;
 
   validarMovimientoStock(datos);
@@ -674,6 +688,7 @@ export async function registrarMovimientoStock(datos) {
     tipoMovimiento,
     usuario,
     requiereVencimiento,
+    unidadBase,
     idProveedor: tipoMovimiento === 'reposicion' ? proveedorId : null,
     valorUnitario: tipoMovimiento === 'reposicion' ? valorUnitario : null,
     fechaVencimiento: tipoMovimiento === 'reposicion' && requiereVencimiento
