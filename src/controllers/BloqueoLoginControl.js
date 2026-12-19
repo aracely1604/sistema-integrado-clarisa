@@ -63,10 +63,13 @@ export async function obtenerBloqueo(correo) {
   try {
     const snap = await getDocFromServer(refBloqueo(correo));
     if (snap.exists()) return leerDatos(snap.data());
+    // El servidor respondió que no hay bloqueo: un respaldo antiguo de este navegador ya no vale.
+    borrarLocal(correo);
+    return SIN_FALLOS;
   } catch (error) {
     console.warn('[bloqueoLogin] No se pudo leer el bloqueo; se usa el respaldo local.', error);
+    return leerLocal(correo);
   }
-  return leerLocal(correo);
 }
 
 // Suma un intento fallido y devuelve el estado resultante.
@@ -112,7 +115,7 @@ export function suscribirBloqueo(correo, callback) {
     { includeMetadataChanges: true },
     (snap) => {
       if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
-      callback(snap.exists() ? leerDatos(snap.data()) : leerLocal(correo));
+      callback(snap.exists() ? leerDatos(snap.data()) : SIN_FALLOS);
     },
     (error) => console.warn('[bloqueoLogin] No se pudo escuchar el bloqueo:', error),
   );
