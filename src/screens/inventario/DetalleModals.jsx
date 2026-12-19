@@ -2669,6 +2669,20 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
     setEditErrors(prev => ({ ...prev, ingredientesDetalle: undefined }));
   }
 
+  // Al cambiar la unidad se vacía la cantidad: "2 unidades" no puede quedar guardado como "2 g".
+  // Si se vuelve a la unidad guardada, se recupera su cantidad.
+  function handleEditUnidadChange(id, unidadMedida) {
+    const guardado = (recetaSeleccionada?.ingredientes ?? []).find(ing => ing.id === id);
+    const cantidad = guardado?.unidadMedida === unidadMedida ? String(guardado.cantidad ?? '') : '';
+    setEditForm(prev => ({
+      ...prev,
+      ingredientes: prev.ingredientes.map(ing =>
+        ing.id === id ? { ...ing, unidadMedida, cantidad } : ing
+      ),
+    }));
+    setEditErrors(prev => ({ ...prev, ingredientesDetalle: undefined }));
+  }
+
   async function handleGuardarEdicion(e) {
     e.preventDefault();
     if (!recetaEditId) return;
@@ -3018,12 +3032,14 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
 
             <label className="inv-modal-formlabel" style={{ marginTop: 10 }}>Ingredientes</label>
             <p className="inv-modal-hint-inline" style={{ marginBottom: 8, display: 'block' }}>
-              Solo se puede modificar la cantidad y la equivalencia de cada ingrediente.
+              Se puede modificar la cantidad, la unidad y la equivalencia de cada ingrediente.
             </p>
             {editErrors.ingredientes && <p className="inv-modal-errortext" style={{ marginBottom: 8 }}>{editErrors.ingredientes}</p>}
 
             {editForm.ingredientes.map((ingrediente, index) => {
               const erroresIng = erroresIngredientesEdit[index] ?? {};
+              const unidadGuardada = (recetaSeleccionada.ingredientes ?? [])
+                .find(ing => ing.id === ingrediente.id)?.unidadMedida;
               return (
                 <div
                   key={ingrediente.id}
@@ -3059,13 +3075,29 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
 
                     <div className="inv-modal-formgroup" style={{ marginBottom: 8, width: 100 }}>
                       <label className="inv-modal-formlabel">Unidad</label>
-                      <select className="inv-modal-input" value={ingrediente.unidadMedida} disabled>
+                      <select
+                        className="inv-modal-input"
+                        style={erroresIng.unidadMedida ? { borderColor: 'var(--color-peligro)' } : undefined}
+                        aria-label={`Unidad de ${ingrediente.nombre}`}
+                        value={ingrediente.unidadMedida}
+                        disabled={editGuardando}
+                        onChange={(e) => handleEditUnidadChange(ingrediente.id, e.target.value)}
+                      >
                         {UNIDADES_MEDIDA_RECETA.map(u => (
                           <option key={u.value} value={u.value}>{u.label}</option>
                         ))}
                       </select>
+                      {erroresIng.unidadMedida && <p className="inv-modal-errortext">{erroresIng.unidadMedida}</p>}
                     </div>
                   </div>
+
+                  {ingrediente.unidadMedida !== unidadGuardada && (
+                    <p className="inv-modal-hint-inline" style={{ marginBottom: 8, display: 'block', color: '#8A6D1D' }}>
+                      {ingrediente.unidadMedida === 'unidad'
+                        ? 'Escribe cuántas unidades lleva. Si el producto viene en paquete, indica en su "contenido por unidad" cuántas ud trae.'
+                        : `Escribe la cantidad en ${ingrediente.unidadMedida}. Si el producto se guarda por unidad, indica en su "contenido por unidad" cuántos ${ingrediente.unidadMedida} trae; si no, el stock se descontará mal.`}
+                    </p>
+                  )}
 
                   <div className="inv-modal-formgroup">
                     <label className="inv-modal-formlabel">Equivalencia{etiquetaOpcional}</label>
@@ -3122,7 +3154,7 @@ export function ModalRecetaGlobal({ visible, onClose, onGuardado }) {
             </div>
             <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.45 }}>
               Una vez creada, <strong>no podrás agregar ni quitar ingredientes</strong>.
-              Solo podrás editar el nombre del producto elaborado, la cantidad y la equivalencia de cada ingrediente.
+              Solo podrás editar el nombre del producto elaborado, y la cantidad, la unidad y la equivalencia de cada ingrediente.
             </p>
             <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--c-textSecondary, var(--color-texto-secundario))' }}>
               Revisa que todo esté correcto. ¿Estás seguro de crear la receta?
