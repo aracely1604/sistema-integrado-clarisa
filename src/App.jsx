@@ -43,7 +43,7 @@ function AppRoutes({ notify, notifyInventario }) {
 
   const rol = normalizarRol(usuario?.rol);
   const locales = localesDeUsuario(usuario);
-  const puedeAbrirLocal = (local) => rol === 'admin'
+  const puedeAbrirLocal = (local) => rol === 'administrador'
     || (['supervisor', 'cajero'].includes(rol) && locales.includes(local));
   // Firebase puede reconocer la contraseña antes de que el administrador
   // apruebe la cuenta. Solo habilitamos rutas privadas con un rol válido.
@@ -78,10 +78,10 @@ function AppRoutes({ notify, notifyInventario }) {
           <Route path="/alertas" element={<AlertasScreen notify={notifyInventario} />} />
 
           <Route path="/portal" element={<Portal navigate={navegarVista} notify={notify} />} />
-          <Route path="/admin" element={['admin', 'supervisor'].includes(rol) ? <Admin notify={notify} /> : <Navigate to="/portal" replace />} />
+          <Route path="/admin" element={['administrador', 'supervisor'].includes(rol) ? <Admin notify={notify} /> : <Navigate to="/portal" replace />} />
           <Route path="/almacen" element={puedeAbrirLocal('almacen') ? <Almacen notify={notify} /> : <Navigate to="/portal" replace />} />
-          <Route path="/delivery" element={['admin', 'supervisor', 'delivery'].includes(rol) ? <Delivery notify={notify} /> : <Navigate to="/portal" replace />} />
-          <Route path="/cocinero" element={['admin', 'supervisor', 'cocinero'].includes(rol) ? <Cocinero notify={notify} /> : <Navigate to="/portal" replace />} />
+          <Route path="/delivery" element={['administrador', 'supervisor', 'delivery'].includes(rol) ? <Delivery notify={notify} /> : <Navigate to="/portal" replace />} />
+          <Route path="/cocinero" element={['administrador', 'supervisor', 'cocinero'].includes(rol) ? <Cocinero notify={notify} /> : <Navigate to="/portal" replace />} />
           <Route path="/cafeteria" element={puedeAbrirLocal('cafeteria') ? <Cafeteria notify={notify} /> : <Navigate to="/portal" replace />} />
           <Route path="/comidaRapida" element={puedeAbrirLocal('comidaRapida') ? <ComidaRapida notify={notify} /> : <Navigate to="/portal" replace />} />
           <Route path="/comida_rapida" element={puedeAbrirLocal('comidaRapida') ? <ComidaRapida notify={notify} /> : <Navigate to="/portal" replace />} />
