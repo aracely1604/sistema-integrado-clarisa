@@ -7,7 +7,6 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useAuth, localesAsignados } from '../../controllers/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import {
   ModalGestionProveedores, ModalRegistrarProductoGlobal, ModalRecetaGlobal, AvisosFlotantes,
 } from './DetalleModals';
@@ -316,7 +315,6 @@ export default function DesktopLayout({ state, actions }) {
           </div>
         </div>
 
-        <SessionWarningBanner />
 
         {/* ─── Contenido ─── */}
         <DesktopInventarioView

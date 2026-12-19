@@ -7,7 +7,6 @@ import {
 import DesktopLayout from './inventario/DesktopLayout';
 import MobileLayout from './inventario/MobileLayout';
 import TourGuiado from '../components/TourGuiado';
-import SessionWarningBanner from '../controllers/SessionWarningBanner';
 
 const DESKTOP_BREAKPOINT = 768;
 
@@ -90,7 +89,6 @@ export default function AlertasScreen() {
 
   return (
     <>
-      <SessionWarningBanner />
       {isDesktop
         ? <DesktopLayout state={state} actions={actions} />
         : <MobileLayout state={state} actions={actions} />}

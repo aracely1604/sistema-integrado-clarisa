@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../controllers/AuthContext';
-import SessionWarningBanner from '../../controllers/SessionWarningBanner';
 import useScrollInfinito, { RETARDO_CARGA_MS } from '../../components/useScrollInfinito';
 import usePrecargaImagenes from '../../components/usePrecargaImagenes';
 import MarcaCargaMas from '../../components/MarcaCargaMas';
@@ -278,7 +277,6 @@ export default function GestionRecetasModal({ onClose, local, localLabel }) {
 
   return (
     <div className="rec-overlay" style={themeVars}>
-      <SessionWarningBanner />
       <AvisoCentral aviso={aviso} onAceptar={cerrarAviso} />
 
       {/* ─── Header ─── */}
