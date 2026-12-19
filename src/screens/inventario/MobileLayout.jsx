@@ -89,7 +89,6 @@ export default function MobileLayout({ state, actions }) {
     .split(' ').slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase() || '?';
   const rolLabel = {
     supervisor: 'Supervisor',
-    admin:   'Administrador',
     administrador: 'Administrador',
     cajero:  'Cajero',
     gerente: 'Gerente',

@@ -1605,7 +1605,7 @@ export function ModalRegistrarProductoGlobal({ visible, onClose, onGuardado, onA
   const [guardando, setGuardando] = useState(false);
 
   const { usuario } = useAuth();
-  const localesUsuario = usuario?.rol === 'admin'
+  const localesUsuario = usuario?.rol === 'administrador'
     ? LOCALES_LIST
     : LOCALES_LIST.filter((l) => localesAsignados(usuario?.localAsignado || usuario?.local).includes(l));
 

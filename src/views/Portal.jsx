@@ -148,7 +148,7 @@ function Portal({ navigate, notify }) {
   const cambiarRol = (id, rol) => {
     const actual = asignacionDe(id);
     let locales = localesAsignados(actual.localAsignado);
-    if (rol === 'admin') locales = [];
+    if (rol === ROL_ADMIN) locales = [];
     // Los roles de un solo local conservan como máximo uno.
     if (rolUsaUnSoloLocal(rol) && locales.length > 1) locales = locales.slice(0, 1);
     actualizarAsignacion(id, {
@@ -457,7 +457,7 @@ function Portal({ navigate, notify }) {
                       </div>
 
                       {/* Local(es) asignado(s) */}
-                      {asig.rol !== 'admin' && <div>
+                      {asig.rol !== ROL_ADMIN && <div>
                         <strong style={{ fontSize: 13 }}>{rolUsaUnSoloLocal(asig.rol) ? 'Local asignado' : 'Locales asignados'}</strong>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                           {LOCALES_LIST.map((loc) => {

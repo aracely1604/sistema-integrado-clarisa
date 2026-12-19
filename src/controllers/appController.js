@@ -7,7 +7,7 @@ export const DEFAULT_ADMIN = {
   nombre: 'Administrador',
   apellido: 'General',
   rut: 'admin',
-  rol: 'admin',
+  rol: 'administrador',
   local: 'Administrador',
 };
 

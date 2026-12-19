@@ -292,7 +292,7 @@ function Barras({ datos, campos }) {
 function Admin({ notify = () => {} }) {
   const navigate = useNavigate();
   const { usuario } = useAuth();
-  const esAdminGlobal = normalizarRol(usuario?.rol) === 'admin';
+  const esAdminGlobal = normalizarRol(usuario?.rol) === 'administrador';
   const idsLocalesPermitidos = esAdminGlobal ? locales.map((local) => local.id) : localesDeUsuario(usuario);
   const localesVisibles = locales.filter((local) => idsLocalesPermitidos.includes(local.id));
   const opcionesLocales = [{ id: 'general', nombre: esAdminGlobal ? 'General' : 'Mis locales' }, ...localesVisibles];
@@ -474,7 +474,7 @@ function Admin({ notify = () => {} }) {
     const cajasActualizadas = cajas.filter((item) => item.id !== caja.id);
 
     setCajas(cajasActualizadas);
-    setHistorialCajas((actuales) => actuales.map((item) => item.id === caja.id ? { ...item, estado: 'cerrada', cerradaEn, cerradaPor: 'admin' } : item));
+    setHistorialCajas((actuales) => actuales.map((item) => item.id === caja.id ? { ...item, estado: 'cerrada', cerradaEn, cerradaPor: 'administrador' } : item));
     localStorage.setItem('cajas', JSON.stringify(cajasActualizadas));
     window.dispatchEvent(new Event('cajas-actualizadas'));
 
@@ -482,7 +482,7 @@ function Admin({ notify = () => {} }) {
       await updateDoc(doc(db, 'cajas', caja.id), {
         estado: 'cerrada',
         cerradaEn,
-        cerradaPor: 'admin',
+        cerradaPor: 'administrador',
       });
     } catch (error) {
       console.error('No se pudo cerrar la caja en Firebase:', error);

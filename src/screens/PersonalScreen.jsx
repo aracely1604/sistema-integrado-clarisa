@@ -124,8 +124,8 @@ function validarEmail(email) {
 
 // ─── Icon helpers (react-icons en vez de @expo/vector-icons) ─────────────────
 export function RolIcon({ rol: rolCrudo, size = 12, color }) {
-  const rol = normalizarRol(rolCrudo); // 'administrador' y 'admin' son el mismo rol
-  if (rol === 'admin')       return <FaCrown size={size} color={color ?? ROLES_TEMA.admin.text} />;
+  const rol = normalizarRol(rolCrudo); // las cuentas antiguas pueden tener 'admin'
+  if (rol === 'administrador') return <FaCrown size={size} color={color ?? ROLES_TEMA.administrador.text} />;
   if (rol === 'supervisor')  return <FaUserShield size={size} color={color ?? ROLES_TEMA.supervisor.text} />;
   if (rol === 'delivery')    return <FaMotorcycle size={size} color={color ?? ROLES_TEMA.delivery.text} />;
 
@@ -1474,8 +1474,8 @@ function DesktopLayout({ usuarios, bloqueados, onGuardar, onDesactivar, onClose,
   const modalEmp = modalEmpId === 'nuevo' ? null : usuarios.find(e => e.id === modalEmpId) ?? null;
 
   const empFiltrados = useMemo(() => usuarios.filter(e => {
-    // Nadie ve empleados con rol "admin" en esta lista, ni siquiera otro "admin".
-    if (normalizarRol(e.rol) === 'admin') return false;
+    // Nadie ve empleados con rol "administrador" en esta lista, ni siquiera otro "administrador".
+    if (normalizarRol(e.rol) === 'administrador') return false;
     // Solo el administrador puede ver empleados con rol "supervisor".
     // Un "supervisor" que mira la lista no ve a otros supervisores.
     if (!esAdmin && normalizarRol(e.rol) === 'supervisor') return false;
@@ -1605,8 +1605,8 @@ function MobileLayout({ usuarios, bloqueados, onGuardar, onDesactivar, onClose, 
   const [vista,    setVista]    = useState('cards'); // 'cards' | 'tabla'
 
   const empFiltrados = useMemo(() => usuarios.filter(e => {
-    // Nadie ve empleados con rol "admin" en esta lista, ni siquiera otro "admin".
-    if (normalizarRol(e.rol) === 'admin') return false;
+    // Nadie ve empleados con rol "administrador" en esta lista, ni siquiera otro "administrador".
+    if (normalizarRol(e.rol) === 'administrador') return false;
     // Solo el administrador puede ver empleados con rol "supervisor".
     // Un "supervisor" que mira la lista no ve a otros supervisores.
     if (!esAdmin && normalizarRol(e.rol) === 'supervisor') return false;

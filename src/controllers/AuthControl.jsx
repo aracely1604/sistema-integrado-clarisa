@@ -52,7 +52,7 @@ function estaDentroDelTurno(turno, horarioLocal) {
 
 // ─── Roles ───
 function esAdministrador(datos) {
-  return ['admin', 'supervisor'].includes(normalizarRol(datos?.rol));
+  return ['administrador', 'supervisor'].includes(normalizarRol(datos?.rol));
 }
 
 function estaExentoDeRestriccionTurno(datos) {

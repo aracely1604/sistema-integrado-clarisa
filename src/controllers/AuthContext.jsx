@@ -16,7 +16,7 @@ const AVISO_DESCONEXION = 'Tu sesión se cerró porque el equipo perdió la cone
 
 // ─── Roles ───
 function esAdministrador(datos) {
-  return ['admin', 'supervisor'].includes(normalizarRol(datos?.rol));
+  return ['administrador', 'supervisor'].includes(normalizarRol(datos?.rol));
 }
 
 // ─── Locales asignados ───

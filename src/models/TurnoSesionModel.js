@@ -7,7 +7,7 @@ export const MINUTOS_AVISO = 15;
 
 const MINUTO = 60 * 1000;
 const ZONA_HORARIA = 'America/Santiago';
-const ROLES_SIN_RESTRICCION = ['admin', 'supervisor', 'cocinero'];
+const ROLES_SIN_RESTRICCION = ['administrador', 'supervisor', 'cocinero'];
 
 export const MOTIVOS_SALIDA = {
   manual: 'Cerró sesión',

@@ -114,7 +114,7 @@ const FORMA = {
 
 // ─── Colores por rol ───
 export const ROLES_DEF = {
-  admin:      { bg: '#EEEDFE', text: '#3C3489' },
+  administrador: { bg: '#EEEDFE', text: '#3C3489' },
   supervisor: { bg: '#EAF3DE', text: '#27500A' },
   cajero:     { bg: '#E6F1FB', text: '#0C447C' },
   delivery:   { bg: '#FAEEDA', text: '#633806' },
@@ -137,7 +137,7 @@ export const C = Object.fromEntries(
   [...Object.keys(PALETAS.claro), ...Object.keys(FIJOS)].map((k) => [k, `var(--color-${kebab(k)})`]),
 );
 
-// ROLES_TEMA.admin → { bg: 'var(--rol-admin-bg)', text: 'var(--rol-admin-texto)' }
+// ROLES_TEMA.administrador → { bg: 'var(--rol-administrador-bg)', text: 'var(--rol-administrador-texto)' }
 export const ROLES_TEMA = Object.fromEntries(
   Object.keys(ROLES_DEF).map((r) => [r, { bg: `var(--rol-${r}-bg)`, text: `var(--rol-${r}-texto)` }]),
 );

@@ -342,7 +342,7 @@ function Delivery({ notify }) {
         </div>
         <div className="admin-actions">
           <CashierInventoryButton />
-          {['admin', 'supervisor', 'administrador'].includes(String(sesion.rol || '').trim().toLowerCase()) && <button className="btn btn-secondary" onClick={() => navigate('/admin')}>Volver a administración</button>}
+          {['administrador', 'admin', 'supervisor'].includes(String(sesion.rol || '').trim().toLowerCase()) && <button className="btn btn-secondary" onClick={() => navigate('/admin')}>Volver a administración</button>}
           <button className="btn btn-danger" onClick={() => cerrarSesion(navigate)}>Cerrar sesión</button>
         </div>
       </header>

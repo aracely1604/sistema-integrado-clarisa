@@ -20,19 +20,20 @@ export const LOCAL_COLORS = {
 // ─── Roles ────────────────────────────────────────────────────────────────────
 // Los colores (bg / text) de cada rol se definen UNA vez en theme/tema.js
 export const ROLES = {
-  admin:      { label: 'Administrador', ...ROLES_TEMA.admin,      unSoloLocal: false, tieneTurno: false },
+  administrador: { label: 'Administrador', ...ROLES_TEMA.administrador, unSoloLocal: false, tieneTurno: false },
   supervisor: { label: 'Supervisor',    ...ROLES_TEMA.supervisor, unSoloLocal: false, tieneTurno: false },
   cajero:     { label: 'Cajero',        ...ROLES_TEMA.cajero,     unSoloLocal: true,  tieneTurno: true  },
   cocinero:   { label: 'Cocinero',      ...ROLES_TEMA.cocinero,   unSoloLocal: true,  tieneTurno: true  },
   delivery:   { label: 'Delivery',      ...ROLES_TEMA.delivery,   unSoloLocal: true,  tieneTurno: true  },
 };
 
-export const ROL_ADMIN = 'admin';
+export const ROL_ADMIN = 'administrador';
 export const ROL_SUPERVISOR = 'supervisor';
 
+// Las cuentas antiguas pueden tener guardado 'admin': se lee como 'administrador'.
 export function normalizarRol(rol) {
   const clave = String(rol ?? '').trim().toLowerCase();
-  return clave === 'administrador' ? ROL_ADMIN : clave;
+  return clave === 'admin' ? ROL_ADMIN : clave;
 }
 
 export const esAdministrador = (rol) => normalizarRol(rol) === ROL_ADMIN;
@@ -118,7 +119,7 @@ export const rutasPorLocal = {
 };
 
 export const opcionesRol = [
-  { value: 'admin', label: 'administrador', rol: 'admin', local: 'Administrador' },
+  { value: ROL_ADMIN, label: 'administrador', rol: ROL_ADMIN, local: 'Administrador' },
 
   { value: 'cocinero', label: 'cocinero', rol: 'cocinero', local: 'comidaRapida' },
 
@@ -140,7 +141,7 @@ export const obtenerOpcionRol = (value) => {
 export const obtenerValorRol = (usuario) => {
   if (!usuario) return 'cajero_almacen';
   const rol = normalizarRol(usuario.rol);
-  if (rol === 'admin') return 'admin';
+  if (rol === ROL_ADMIN) return ROL_ADMIN;
   if (rol === 'supervisor') return 'supervisor';
   if (rol === 'delivery') return 'delivery';
 
@@ -159,7 +160,7 @@ export const obtenerVistaInicial = (usuario) => {
   if (!usuario) return 'login';
   if (usuario.activo === false) return 'login';
   const rol = normalizarRol(usuario.rol);
-  if (rol === 'admin' || rol === 'supervisor') return 'portal';
+  if (rol === ROL_ADMIN || rol === 'supervisor') return 'portal';
   if (rol === 'delivery') return 'delivery';
 
   if (rol === 'cocinero') return 'cocinero';
