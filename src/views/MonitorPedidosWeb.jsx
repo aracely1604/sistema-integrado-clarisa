@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, onSnapshot, query, doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../controllers/AuthContext';
+import { suscribirCompartido } from '../controllers/SuscripcionesCompartidas';
+import { prepararDescuentoPedido, aplicarDescuentoPedido, guardarVentaPedido, describirFaltantes } from '../controllers/PedidoWebControl';
 import '../styles/views/monitor-pedidos-web.css';
 
 const normalizar = (valor) => String(valor || '').trim().toLowerCase().replaceAll(' ', '_').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -73,6 +75,8 @@ const fechaISO = (valor) => valor?.toDate?.()?.toISOString?.() || (valor?.second
 
 export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}, modoHistorialInicial = false }) {
   const { usuario: cajero } = useAuth();
+  const notificarRef = useRef(notify);
+  notificarRef.current = notify;
   const [pedidos, setPedidos] = useState([]);
   const [clientesMap, setClientesMap] = useState({});
   // Caja abre directamente en la bandeja que requiere acción.
@@ -85,20 +89,24 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
   const [modoHistorial, setModoHistorial] = useState(modoHistorialInicial);
 
   useEffect(() => {
-    const cancelarClientes = onSnapshot(query(collection(db, 'clientes')), (snapshot) => {
-      setClientesMap(Object.fromEntries(snapshot.docs.map((item) => [item.id, item.data()])));
-    });
-    const cancelarPedidos = onSnapshot(query(collection(db, 'pedidos')), (snapshot) => {
-      setPedidos(snapshot.docs.map((item) => {
-        const datos = item.data();
-        return { ...datos, numeroPedido: datos.codigo || datos.codigoPedido || datos.numeroPedido || datos.id || item.id, id: item.id, firestoreId: item.id };
-      }));
-    }, (error) => {
+    const cancelarClientes = suscribirCompartido('clientesWeb', (emitir, fallar) => (
+      onSnapshot(query(collection(db, 'clientes')), (snapshot) => {
+        emitir(Object.fromEntries(snapshot.docs.map((item) => [item.id, item.data()])));
+      }, fallar)
+    ), setClientesMap, undefined, (error) => console.error('No se pudieron cargar los clientes:', error));
+    const cancelarPedidos = suscribirCompartido('pedidosWeb', (emitir, fallar) => (
+      onSnapshot(query(collection(db, 'pedidos')), (snapshot) => {
+        emitir(snapshot.docs.map((item) => {
+          const datos = item.data();
+          return { ...datos, numeroPedido: datos.codigo || datos.codigoPedido || datos.numeroPedido || datos.id || item.id, id: item.id, firestoreId: item.id };
+        }));
+      }, fallar)
+    ), setPedidos, undefined, (error) => {
       console.error('No se pudieron cargar pedidos online:', error);
-      notify('No se pudieron cargar los pedidos online.', 'error');
+      notificarRef.current('No se pudieron cargar los pedidos online.', 'error');
     });
     return () => { cancelarClientes(); cancelarPedidos(); };
-  }, [notify]);
+  }, []);
 
   const obtenerNombreCliente = (pedido) => {
     const clienteDirecto = pedido.cliente && typeof pedido.cliente === 'object'
@@ -133,10 +141,12 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
   }, [pedidos, filtro, modalidad, modoHistorial]);
 
   const cantidadPendientes = pedidos.filter(estaPendienteDeRecepcion).length;
-  const actualizarEstado = async (pedido, nuevoEstado, codigoRetiro = '') => {
+  const actualizarEstado = async (pedido, nuevoEstado, codigoRetiro = '', aceptarFaltantes = false) => {
     try {
       const actorNombre = [cajero?.nombre, cajero?.apellido].filter(Boolean).join(' ') || cajero?.user || cajero?.email || 'Cajero';
       setActualizandoId(pedido.id);
+      let sinDescuento = [];
+      let venta = null;
       await runTransaction(db, async (transaccion) => {
         const referencia = doc(db, 'pedidos', pedido.firestoreId || pedido.id);
         const captura = await transaccion.get(referencia);
@@ -160,6 +170,18 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
           if (estadoActual !== 'listo_cocina' && estadoActual !== 'listo_para_retiro') throw new Error('Cocina debe terminar el pedido antes de confirmar el retiro.');
           if (!codigoEsperado || String(codigoRetiro).trim() !== codigoEsperado) throw new Error('El código de retiro no coincide con el código del cliente.');
         }
+        // Al recibir el pedido se descuenta el stock. Todas las lecturas van antes de escribir.
+        let descuentos = [];
+        if (nuevoEstado === 'recibido') {
+          const plan = await prepararDescuentoPedido(transaccion, actual);
+          if (plan.faltantes.length && !aceptarFaltantes) {
+            const faltaStock = new Error('Stock insuficiente.');
+            faltaStock.faltantes = plan.faltantes;
+            throw faltaStock;
+          }
+          descuentos = plan.descuentos;
+          sinDescuento = plan.sinDescuento;
+        }
         const eventos = Array.isArray(actual.historialEstados) ? actual.historialEstados : [];
         const inicial = eventos.length ? [] : [{
           estado: actual.estado || 'pendiente',
@@ -167,6 +189,8 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
           actorNombre: 'Sistema',
           actorRol: 'sistema',
         }];
+        const stockDescontado = aplicarDescuentoPedido(transaccion, descuentos);
+        if (nuevoEstado === 'recibido') venta = guardarVentaPedido(transaccion, referencia.id, actual, cajero);
         transaccion.update(referencia, {
           estado: nuevoEstado,
           actualizadoEn: serverTimestamp(),
@@ -176,15 +200,21 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
             cajaRecibidoPor: actorNombre,
           } : {}),
           ...(nuevoEstado === 'retirado' ? { retiradoEn: serverTimestamp(), retiradoPor: actorNombre } : {}),
-          historialEstados: [...eventos, ...inicial, { estado: nuevoEstado, fecha: new Date().toISOString(), actorNombre, actorRol: 'cajero' }],
+          historialEstados: [...eventos, ...inicial, { estado: nuevoEstado, fecha: new Date().toISOString(), actorNombre, actorRol: 'cajero', ...(stockDescontado.length ? { stockDescontado } : {}) }],
         });
       });
       if (nuevoEstado === 'retirado') {
         setCodigosRetiro((actuales) => ({ ...actuales, [pedido.id]: '' }));
         setRetirosAbiertos((actuales) => ({ ...actuales, [pedido.id]: false }));
       }
-      notify(nuevoEstado === 'recibido' ? 'Pedido recibido por caja y enviado a cocina.' : nuevoEstado === 'retirado' ? 'Retiro presencial confirmado con el código del cliente.' : `Pedido actualizado: ${nuevoEstado.replaceAll('_', ' ')}.`, 'success');
+      notify(nuevoEstado === 'recibido' ? `Pedido recibido por caja y enviado a cocina. Venta registrada por $${venta.total.toLocaleString('es-CL')}.${venta.cajaId ? '' : ' Tu caja está cerrada: la venta no se sumó a ninguna caja.'}${sinDescuento.length ? ` No se descontó stock de: ${sinDescuento.join(', ')}.` : ''}` : nuevoEstado === 'retirado' ? 'Retiro presencial confirmado con el código del cliente.' : `Pedido actualizado: ${nuevoEstado.replaceAll('_', ' ')}.`, 'success');
     } catch (error) {
+      if (error.faltantes) {
+        notify(`No alcanza el stock de ${describirFaltantes(error.faltantes)}. ¿Recibir el pedido igual? Ese stock quedará en 0.`, 'aviso', {
+          onAceptar: () => actualizarEstado(pedido, nuevoEstado, codigoRetiro, true),
+        });
+        return;
+      }
       console.error('Error al actualizar estado:', error);
       notify(error.message || 'No se pudo actualizar el estado del pedido.', 'error');
     } finally {
@@ -245,7 +275,7 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
             <strong className="online-order-total">${Number(pedido.total || pedido.montoTotal || 0).toLocaleString('es-CL')}</strong>
             <div className="online-order-actions">
               <button className="btn btn-secondary" onClick={() => setPedidoSeleccionado(elegido ? '' : pedido.id)}>{elegido ? 'Ocultar detalle' : 'Ver detalle'}</button>
-              {estaPendienteDeRecepcion(pedido) && <button className="btn btn-primary" onClick={() => actualizarEstado(pedido, 'recibido')}>Recibir pedido</button>}
+              {estaPendienteDeRecepcion(pedido) && <button className="btn btn-primary" disabled={actualizandoId === pedido.id} onClick={() => actualizarEstado(pedido, 'recibido')}>Recibir pedido</button>}
               {grupo === 'recibido' && <button className="btn btn-primary" disabled={actualizandoId === pedido.id} onClick={() => actualizarEstado(pedido, 'preparando')}>Preparar</button>}
               {normalizar(pedido.estado) === 'listo_cocina' && (modalidadPedido(pedido) === 'presencial' ? <>
                 {!retirosAbiertos[pedido.id] ? <button className="btn btn-primary" disabled={actualizandoId === pedido.id} onClick={() => setRetirosAbiertos((actuales) => ({ ...actuales, [pedido.id]: true }))}>Retiro</button> : <>
