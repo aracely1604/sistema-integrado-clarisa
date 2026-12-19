@@ -1,4 +1,4 @@
-import { signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'firebase/auth';
+import { signInWithEmailAndPassword, signOut, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, getDoc, updateDoc, addDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { obtenerHorarioLocal, LOCAL_POR_DEFECTO } from './LocalControl';
@@ -119,6 +119,13 @@ export async function loginEmpleado(email, password) {
   });
 
   return { uid, ...datos };
+}
+
+// ─── Verificación de correo ───
+// Envía el enlace de verificación. Solo se puede enviar a la cuenta que acaba de identificarse.
+export async function enviarVerificacionCorreo(firebaseUser) {
+  auth.languageCode = 'es';
+  await sendEmailVerification(firebaseUser);
 }
 
 // ─── Sesión actual ───

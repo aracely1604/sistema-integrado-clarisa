@@ -11,6 +11,7 @@ import { estadoTurno, mensajeFinDeTurno, mensajeFueraDeTurno, tieneRestriccionDe
 const AuthContext = createContext(null);
 const NODO = 'usuarios';
 const AVISO_DESHABILITADA = 'Tu cuenta se encuentra deshabilitada. Contacta con el Administrador.';
+const AVISO_SIN_VERIFICAR = 'Debes verificar tu correo para usar el sistema. Inicia sesión y te enviaremos el enlace.';
 const AVISO_DESCONEXION = 'Tu sesión se cerró porque el equipo perdió la conexión. Vuelve a iniciar sesión.';
 
 // ─── Roles ───
@@ -135,6 +136,20 @@ export function AuthProvider({ children }) {
       if (!firebaseUser) {
         fijarSesionActual(null);
         setUsuario(null);
+        setCargando(false);
+        return;
+      }
+
+      // Sin correo verificado no se carga el perfil, así que no se abre ninguna vista privada.
+      // Login.jsx envía el enlace y explica qué hacer; aquí solo se cierra una sesión guardada antes.
+      if (!firebaseUser.emailVerified) {
+        fijarSesionActual(null);
+        setUsuario(null);
+        if (localStorage.getItem('sesion')) {
+          localStorage.removeItem('sesion');
+          await signOut(auth);
+          setAvisoSesion(AVISO_SIN_VERIFICAR);
+        }
         setCargando(false);
         return;
       }

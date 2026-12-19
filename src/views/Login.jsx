@@ -7,7 +7,7 @@ import {
 } from '../models/authModel';
 import { auth, db } from '../firebase';
 import { iniciarRegistroSesion } from '../controllers/EmpleadoControl';
-import { logoutEmpleado, ultimaConexionPrevia } from '../controllers/AuthControl';
+import { enviarVerificacionCorreo, logoutEmpleado, ultimaConexionPrevia } from '../controllers/AuthControl';
 import { obtenerHorarioDeUsuario } from '../controllers/TurnoControl';
 import { estadoTurno, mensajeFueraDeTurno } from '../models/TurnoSesionModel';
 import {
@@ -44,6 +44,10 @@ function Login({ navigate, notify }) {
       notify('Tu cuenta fue desbloqueada. Ya puedes iniciar sesión.', 'success');
     });
   }, [correoBloqueado, notify]);
+
+  // Correo sin verificar: la contraseña es correcta, pero falta abrir el enlace enviado.
+  const [correoSinVerificar, setCorreoSinVerificar] = useState('');
+  const sinVerificar = Boolean(correoSinVerificar) && normalizarCorreo(user) === correoSinVerificar;
 
   const [modoRegistro, setModoRegistro] = useState(false);
   const [solicitudPendienteUid, setSolicitudPendienteUid] = useState(() => localStorage.getItem('solicitudPendienteUid') || '');
@@ -208,7 +212,28 @@ function Login({ navigate, notify }) {
     avisar('Tu cuenta está bloqueada. Contacta con el Administrador para que la desbloquee, o puedes cambiar tu contraseña.', 'error');
   };
 
-  const handleLogin = async ({ trasCambioDeContrasena = false } = {}) => {
+  // El enlace se envía en el primer intento; después, solo si la persona pide reenviarlo.
+  const pedirVerificacion = async (firebaseUser, email, enviar) => {
+    let mensaje = 'Tu correo aún no está verificado. Abre el enlace que te enviamos y vuelve a iniciar sesión.';
+    let tipo = 'aviso';
+    if (enviar) {
+      try {
+        await enviarVerificacionCorreo(firebaseUser);
+        mensaje = `Debes verificar tu correo para entrar. Enviamos un enlace a ${email}: ábrelo y vuelve a iniciar sesión.`;
+      } catch (error) {
+        console.error('No se pudo enviar la verificación de correo:', error);
+        tipo = 'error';
+        mensaje = error?.code === 'auth/too-many-requests'
+          ? 'Ya te enviamos un enlace de verificación hace poco. Revisa tu correo o espera unos minutos para pedir otro.'
+          : 'Tu correo no está verificado y no se pudo enviar el enlace. Inténtalo de nuevo.';
+      }
+    }
+    await signOut(auth);
+    setCorreoSinVerificar(email);
+    avisar(mensaje, tipo);
+  };
+
+  const handleLogin = async ({ trasCambioDeContrasena = false, reenviarVerificacion = false } = {}) => {
     if (enviandoRef.current || (bloqueado && !trasCambioDeContrasena)) return;
     const email = normalizarCorreo(user);
     const p = pass.trim();
@@ -249,6 +274,11 @@ function Login({ navigate, notify }) {
       if (estado.fallidos > 0) {
         quitarBloqueo(email).catch((error) => console.error('No se pudo reiniciar el conteo de intentos:', error));
       }
+      if (!credenciales.user.emailVerified) {
+        await pedirVerificacion(credenciales.user, email, reenviarVerificacion || !sinVerificar);
+        return;
+      }
+      setCorreoSinVerificar('');
       const uid = credenciales.user.uid;
       const docSnap = await getDoc(doc(db, 'usuarios', uid));
 
@@ -409,10 +439,24 @@ function Login({ navigate, notify }) {
         creadaEn: new Date().toISOString(),
       });
 
+      // Si el envío falla, la cuenta queda solicitada igual: el enlace se vuelve a enviar al iniciar sesión.
+      let enlaceEnviado = true;
+      try {
+        await enviarVerificacionCorreo(credencialesCreadas.user);
+      } catch (error) {
+        enlaceEnviado = false;
+        console.error('No se pudo enviar la verificación de correo:', error);
+      }
+
       setRegistro({ nombre: '', apellido: '', rut: '', correo: '', contrasena: '', telefono: '' });
       setModoRegistro(false);
       activarEscuchaSolicitud(uid);
-      notify('Cuenta solicitada. El administrador debe aprobarla y asignar el rol.', 'success');
+      notify(
+        enlaceEnviado
+          ? `Cuenta solicitada. Verifica tu correo con el enlace que enviamos a ${correo}. Además, el administrador debe aprobarla y asignar el rol.`
+          : 'Cuenta solicitada. El administrador debe aprobarla y asignar el rol. Al iniciar sesión te enviaremos el enlace para verificar tu correo.',
+        'success',
+      );
     } catch (error) {
       console.error('Error al crear solicitud:', error);
       if (verificandoRut && credencialesCreadas?.user) {
@@ -484,6 +528,23 @@ function Login({ navigate, notify }) {
                 botonEntrarRef.current?.click();
               }}
             />
+            {sinVerificar && !bloqueado && (
+              <div className="auth-verificacion" role="status">
+                <strong>Verifica tu correo</strong>
+                <p>
+                  Abre el enlace que enviamos a {correoSinVerificar} y vuelve a iniciar sesión. Si no lo
+                  encuentras, revisa la carpeta de spam.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleLogin({ reenviarVerificacion: true })}
+                  className="link-button auth-reset"
+                  disabled={enviando}
+                >
+                  Reenviar enlace
+                </button>
+              </div>
+            )}
             {bloqueado ? (
               <div className="auth-bloqueo" role="alert">
                 <strong>Cuenta bloqueada</strong>
