@@ -44,6 +44,11 @@
   margin: 0 auto 22px;
 }
 
+/* Frase del login centrada bajo el logo */
+.eyebrow.eyebrow-centrada {
+  text-align: center;
+}
+
 .eyebrow {
   margin: 0 0 8px;
   text-transform: uppercase;
