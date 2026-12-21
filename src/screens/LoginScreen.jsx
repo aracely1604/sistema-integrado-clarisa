@@ -45,7 +45,7 @@ function Login() {
   return (
     <main className="auth-page">
       <section className="auth-panel">
-        <div className="brand-mark">SV</div>
+        <img className="brand-mark" src="/sivep-logo.png" alt="SIVEP" />
         <p className="eyebrow">Sistema de ventas y existencias</p>
         <h1>Inicio de sesión</h1>
         <p className="muted">Ingresa con tu correo para entrar directo a tu módulo.</p>

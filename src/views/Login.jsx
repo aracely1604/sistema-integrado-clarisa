@@ -479,7 +479,7 @@ function Login({ navigate, notify }) {
   return (
     <main className="auth-page">
       <section className="auth-panel">
-        <div className="brand-mark">SV</div>
+        <img className="brand-mark" src="/sivep-logo.png" alt="SIVEP" />
         <p className="eyebrow">Sistema de ventas y existencias</p>
         <h1>{modoRegistro ? 'Crear cuenta' : 'Inicio de sesión'}</h1>
         <p className="muted">
