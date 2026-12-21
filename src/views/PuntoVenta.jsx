@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { collection, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../controllers/AuthContext';
 import { suscribirProductosVenta, suscribirRecetasVenta, registrarVentaConStock, registrarAutoconsumoConStock } from '../controllers/VentaControl.jsx';
@@ -11,6 +12,17 @@ import ImagenConFallback from '../components/ImagenConFallback';
 import '../styles/views/pointOfSale.css';
 
 const metodosBase = ['Débito', 'Efectivo', 'Transferencia'];
+const claveMetodo = (valor) => String(valor || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const nombreMetodo = (valor) => {
+  const clave = claveMetodo(valor);
+  if (clave === 'tarjeta' || clave === 'debito') return 'Débito';
+  if (clave === 'efectivo') return 'Efectivo';
+  if (clave === 'transferencia') return 'Transferencia';
+  if (clave === 'junaeb') return 'Junaeb';
+  if (clave === 'pluxe') return 'Pluxe';
+  return String(valor || '').trim() || 'Sin método registrado';
+};
+const pesos = (valor) => `$${Number(valor || 0).toLocaleString('es-CL')}`;
 
 const SECCION_UNITARIOS = 'Productos unitarios';
 const SECCION_GRANEL = 'Productos a granel';
@@ -75,6 +87,12 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
   const [carrito, setCarrito] = useState([]);
   const [cajaAbierta, setCajaAbierta] = useState(false);
   const [cajaActual, setCajaActual] = useState(null);
+  const [cajaCerradaReciente, setCajaCerradaReciente] = useState(null);
+  const [cuadreVentas, setCuadreVentas] = useState({ cajaId: null, estado: 'sin-caja', ventas: [] });
+  const [mostrarCuadre, setMostrarCuadre] = useState(false);
+  const [cuadreParaCerrar, setCuadreParaCerrar] = useState(false);
+  const [efectivoContado, setEfectivoContado] = useState('');
+  const [cerrandoCuadre, setCerrandoCuadre] = useState(false);
   const [metodoPago, setMetodoPago] = useState(metodosPago[0] || '');
   const [montoEfectivo, setMontoEfectivo] = useState('');
   const [efectivoInicial, setEfectivoInicial] = useState('');
@@ -96,6 +114,7 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
   const firmaCanvasRef = useRef(null);
   const dibujandoFirmaRef = useRef(false);
   const { usuario: trabajador } = useAuth();
+  const esCajero = String(trabajador?.rol || '').trim().toLowerCase().startsWith('cajero');
   const [ahora, setAhora] = useState(new Date());
   const sesion = JSON.parse(localStorage.getItem("sesion")) || {};
   const nombre = sesion.nombre || "";
@@ -106,6 +125,46 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
     const reloj = setInterval(() => setAhora(new Date()), 1000);
     return () => clearInterval(reloj);
   }, []);
+
+  const cajaParaCuadre = cajaActual || cajaCerradaReciente;
+  const cajaIdCuadre = cajaParaCuadre?.id || null;
+  useEffect(() => {
+    if (!cajaIdCuadre) return undefined;
+    setCuadreVentas({ cajaId: cajaIdCuadre, estado: 'cargando', ventas: [] });
+    return onSnapshot(query(collection(db, 'ventas'), where('cajaId', '==', cajaIdCuadre)), (snapshot) => {
+      const ventas = snapshot.docs.map((documento) => ({ id: documento.id, ...documento.data() }))
+        .filter((venta) => venta.local === localId && venta.tipo !== 'autoconsumo' && claveMetodo(venta.metodoPago) !== 'autoconsumo');
+      setCuadreVentas({ cajaId: cajaIdCuadre, estado: 'listo', ventas });
+    }, () => setCuadreVentas({ cajaId: cajaIdCuadre, estado: 'error', ventas: [] }));
+  }, [cajaIdCuadre, localId]);
+
+  useEffect(() => {
+    if (!mostrarCuadre) return undefined;
+    const cerrarConEscape = (evento) => {
+      if (evento.key === 'Escape') setMostrarCuadre(false);
+    };
+    window.addEventListener('keydown', cerrarConEscape);
+    return () => window.removeEventListener('keydown', cerrarConEscape);
+  }, [mostrarCuadre]);
+
+  const resumenCuadre = useMemo(() => {
+    const porMetodo = new Map(metodosPago.map((metodo) => [claveMetodo(nombreMetodo(metodo)), { nombre: nombreMetodo(metodo), total: 0, cantidad: 0 }]));
+    if (cuadreVentas.cajaId === cajaIdCuadre) {
+      cuadreVentas.ventas.forEach((venta) => {
+        const nombre = nombreMetodo(venta.metodoPago || venta.metodo);
+        const clave = claveMetodo(nombre);
+        const fila = porMetodo.get(clave) || { nombre, total: 0, cantidad: 0 };
+        fila.total += Number(venta.total) || 0;
+        fila.cantidad += 1;
+        porMetodo.set(clave, fila);
+      });
+    }
+    return [...porMetodo.values()];
+  }, [metodosPago, cuadreVentas, cajaIdCuadre]);
+  const totalCuadre = resumenCuadre.reduce((suma, metodo) => suma + metodo.total, 0);
+  const efectivoCuadre = resumenCuadre.find((metodo) => metodo.nombre === 'Efectivo')?.total || 0;
+  const efectivoEsperado = Number(cajaParaCuadre?.efectivoInicial || 0) + efectivoCuadre;
+  const diferenciaCuadre = efectivoContado === '' ? null : Number(efectivoContado) - efectivoEsperado;
 
   // Productos activos del local (nombre desde el nodo global, precio y stock
   // desde locales/{local}/productos). Se actualiza en vivo.
@@ -450,27 +509,40 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
       return;
     }
 
+    if (!cajaActual?.id || cuadreVentas.cajaId !== cajaActual.id || cuadreVentas.estado !== 'listo' || diferenciaCuadre === null || !Number.isFinite(diferenciaCuadre) || Number(efectivoContado) < 0 || cerrandoCuadre) return;
+    setCerrandoCuadre(true);
     const cajas = JSON.parse(localStorage.getItem('cajas')) || [];
     const cajaParaCerrar = cajaActual || cajas.find((caja) => caja.local === localId && caja.usuario === usuario);
     const cajasActualizadas = cajas.filter((caja) => !(caja.local === localId && caja.usuario === usuario));
     const cerradaEn = new Date().toISOString();
 
-    guardarCajas(cajasActualizadas);
-    setCajaActual(null);
-    setCajaAbierta(false);
-
     try {
-      if (cajaParaCerrar?.id) {
-        await updateDoc(doc(db, 'cajas', cajaParaCerrar.id), {
-          estado: 'cerrada',
-          cerradaEn,
-          cerradaPor: usuario,
+      const lote = writeBatch(db);
+      const detalle = { efectivoEsperado, efectivoContado: Number(efectivoContado), diferenciaCaja: diferenciaCuadre, totalesPorMetodo: resumenCuadre };
+      lote.update(doc(db, 'cajas', cajaParaCerrar.id), { estado: 'cerrada', cerradaEn, cerradaPor: usuario, ...detalle });
+      if (diferenciaCuadre !== 0) {
+        const sobrante = diferenciaCuadre > 0;
+        lote.set(doc(db, 'notificacionesAdmin', `cuadre-${cajaParaCerrar.id}`), {
+          tipo: sobrante ? 'cierre_caja_sobrante' : 'cierre_caja_faltante',
+          titulo: sobrante ? 'Sobrante al cerrar caja' : 'Faltante al cerrar caja',
+          mensaje: `Diferencia de ${pesos(Math.abs(diferenciaCuadre))} al cerrar caja.`,
+          local: localId, localNombre, cajero: usuario, cajeroNombre: `${nombre} ${apellido}`.trim() || usuario,
+          cajaId: cajaParaCerrar.id, creadaEn: cerradaEn, leida: false, ...detalle,
         });
       }
+      await lote.commit();
+      guardarCajas(cajasActualizadas);
+      setCajaCerradaReciente(cajaParaCerrar);
+      setCajaActual(null);
+      setCajaAbierta(false);
+      setMostrarCuadre(false);
+      setEfectivoContado('');
       notify(`Caja de ${localNombre} cerrada por ${nombre} ${apellido}.`, 'success');
     } catch (error) {
       console.error('Error al guardar cierre de caja en Firebase:', error);
-      notify('Caja cerrada localmente, pero no se pudo actualizar en Firebase.', 'error');
+      notify('No se pudo guardar el cierre de caja. Intenta nuevamente.', 'error');
+    } finally {
+      setCerrandoCuadre(false);
     }
   };
 
@@ -998,10 +1070,51 @@ function PuntoVenta({ localId, localNombre, usuario, notify, metodosPago = metod
             </label>
           )}
         </div>
-        <button className={cajaAbierta ? 'btn btn-danger' : 'btn btn-primary'} onClick={cajaAbierta ? cerrarCaja : abrirCaja}>
-          {cajaAbierta ? 'Cerrar caja' : 'Abrir caja'}
-        </button>
+        <div className="cash-panel-actions">
+          <button type="button" className={cajaAbierta ? 'btn btn-danger' : 'btn btn-primary'} onClick={cajaAbierta ? () => { setEfectivoContado(''); setCuadreParaCerrar(true); setMostrarCuadre(true); } : abrirCaja}>
+            {cajaAbierta ? 'Cerrar caja' : 'Abrir caja'}
+          </button>
+        </div>
       </section>
+
+      {mostrarCuadre && createPortal(<div className="modal-backdrop cash-reconciliation-backdrop" role="presentation" onClick={() => setMostrarCuadre(false)}>
+      <section className="cash-reconciliation" role="dialog" aria-modal="true" aria-labelledby={`cuadre-${localId}`} onClick={(evento) => evento.stopPropagation()}>
+        <div className="cash-reconciliation-heading">
+          <div><p className="eyebrow">Resumen de caja</p><h2 id={`cuadre-${localId}`}>Cuadre de {localNombre}</h2></div>
+          {cajaIdCuadre && cuadreVentas.cajaId === cajaIdCuadre && cuadreVentas.estado === 'listo' && <strong>{pesos(totalCuadre)} en ventas</strong>}
+        </div>
+        <div className="cash-reconciliation-methods">
+          {resumenCuadre.map((metodo) => <div className="cash-reconciliation-method" key={metodo.nombre}>
+            <span>{metodo.nombre}</span>
+            <strong>{cajaIdCuadre && cuadreVentas.cajaId === cajaIdCuadre && cuadreVentas.estado === 'listo' ? pesos(metodo.total) : '—'}</strong>
+            {cajaIdCuadre && cuadreVentas.cajaId === cajaIdCuadre && cuadreVentas.estado === 'listo' && <small>{metodo.cantidad} venta(s)</small>}
+          </div>)}
+        </div>
+        {!cajaIdCuadre ? <p className="muted">No hay una caja registrada para este resumen.</p>
+          : cuadreVentas.cajaId !== cajaIdCuadre || cuadreVentas.estado === 'cargando' ? <p className="muted">Cargando ventas de la caja…</p>
+          : cuadreVentas.estado === 'error' ? <p className="cash-close-difference">No se pudo cargar el cuadre de esta caja.</p>
+          : <>
+            <div className="cash-reconciliation-cash">
+              <span>Fondo inicial <strong>{pesos(cajaParaCuadre.efectivoInicial)}</strong></span>
+              <span>Efectivo esperado <strong>{pesos(Number(cajaParaCuadre.efectivoInicial || 0) + efectivoCuadre)}</strong></span>
+            </div>
+          </>}
+        {cuadreParaCerrar && cajaIdCuadre && cuadreVentas.cajaId === cajaIdCuadre && cuadreVentas.estado === 'listo' && (
+          <div className="cash-count-field">
+            <label>Dinero en efectivo contado
+              <input className="field" type="number" min="0" step="1" value={efectivoContado} onChange={(e) => setEfectivoContado(e.target.value)} placeholder="Ingresa el efectivo contado" />
+            </label>
+            {diferenciaCuadre !== null && <p className={diferenciaCuadre === 0 ? 'cash-close-difference balanced' : 'cash-close-difference'}>
+              {diferenciaCuadre === 0 ? 'Caja cuadrada' : `${diferenciaCuadre > 0 ? 'Sobrante' : 'Faltante'}: ${pesos(Math.abs(diferenciaCuadre))}`}
+            </p>}
+          </div>
+        )}
+        <div className="modal-actions cash-reconciliation-actions">
+          <button type="button" className="btn btn-secondary" onClick={() => setMostrarCuadre(false)}>{cuadreParaCerrar ? 'Cancelar' : 'Cerrar'}</button>
+          {cuadreParaCerrar && <button type="button" className="btn btn-danger" disabled={cerrandoCuadre || diferenciaCuadre === null || Number(efectivoContado) < 0 || cuadreVentas.estado !== 'listo' || cuadreVentas.cajaId !== cajaIdCuadre} onClick={cerrarCaja}>{cerrandoCuadre ? 'Guardando…' : 'Confirmar cierre de caja'}</button>}
+        </div>
+      </section>
+      </div>, document.body)}
 
       <section data-tour="caja-autoconsumo" className="personal-consumption-panel">
         <div><p className="eyebrow">Consumo personal</p><h2>Autoconsumo del trabajador</h2><p className="muted">Tu credencial virtual corresponde a tu RUT. Firma tu resumen al terminar el turno.</p></div>

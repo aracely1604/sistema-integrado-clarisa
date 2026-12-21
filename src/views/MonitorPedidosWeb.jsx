@@ -126,17 +126,14 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
 
   const pedidosFiltrados = useMemo(() => {
     const ordenados = pedidos.filter((pedido) => (
-    (modoHistorial ? estadoGrupo(pedido) === 'entregado' : filtro === 'todos' || estadoGrupo(pedido) === filtro)
+    (modoHistorial || filtro === 'historial' ? estadoGrupo(pedido) === 'entregado' : estadoGrupo(pedido) === filtro)
     && (modoHistorial || modalidad === 'todas' || modalidadPedido(pedido) === modalidad)
   )).sort((a, b) => {
     const fecha = (valor) => valor?.toDate?.()?.getTime?.() || new Date(valor || 0).getTime() || 0;
     return fecha(b.creadoEn || b.createdAt || b.fecha) - fecha(a.creadoEn || a.createdAt || a.fecha);
   });
     if (modoHistorial) return ordenados.filter((pedido) => estadoGrupo(pedido) === 'entregado').slice(4);
-    if (filtro === 'todos') {
-      let completados = 0;
-      return ordenados.filter((pedido) => estadoGrupo(pedido) !== 'entregado' || completados++ < 4);
-    }
+    if (filtro === 'historial') return ordenados.slice(0, 4);
     return ordenados;
   }, [pedidos, filtro, modalidad, modoHistorial]);
 
@@ -223,8 +220,8 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
   };
 
   const pestañas = [
-    ['todos', 'Todos'], ['pendiente', 'Pendientes por recibir'], ['recibido', 'Recibidos'], ['preparando', 'Preparando'],
-    ['en_camino', 'En camino'], ['entregado', 'Finalizados'],
+    ['historial', 'Historial'], ['pendiente', 'Pendientes por recibir'], ['recibido', 'Recibidos'], ['preparando', 'Preparando'],
+    ['en_camino', 'En camino'],
   ];
 
   return (
@@ -239,7 +236,7 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
         </div>
       </header>
       {!modoHistorial && <nav className="online-order-tabs" aria-label="Filtrar por estado">
-        {pestañas.map(([id, label]) => <button key={id} type="button" className={!modoHistorial && filtro === id ? 'active' : ''} onClick={() => { setModoHistorial(false); setFiltro(id); }}>{label}<span>{id === 'todos' ? pedidos.length : pedidos.filter((p) => estadoGrupo(p) === id).length}</span></button>)}
+        {pestañas.map(([id, label]) => <button key={id} type="button" className={filtro === id ? 'active' : ''} onClick={() => setFiltro(id)}>{label}<span>{id === 'historial' ? Math.min(4, pedidos.filter((p) => estadoGrupo(p) === 'entregado').length) : pedidos.filter((p) => estadoGrupo(p) === id).length}</span></button>)}
       </nav>}
       {!modoHistorial && <div className="online-order-filters" role="group" aria-label="Modalidad de entrega">
         <strong>Entrega</strong>
@@ -295,7 +292,7 @@ export default function MonitorPedidosWeb({ setMostrarMonitor, notify = () => {}
             </section>}
           </article>;
         })}
-      </div> : <div className="online-orders-empty"><strong>{modoHistorial ? 'No hay pedidos anteriores en el historial' : filtro === 'pendiente' ? 'No hay pedidos pendientes por recibir' : 'No hay pedidos para mostrar'}</strong><p>{modoHistorial ? 'Los cuatro pedidos finalizados más recientes se muestran en “Todos”; aquí aparecen los anteriores.' : filtro === 'pendiente' ? 'Los pedidos nuevos aparecerán aquí para que caja los reciba y los envíe a cocina.' : 'Prueba con otro estado o modalidad de entrega.'}</p></div>}
+      </div> : <div className="online-orders-empty"><strong>{modoHistorial ? 'No hay pedidos anteriores en el historial' : filtro === 'pendiente' ? 'No hay pedidos pendientes por recibir' : 'No hay pedidos para mostrar'}</strong><p>{modoHistorial ? 'Los cuatro pedidos finalizados más recientes se muestran en “Historial” dentro de la gestión de pedidos; aquí aparecen los anteriores.' : filtro === 'pendiente' ? 'Los pedidos nuevos aparecerán aquí para que caja los reciba y los envíe a cocina.' : 'Prueba con otro estado o modalidad de entrega.'}</p></div>}
     </section>
   );
 }
