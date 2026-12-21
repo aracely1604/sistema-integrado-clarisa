@@ -480,8 +480,8 @@ function Login({ navigate, notify }) {
     <main className="auth-page">
       <section className="auth-panel">
         <div className="brand-mark">SV</div>
-        <p className="eyebrow">Sistema de venta e inventario</p>
-        <h1>{modoRegistro ? 'Crear cuenta' : 'Iniciar sesión'}</h1>
+        <p className="eyebrow">Sistema de ventas y existencias</p>
+        <h1>{modoRegistro ? 'Crear cuenta' : 'Inicio de sesión'}</h1>
         <p className="muted">
           {modoRegistro ? 'Tu solicitud quedará pendiente hasta que el administrador la acepte.' : 'Ingresa con tu correo para entrar directo a tu módulo.'}
         </p>

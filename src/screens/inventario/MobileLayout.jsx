@@ -508,7 +508,7 @@ export default function MobileLayout({ state, actions }) {
               </div>
 
               <p className="ml-section-label">
-                RECETAS · {LOCAL_LABELS[activeLocal].toUpperCase()} · {cargandoRecetas ? '…' : resumenRecetas.total}
+                PRODUCTO ELABORADO · {LOCAL_LABELS[activeLocal].toUpperCase()} · {cargandoRecetas ? '…' : resumenRecetas.total}
               </p>
               {!cargandoRecetas && resumenRecetas.recetas.length === 0 ? (
                 <div className="ml-empty-card">

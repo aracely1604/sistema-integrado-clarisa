@@ -197,9 +197,9 @@ export default function DesktopInventarioView({
             </div>
           </button>
 
-          {/* ─── KPI Recetas ─── */}
+          {/* ─── KPI Producto elaborado ─── */}
           <button data-tour="inv-recetas" type="button" onClick={() => setKpiRecetas(true)} className="div-kpi-card div-kpi-recetas">
-            <span className="div-section-label">RECETAS</span>
+            <span className="div-section-label">PRODUCTO ELABORADO</span>
             <div className="div-metric-grid">
               {[
                 { label: 'Total', value: cargandoRecetas ? '…' : resumenRecetas.total, color: 'var(--c-textPrimary)' },

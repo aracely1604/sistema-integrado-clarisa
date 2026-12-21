@@ -43,8 +43,8 @@
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: #0f766e;
-  color: #fff;
+  background: transparent;
+  color: #0f766e;
   font-weight: 800;
   margin-bottom: 22px;
 }
